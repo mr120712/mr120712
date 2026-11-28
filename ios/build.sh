@@ -20,6 +20,8 @@
 #                  dell'app: produce build/Solco-signed.ipa.
 #   screenshots    avvia un simulatore, installa l'app (senza firma) e cattura screenshot del look
 #                  in build/screenshots/: prova visiva che il tema SolcoPalette sia nell'app.
+#   screenshots-tabs come screenshots ma con un UI test (XCUITest) che naviga TUTTE le schede
+#                  (discover, community, messages, player, account) e ne cattura una per una.
 #
 # Nessuna modalità scarica o inventa certificati: li rilascia solo Apple al titolare dell'account.
 set -euo pipefail
@@ -172,8 +174,54 @@ case "$mode" in
     ls -la "$shots"
     ;;
 
+  screenshots-tabs)
+    # Come `screenshots`, ma naviga TUTTE le schede con un UI test (XCUITest): tocca ogni tab e
+    # cattura lo screenshot. I PNG sono allegati del result bundle, poi esportati in build/screenshots.
+    shots="$out/screenshots"
+    xcresult="$out/Tabs.xcresult"
+    rm -rf "$shots" "$out/DerivedDataSim" "$xcresult"
+    mkdir -p "$shots"
+    udid="$(xcrun simctl list devices available | grep -E "iPhone" | grep -oE "[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}" | head -1)"
+    [[ -n "$udid" ]] || { echo "Nessun simulatore iPhone disponibile sul runner." >&2; exit 1; }
+    echo "Simulatore: $udid"
+    run_xcodebuild "$out/screenshots-tabs.log" \
+      -project "$project" -scheme "$scheme" -configuration Debug \
+      -destination "id=$udid" -derivedDataPath "$out/DerivedDataSim" \
+      -resultBundlePath "$xcresult" \
+      CODE_SIGNING_ALLOWED=NO test
+    # Esporta gli allegati (screenshot) dal result bundle (Xcode 16: `export attachments`).
+    xcrun xcresulttool export attachments --path "$xcresult" --output-path "$shots"
+    # Rinomina con i nomi leggibili (manifest.json: exportedFileName -> suggestedHumanReadableName).
+    if [[ -f "$shots/manifest.json" ]]; then
+      python3 - "$shots" <<'PY'
+import json, os, shutil, sys
+d = sys.argv[1]
+try:
+    data = json.load(open(os.path.join(d, "manifest.json")))
+except Exception:
+    sys.exit(0)
+def atts(o):
+    out = []
+    if isinstance(o, list):
+        for x in o: out += atts(x)
+    elif isinstance(o, dict):
+        if isinstance(o.get("attachments"), list): out += o["attachments"]
+        for v in o.values(): out += atts(v)
+    return out
+for a in atts(data):
+    ef = a.get("exportedFileName")
+    nm = a.get("suggestedHumanReadableName") or a.get("name")
+    if ef and nm and os.path.exists(os.path.join(d, ef)):
+        base = nm if nm.lower().endswith(".png") else nm + ".png"
+        shutil.copy(os.path.join(d, ef), os.path.join(d, base))
+PY
+    fi
+    echo "Screenshot in $shots:"
+    ls -la "$shots"
+    ;;
+
   *)
-    echo "Uso: bash ios/build.sh [check|ipa-unsigned|ipa|screenshots|sign <ipa> <identità> <profilo>]" >&2
+    echo "Uso: bash ios/build.sh [check|ipa-unsigned|ipa|screenshots|screenshots-tabs|sign <ipa> <identità> <profilo>]" >&2
     exit 2
     ;;
 esac

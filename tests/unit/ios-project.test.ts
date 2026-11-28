@@ -25,15 +25,28 @@ const MODES = ['check', 'ipa-unsigned', 'ipa', 'sign'];
 
 describe('progetto iOS', () => {
   it("usa l'identificativo e il dominio del sito e la propria versione (Debug e Release)", () => {
-    expect(pbxproj.match(/PRODUCT_BUNDLE_IDENTIFIER = [^;]+;/g)).toEqual(
-      Array(2).fill(`PRODUCT_BUNDLE_IDENTIFIER = ${ANDROID_APP_PACKAGE};`),
-    );
+    // Il target app usa l'identificativo del sito in Debug e Release; il target UI test di sola
+    // cattura schermate (non distribuito) usa lo stesso con suffisso "UITests".
+    const bundleIds = pbxproj.match(/PRODUCT_BUNDLE_IDENTIFIER = [^;]+;/g) ?? [];
+    expect(
+      bundleIds.filter((line) => line === `PRODUCT_BUNDLE_IDENTIFIER = ${ANDROID_APP_PACKAGE};`),
+    ).toHaveLength(2);
+    expect(
+      bundleIds.every(
+        (line) =>
+          line === `PRODUCT_BUNDLE_IDENTIFIER = ${ANDROID_APP_PACKAGE};` ||
+          line === `PRODUCT_BUNDLE_IDENTIFIER = ${ANDROID_APP_PACKAGE}UITests;`,
+      ),
+    ).toBe(true);
     expect(pbxproj.match(/SOLCO_API_BASE_URL = "[^"]*";/g)).toEqual(
       Array(2).fill(`SOLCO_API_BASE_URL = "https://${ANDROID_APP_HOST}";`),
     );
-    expect(pbxproj.match(/CURRENT_PROJECT_VERSION = \d+;/g)).toEqual(
-      Array(2).fill(`CURRENT_PROJECT_VERSION = ${NATIVE_IOS_BUILD};`),
-    );
+    // Tutte le CURRENT_PROJECT_VERSION (app + target UI test) restano allineate alla build nativa.
+    const versions = pbxproj.match(/CURRENT_PROJECT_VERSION = \d+;/g) ?? [];
+    expect(versions.length).toBeGreaterThanOrEqual(2);
+    expect(
+      versions.every((line) => line === `CURRENT_PROJECT_VERSION = ${NATIVE_IOS_BUILD};`),
+    ).toBe(true);
     expect(infoPlist).toContain(
       `<key>CFBundleShortVersionString</key>\n\t<string>${NATIVE_IOS_VERSION}</string>`,
     );
