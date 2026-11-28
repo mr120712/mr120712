@@ -36,12 +36,6 @@ beforeEach(async () => {
   ({ LandingPage } = await import('@/components/custom/landing-page'));
   vi.resetAllMocks();
   languages.mockReturnValue(['it-IT']);
-  // Contatore iscritti: richiesta sempre in attesa (scheletro); i suoi casi sono in
-  // public-signups-card.test.tsx.
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => new Promise(() => {})),
-  );
   window.localStorage.clear();
   window.history.replaceState(null, '', '/');
   document.documentElement.setAttribute('lang', 'it');

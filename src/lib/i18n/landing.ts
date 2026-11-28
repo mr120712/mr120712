@@ -499,34 +499,3 @@ export function pickLandingPlural(forms: LandingPlural, count: number, locale: L
     ? forms.one
     : forms.other;
 }
-
-/** Testi del contatore iscritti: numero, etichetta, nuovi (null se 0) e frase unica per i lettori. */
-export type LandingSignupsText = {
-  count: string;
-  label: string;
-  recent: string | null;
-  /** Numero ed etichetta (più i nuovi) in un'unica frase, letta così dai lettori di schermo. */
-  phrase: string;
-};
-
-export function landingSignupsText(
-  stats: { total: number; last7Days: number },
-  locale: LandingLocale,
-): LandingSignupsText {
-  const { label, recent } = LANDING_MESSAGES[locale].signups;
-  const count = formatLandingNumber(stats.total, locale);
-  const labelText = pickLandingPlural(label, stats.total, locale);
-  const recentText =
-    stats.last7Days > 0
-      ? pickLandingPlural(recent, stats.last7Days, locale).replace('{n}', () =>
-          formatLandingNumber(stats.last7Days, locale),
-        )
-      : null;
-  const base = `${count} ${labelText}`;
-  return {
-    count,
-    label: labelText,
-    recent: recentText,
-    phrase: recentText ? `${base}, ${recentText}` : base,
-  };
-}
