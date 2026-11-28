@@ -18,6 +18,8 @@
 #                  firma su un Mac un IPA non firmato con un'identità del portachiavi
 #                  (es. "Apple Distribution: Nome Cognome (TEAMID)") e il profilo di provisioning
 #                  dell'app: produce build/Solco-signed.ipa.
+#   screenshots    avvia un simulatore, installa l'app (senza firma) e cattura screenshot del look
+#                  in build/screenshots/: prova visiva che il tema SolcoPalette sia nell'app.
 #
 # Nessuna modalità scarica o inventa certificati: li rilascia solo Apple al titolare dell'account.
 set -euo pipefail
@@ -132,8 +134,46 @@ case "$mode" in
     echo "IPA firmato: $out/Solco-signed.ipa"
     ;;
 
+  screenshots)
+    # Prova visiva del look: compila per il simulatore (senza firma), installa l'app e cattura
+    # screenshot. Non serve alcun certificato: gira sul runner macOS o su un Mac con Xcode.
+    shots="$out/screenshots"
+    rm -rf "$shots" "$out/DerivedDataSim"
+    mkdir -p "$shots"
+    run_xcodebuild "$out/screenshots-build.log" \
+      -project "$project" -scheme "$scheme" -configuration Debug \
+      -destination "generic/platform=iOS Simulator" -derivedDataPath "$out/DerivedDataSim" \
+      CODE_SIGNING_ALLOWED=NO build
+    app="$out/DerivedDataSim/Build/Products/Debug-iphonesimulator/Solco.app"
+    [[ -d "$app" ]] || { echo "App per simulatore non trovata: $app" >&2; exit 1; }
+    bundle_id="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")"
+    echo "Bundle: $bundle_id"
+    # Primo iPhone disponibile sul runner (qualunque runtime iOS installato).
+    udid="$(xcrun simctl list devices available | grep -E "iPhone" | grep -oE "[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}" | head -1)"
+    [[ -n "$udid" ]] || { echo "Nessun simulatore iPhone disponibile sul runner." >&2; exit 1; }
+    echo "Simulatore: $udid"
+    xcrun simctl boot "$udid" 2>/dev/null || true
+    xcrun simctl bootstatus "$udid" -b || true
+    xcrun simctl install "$udid" "$app"
+    # 1) Onboarding: primo avvio pulito (chiave AppStorage assente).
+    xcrun simctl spawn "$udid" defaults delete "$bundle_id" solco.onboarding.completed >/dev/null 2>&1 || true
+    xcrun simctl launch "$udid" "$bundle_id" || true
+    sleep 8
+    xcrun simctl io "$udid" screenshot "$shots/00-onboarding.png" || true
+    # 2) Schermata principale: onboarding saltato, così si vede il tema SolcoPalette sull'app vera.
+    xcrun simctl terminate "$udid" "$bundle_id" >/dev/null 2>&1 || true
+    xcrun simctl spawn "$udid" defaults write "$bundle_id" solco.onboarding.completed -bool YES || true
+    xcrun simctl launch "$udid" "$bundle_id" || true
+    sleep 8
+    xcrun simctl io "$udid" screenshot "$shots/01-home.png" || true
+    xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
+    xcrun simctl delete "$udid" >/dev/null 2>&1 || true
+    echo "Screenshot in $shots:"
+    ls -la "$shots"
+    ;;
+
   *)
-    echo "Uso: bash ios/build.sh [check|ipa-unsigned|ipa|sign <ipa> <identità> <profilo>]" >&2
+    echo "Uso: bash ios/build.sh [check|ipa-unsigned|ipa|screenshots|sign <ipa> <identità> <profilo>]" >&2
     exit 2
     ;;
 esac
