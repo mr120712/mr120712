@@ -57,13 +57,31 @@ The script asks for three things: the staging host (`solco-git-....vercel.app`),
 an LLM key (Anthropic or OpenAI), and a Postgres password. It writes those to
 `.env` and starts the stack. Nothing listens on the public interface.
 
-### 4. Open the UI over an SSH tunnel
+### 4. Reach the UI — two ways
+
+**A. SSH tunnel (no public exposure):**
 
 ```bash
 # from your laptop
 ssh -L 8787:127.0.0.1:8787 you@your-vps
 # then visit http://127.0.0.1:8787 in your browser
 ```
+
+**B. Public host behind the client-certificate gate (mutual TLS):** if you run
+the `caddy` service (public `ARTEX_PUBLIC_HOST`), the gate is a client
+certificate, not a password. Before the first `docker compose up`, create the
+CA and your browser cert:
+
+```bash
+cd ops/artex
+./make-client-cert.sh            # writes client-ca.crt + artex-client.p12
+# import artex-client.p12 into your browser/OS keychain (steps printed by the script)
+docker compose up -d
+```
+
+Now `https://<ARTEX_PUBLIC_HOST>` only completes the TLS handshake for a browser
+holding a cert signed by your CA — no cert, connection refused, no login page
+exposed. See **Access gate** below. Keep `client-ca.key` **off the VPS**.
 
 On first visit, the setup page asks for a one-time token printed in the logs:
 
@@ -153,6 +171,32 @@ Where it pays off:
 
 No extra key or config beyond `ARTEX_CACHE_PREFIX=1` — it's already wired into
 `docker-compose.yml` and `.env.example`.
+
+## Access gate (client certificate / mutual TLS)
+
+The internet-facing guard is **not** ARTEX's web sign-in — it's a client
+certificate at Caddy. Why: a login form on the public internet can be brute
+forced, phished, or hit by an auth bypass in the app; a mutual-TLS gate can't be
+any of those. Caddy refuses the TLS handshake outright unless the browser
+presents a cert signed by your private CA, so nothing behind it (login page,
+`/api/*`, the UI, the `:8788` MITM proxy) is even reachable without the key.
+
+- **Set up:** `./make-client-cert.sh` creates `client-ca.crt` (mounted into
+  Caddy) and `artex-<device>.p12` (import into the browser). Run it again per
+  device: `./make-client-cert.sh phone`.
+- **ARTEX's own JWT login stays** as a second, internal layer — it lives in
+  ARTEX's Go code and protects every API route; it is not removed (and can't be
+  from this bundle). After the cert gate you log in to ARTEX once with the setup
+  token; the cert is what actually keeps the internet out.
+- **Keep `client-ca.key` off the VPS.** Only `client-ca.crt` belongs on the
+  server. Both, plus the `.p12` bundles, are gitignored — never commit them.
+- **Revoke:** delete `client-ca.*`, re-run the script, `docker compose restart
+  caddy`, re-import the new `.p12`. Every old device is locked out.
+- **Renewal unaffected:** Let's Encrypt uses the HTTP-01 challenge on port 80,
+  which carries no client cert, so keep port 80 open (compose already maps it).
+
+If you don't run the `caddy` service at all, use the SSH tunnel (option A) and
+there is no public surface to gate.
 
 ## What is deliberately off
 
