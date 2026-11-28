@@ -1,8 +1,8 @@
 {
   "packageId": "online.solcomusic.solco",
   "host": "www.solcomusic.online",
-  "name": "Solco",
-  "launcherName": "Solco",
+  "name": "Solco Music",
+  "launcherName": "Solco Music",
   "display": "standalone",
   "themeColor": "#000000",
   "themeColorDark": "#000000",

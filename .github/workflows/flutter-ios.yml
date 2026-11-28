@@ -1,7 +1,7 @@
 # @polsia:user-owned — compila l'app Flutter di Solco (cartella flutter/, la STESSA di Android, con
 # tutte le funzioni) per iOS, su un runner macOS di GitHub. Come per Android qui l'SDK Flutter non c'è
 # e le cartelle di piattaforma (ios/) non sono versionate: il workflow le GENERA con `flutter create`,
-# le configura (audio in background, nome «Solco») e poi compila e impacchetta.
+# le configura (audio in background, nome «Solco Music») e poi compila e impacchetta.
 # Si avvia a mano da Actions → «Flutter (iOS)» → Run workflow, scegliendo la modalità:
 #   check         compila per il simulatore (nessun IPA): dimostra che il codice iOS sta in piedi.
 #   ipa-unsigned  archivia SENZA firma e pubblica Solco-unsigned.ipa tra gli artefatti: si installa
@@ -91,8 +91,8 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" "$PLIST"
           # Nome visibile sotto l'icona.
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Solco" "$PLIST" 2>/dev/null \
-            || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Solco" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Solco Music" "$PLIST" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Solco Music" "$PLIST"
           echo "== Info.plist dopo la patch =="
           /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$PLIST"
           /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$PLIST"

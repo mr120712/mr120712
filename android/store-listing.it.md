@@ -4,7 +4,7 @@ Da rivedere prima di qualsiasi invio. Nome, testi e materiali restano file local
 
 **Nome**
 
-Solco
+Solco: Musica, Radio e Podcast
 
 **Descrizione breve**
 

@@ -27,7 +27,7 @@ class SolcoApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Solco',
+      title: 'Solco Music',
       debugShowCheckedModeBanner: false,
       theme: solcoTheme(),
       home: const _AuthGate(),
