@@ -52,8 +52,8 @@ questa è una cartella separata, accanto a `android/` (la TWA attuale) e `ios/`
   API / Google Play Developer API): sblocca lo stesso Pro di Stripe/PayPal. "Ripristina acquisti"
   per chi cambia dispositivo. La configurazione degli store è in
   [docs/in-app-purchases.md](docs/in-app-purchases.md).
-- Tema **monocromatico futuristico**: nero profondo + un unico accento NEON ciano
-  (allineato al sito). Per cambiare accento basta `kSolcoLime` in `lib/theme.dart`.
+- Tema **vinile e rame**, allineato al sito. La palette è in `lib/theme.dart` e
+  l’immagine della Home è inclusa nell’app.
 
 ## Cosa manca (prossimi passi)
 

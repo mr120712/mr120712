@@ -1,26 +1,22 @@
 import 'package:flutter/material.dart';
 
-/// Palette Solco — look AGGRESSIVO/VIRALE: nero profondo + accento MAGENTA
-/// elettrico e un gradiente brand (come il sito). I nomi delle costanti restano
-/// per compatibilità; i valori sono il nuovo tema. Per cambiare accento,
-/// sostituisci kSolcoLime.
-const Color kSolcoNavy = Color(0xFF08060E); // sfondo nero-violaceo
-const Color kSolcoNavyCard = Color(0xFF120E1C); // superfici / card
-const Color kSolcoLime = Color(0xFFFF2E88); // accento MAGENTA elettrico
-const Color kSolcoChristmasRed = Color(0xFFFF4D5E); // rosso (es. badge "in diretta")
-const Color kSolcoGold = Color(0xFFF59E0B); // ambra (avvisi)
+/// Palette Solco: vinile scuro, superfici calde e accenti rame.
+const Color kSolcoNavy = Color(0xFF161310);
+const Color kSolcoNavyCard = Color(0xFF201B17);
+const Color kSolcoLime = Color(0xFFFFAB75);
+const Color kSolcoChristmasRed = Color(0xFFFF7584);
+const Color kSolcoGold = Color(0xFFF8C269);
 
-/// Gradiente brand (violetto → magenta → ambra): per header e accenti "virali".
 const LinearGradient kSolcoGradient = LinearGradient(
   begin: Alignment.centerLeft,
   end: Alignment.centerRight,
-  colors: [Color(0xFF8B5CF6), Color(0xFFEC4899), Color(0xFFF59E0B)],
+  colors: [kSolcoLime, Color(0xFFF3C184)],
 );
 
-const Color _fg = Color(0xFFF4F2F8);
-const Color _onAccent = Color(0xFF180314);
-const Color _border = Color(0xFF271D38);
-const Color _muted = Color(0xFFAA9FBB);
+const Color _fg = Color(0xFFF8EDE3);
+const Color _onAccent = Color(0xFF2D1509);
+const Color _border = Color(0xFF46392F);
+const Color _muted = Color(0xFFC6B2A2);
 
 ThemeData solcoTheme() {
   final base = ThemeData.dark(useMaterial3: true);
@@ -30,8 +26,12 @@ ThemeData solcoTheme() {
       primary: kSolcoLime,
       onPrimary: _onAccent,
       secondary: kSolcoLime,
+      onSecondary: _onAccent,
       surface: kSolcoNavyCard,
       onSurface: _fg,
+      onSurfaceVariant: _muted,
+      surfaceContainerHighest: const Color(0xFF33251C),
+      error: kSolcoChristmasRed,
       outline: _border,
     ),
     appBarTheme: const AppBarTheme(
@@ -67,7 +67,7 @@ ThemeData solcoTheme() {
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: const Color(0xFF0F0A18),
+      backgroundColor: kSolcoNavyCard,
       elevation: 0,
       indicatorColor: kSolcoLime.withOpacity(0.20),
       labelTextStyle: WidgetStateProperty.all(

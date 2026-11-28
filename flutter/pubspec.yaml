@@ -40,6 +40,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/brand/solco-vinyl.webp
 
 # Icona dell'app: onda lime di Solco su sfondo scuro. L'icona adattiva (Android 8+) usa il
 # foreground trasparente centrato su sfondo scuro; quella legacy usa l'icona completa.
