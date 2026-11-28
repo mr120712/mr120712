@@ -2,7 +2,7 @@
 
 'use client';
 
-import { ChevronDown, Menu } from 'lucide-react';
+import { ChevronDown, Disc3, Menu } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import * as React from 'react';
@@ -141,13 +141,14 @@ export function AppTopBar() {
     >
       <nav
         aria-label="Navigazione principale"
-        className="mx-auto flex h-14 max-w-screen-xl items-center gap-2 px-4"
+        className="mx-auto flex h-16 max-w-screen-xl items-center gap-3 px-4 sm:px-6"
       >
         <Link
           href="/"
-          className="mr-2 shrink-0 truncate text-base font-semibold tracking-tight"
+          className="mr-2 inline-flex shrink-0 items-center gap-2 text-xl font-bold tracking-tight"
           aria-current={pathname === '/' ? 'page' : undefined}
         >
+          <Disc3 className="size-6 text-primary" aria-hidden="true" />
           {siteName}
         </Link>
 

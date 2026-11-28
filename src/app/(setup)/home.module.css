@@ -1,76 +1,189 @@
-/* @polsia:user-owned — Home in stile app di streaming. */
+/* @polsia:user-owned — Solco home. */
 .home {
+  --home-gutter: clamp(16px, 4vw, 48px);
   display: grid;
-  gap: clamp(28px, 4vw, 44px);
-  padding: 20px 0 32px;
+  gap: clamp(28px, 4vw, 52px);
+  padding: clamp(14px, 3vw, 32px) 0 40px;
+}
+
+.hero,
+.intro {
+  width: min(calc(100% - 2 * var(--home-gutter)), 1200px);
+  min-width: 0;
+  margin-inline: auto;
+}
+
+.hero {
+  --card: #211c19;
+  --foreground: #fff7ef;
+  --muted-foreground: #d1c2b7;
+  --border: #6a5141;
+  --ring: #ffac72;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  min-height: clamp(345px, 42vw, 490px);
+  padding: clamp(24px, 6vw, 76px);
+  border: 1px solid #3a2b22;
+  border-radius: 24px;
+  background: #191310;
+  color: var(--foreground);
+}
+
+.hero::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(90deg, rgb(16 12 10 / 96%), rgb(16 12 10 / 76%) 39%, transparent 78%),
+    url("/brand/solco-vinyl.webp") right center / cover;
+  content: "";
+}
+
+.heroContent {
+  width: min(100%, 500px);
+}
+
+.heroLabel {
+  margin: 0 0 16px;
+  color: #ffb17c;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.hero h1 {
+  margin: 0;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: clamp(4rem, 9vw, 8.25rem);
+  font-weight: 400;
+  letter-spacing: -0.045em;
+  line-height: 0.86;
+}
+
+.hero h1 em {
+  color: #ffa871;
+}
+
+.heroDescription {
+  max-width: 34ch;
+  margin: 22px 0 24px;
+  color: var(--muted-foreground);
+  font-size: clamp(0.95rem, 1.5vw, 1.08rem);
+  line-height: 1.55;
 }
 
 .intro {
   display: grid;
-  gap: 14px;
-  width: min(calc(100% - 48px), 1200px);
-  margin: 0 auto;
+  gap: 16px;
+  scroll-margin-top: 90px;
 }
 
-.intro h1 {
-  margin: 0;
-  font-family: var(--font-display), sans-serif;
-  font-size: clamp(28px, 4.2vw, 46px);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  line-height: 1.05;
-  text-transform: uppercase;
-  text-shadow:
-    0 0 1px color-mix(in srgb, var(--primary) 60%, transparent),
-    0 0 18px color-mix(in srgb, var(--primary) 32%, transparent);
-}
-
-.searchForm {
-  margin: 0;
-}
-
-.searchField {
+.sectionHeading {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 0 16px;
-  border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--card) 90%, transparent);
-  color: var(--muted-foreground);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--primary) 8%, transparent),
-    0 0 22px -12px color-mix(in srgb, var(--primary) 70%, transparent);
-  transition:
-    border-color 180ms ease,
-    box-shadow 180ms ease;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
 }
 
-.searchField:focus-within {
-  border-color: var(--primary);
-  outline: none;
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--primary) 50%, transparent),
-    0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent),
-    0 0 32px -6px color-mix(in srgb, var(--primary) 85%, transparent);
+.sectionHeading h2 {
+  margin: 0;
+  font-size: clamp(1.45rem, 3vw, 2.15rem);
+  font-weight: 650;
+  letter-spacing: -0.055em;
 }
 
-.searchField svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
+.sectionHeading svg,
+.routeArrow {
+  color: var(--primary);
 }
 
-.searchField input {
-  width: 100%;
-  min-width: 0;
-  border: 0;
-  background: transparent;
+.listeningRoutes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.listeningRoutes a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 84px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
   color: var(--foreground);
-  font: inherit;
-  font-size: 15px;
-  outline: none;
+  text-decoration: none;
+}
+
+.listeningRoutes a:hover {
+  border-color: var(--primary);
+}
+
+.listeningRoutes a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.routeIcon {
+  display: grid;
+  width: 43px;
+  height: 43px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--secondary);
+  color: var(--primary);
+}
+
+.routeIcon svg {
+  width: 20px;
+}
+
+.routeArrow {
+  width: 16px;
+}
+
+.listeningRoutes strong,
+.listeningRoutes small {
+  display: block;
+}
+
+.listeningRoutes small {
+  margin-top: 3px;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 720px) {
+  .listeningRoutes {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .listeningRoutes a {
+    min-height: 64px;
+    padding: 10px 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .hero {
+    align-items: end;
+    min-height: 390px;
+  }
+
+  .hero::before {
+    background:
+      linear-gradient(0deg, #100c0a 8%, rgb(16 12 10 / 80%) 49%, transparent 95%),
+      url("/brand/solco-vinyl.webp") 76% center / cover;
+  }
 }
 
 .shortcuts {
@@ -85,17 +198,17 @@
   flex: none;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
+  min-height: 40px;
   padding: 0 14px;
   border: 1px solid color-mix(in srgb, var(--primary) 28%, transparent);
-  border-radius: 2px;
+  border-radius: 999px;
   background: color-mix(in srgb, var(--card) 85%, transparent);
   color: var(--secondary-foreground);
   font-family: var(--font-display), sans-serif;
   font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  text-transform: none;
+  letter-spacing: 0;
   text-decoration: none;
   transition:
     border-color 180ms ease,
@@ -128,7 +241,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  width: min(calc(100% - 48px), 1200px);
+  width: min(calc(100% - 2 * var(--home-gutter)), 1200px);
   margin: 0 auto;
   padding-top: 20px;
   border-top: 1px solid var(--border);
@@ -165,17 +278,10 @@
   height: 13px;
 }
 
-@media (max-width: 620px) {
-  .intro,
-  .footer {
-    width: calc(100% - 32px);
-  }
-}
-
 .feed {
   display: grid;
   gap: clamp(28px, 4vw, 44px);
-  width: min(calc(100% - 48px), 1200px);
+  width: min(calc(100% - 2 * var(--home-gutter)), 1200px);
   margin: 0 auto;
 }
 
@@ -190,7 +296,7 @@
   font-size: clamp(22px, 2.8vw, 30px);
   font-weight: 700;
   letter-spacing: 0.04em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .genres nav {
@@ -200,10 +306,10 @@
 }
 
 .genres a {
-  min-height: 36px;
+  min-height: 40px;
   padding: 0 14px;
   border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
-  border-radius: 2px;
+  border-radius: 999px;
   background: color-mix(in srgb, var(--card) 80%, transparent);
   color: var(--foreground);
   font-family: var(--font-display), sans-serif;
@@ -211,7 +317,7 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   line-height: 34px;
-  text-transform: uppercase;
+  text-transform: none;
   text-decoration: none;
   transition:
     border-color 180ms ease,
@@ -223,10 +329,4 @@
   border-color: var(--primary);
   color: var(--primary);
   box-shadow: 0 0 20px -6px color-mix(in srgb, var(--primary) 55%, transparent);
-}
-
-@media (max-width: 620px) {
-  .feed {
-    width: calc(100% - 32px);
-  }
 }

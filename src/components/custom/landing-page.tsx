@@ -4,10 +4,9 @@
 // Sotto i pulsanti, il contatore pubblico degli iscritti (GET /api/public/iscritti).
 'use client';
 
-import { Globe } from 'lucide-react';
+import { ArrowUpRight, Disc3, Globe } from 'lucide-react';
 import Link from 'next/link';
 import { type ChangeEvent, useEffect, useState } from 'react';
-import { VectorTunnel } from '@/components/custom/vector-tunnel';
 import { apiFetch } from '@/lib/api-client';
 import { getSolcoProPricing } from '@/lib/business/solco-pro-pricing';
 import { PUBLIC_SIGNUPS_PATH, PublicSignupsSchema } from '@/lib/contracts/public-signups';
@@ -229,10 +228,12 @@ export function LandingPage() {
   return (
     <main className={styles.page}>
       <section className={styles.hero}>
-        <VectorTunnel className={styles.tunnel} />
         <div className={styles.heroContent}>
           <header className={styles.topbar}>
-            <span className={styles.brand}>Solco</span>
+            <Link href="/" className={styles.brand} aria-current="page">
+              <Disc3 aria-hidden="true" />
+              Solco
+            </Link>
             <div className={styles.topActions}>
               <label className={styles.language}>
                 <Globe aria-hidden="true" className={styles.languageIcon} />
@@ -267,23 +268,13 @@ export function LandingPage() {
             <div className={styles.actions}>
               <Link className={styles.primary} href="/signup">
                 {t.ctaStart}
+                <ArrowUpRight aria-hidden="true" />
               </Link>
               <Link className={styles.secondary} href="/login">
                 {t.ctaLogin}
               </Link>
             </div>
             <SignupsStat locale={locale} />
-            <div className={styles.marquee} aria-hidden="true">
-              <div className={styles.marqueeTrack}>
-                {[0, 1].flatMap((set) =>
-                  t.marquee.map((word) => (
-                    <span key={`${set}-${word}`} className={styles.marqueeItem}>
-                      {word}
-                    </span>
-                  )),
-                )}
-              </div>
-            </div>
             <p className={styles.legal}>
               {t.legal.before}
               <Link href="/terms">{t.legal.terms}</Link>
@@ -294,11 +285,7 @@ export function LandingPage() {
             </p>
             {/* Guida per chi inizia (/guida, pubblica e in italiano: l'etichetta lo dice). */}
             <p className={styles.legal}>
-              <Link
-                href="/guida"
-                hrefLang="it"
-                style={{ display: 'inline-flex', alignItems: 'center', minHeight: 32 }}
-              >
+              <Link href="/guida" hrefLang="it" className={styles.guideLink}>
                 {t.guideLink}
               </Link>
             </p>

@@ -1,6 +1,8 @@
 // @polsia:user-owned — Home di Solco in stile app di streaming (schede, caroselli, player).
 
 import {
+  ArrowDownRight,
+  ArrowUpRight,
   BarChart3,
   Crown,
   Disc3,
@@ -59,11 +61,8 @@ export const metadata: Metadata = {
 
 const allShortcuts = [
   { href: '#tendenze', label: 'Classifiche', icon: TrendingUp },
-  { href: '/generi', label: 'Generi', icon: Disc3 },
   // Le playlist divertenti «di casa» (sezione del feed «Tutto»; con un mood attivo torna prima a Tutto).
   { href: '#playlist-divertenti', label: 'Playlist divertenti', icon: Laugh },
-  { href: '/radio', label: 'Radio', icon: Radio },
-  { href: '/podcasts', label: 'Podcast', icon: Mic },
   { href: '/library', label: 'Libreria', icon: Library },
   { href: '/statistiche', label: 'Statistiche', icon: BarChart3 },
   { href: '#la-tua-musica', label: 'Musica offline', icon: Download },
@@ -79,6 +78,12 @@ function visibleShortcuts() {
   const publicLibrary = publicUploadsEnabled();
   return allShortcuts.filter((item) => publicLibrary || item.href !== '/pubblica');
 }
+
+const listeningRoutes = [
+  { href: '/generi', title: 'Generi', description: 'Trova il tuo prossimo suono', icon: Disc3 },
+  { href: '/radio', title: 'Radio dal vivo', description: 'Sintonizzati sul mondo', icon: Radio },
+  { href: '/podcasts', title: 'Podcast', description: 'Storie da ascoltare', icon: Mic },
+] as const;
 
 export default function HomePage() {
   const showPublicUploads = publicUploadsEnabled();
@@ -139,10 +144,38 @@ export default function HomePage() {
     <>
       <AppTopBar />
       <main className={styles.home}>
-        <section className={styles.intro} aria-labelledby="home-title">
-          <h1 id="home-title">Cosa ascoltiamo oggi?</h1>
-          {/* Ricerca "mentre scrivi": mostra subito i migliori brani; Invio apre /search. */}
-          <LiveMusicSearch />
+        <section className={styles.hero} aria-labelledby="home-title">
+          <div className={styles.heroContent}>
+            <p className={styles.heroLabel}>Musica, radio e podcast</p>
+            <h1 id="home-title">
+              Segui il <em>suono.</em>
+            </h1>
+            <p className={styles.heroDescription}>
+              Dai brani che ami a quelli che scoprirai oggi. Tutto in un unico player.
+            </p>
+            <LiveMusicSearch />
+          </div>
+        </section>
+
+        <section id="esplora" className={styles.intro} aria-labelledby="explore-title">
+          <div className={styles.sectionHeading}>
+            <h2 id="explore-title">Esplora Solco</h2>
+            <ArrowDownRight aria-hidden="true" />
+          </div>
+          <nav className={styles.listeningRoutes} aria-label="Scegli cosa ascoltare">
+            {listeningRoutes.map(({ href, title, description, icon: Icon }) => (
+              <Link key={href} href={href}>
+                <span className={styles.routeIcon}>
+                  <Icon aria-hidden="true" />
+                </span>
+                <span>
+                  <strong>{title}</strong>
+                  <small>{description}</small>
+                </span>
+                <ArrowUpRight className={styles.routeArrow} aria-hidden="true" />
+              </Link>
+            ))}
+          </nav>
           {/* Until the URL is read the chips show "Tutto" and do nothing. */}
           <Suspense fallback={<MoodChipGroup selectedId={null} />}>
             <MoodChips />

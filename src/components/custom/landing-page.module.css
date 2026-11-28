@@ -6,91 +6,50 @@
   color: var(--foreground);
 }
 
-/* HERO compatto (niente video): sfondo brand + canvas vector-tunnel 4D sotto il testo. */
 .hero {
-  position: relative;
-  overflow: hidden;
+  --hero-ink: #fff6ed;
+  --hero-accent: #ffac78;
   isolation: isolate;
-  min-height: 460px; /* garantisce area al tunnel anche con poco contenuto */
-  color: #fff;
-  background: radial-gradient(130% 110% at 50% 10%, #06111f 0%, #05070e 56%, #02030a 100%);
+  position: relative;
+  color: var(--hero-ink);
+  background: #100d0c;
 }
 
-/* Canvas del vector-tunnel: sotto gli alone di .hero::before/::after (z:2) e sotto il
- * testo (.heroContent z:3), sopra lo sfondo. pointer-events:none per lasciare passare
- * i click; il parallasse ascolta mousemove sulla <section> genitore. */
-.tunnel {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  display: block;
-  /* Fade progressivo verso il basso per non competere con i piani che seguono. */
-  mask-image: linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%);
-}
-
-/* Bagliori brand ammorbiditi: cyan in alto-sinistra, magenta in basso-destra.
- * Opacità ridotta per non annegare il canvas vector-tunnel che sta sotto. */
 .hero::before {
-  content: "";
   position: absolute;
+  z-index: -1;
   inset: 0;
-  z-index: 2;
-  pointer-events: none;
   background:
-    radial-gradient(38% 28% at 12% 6%, rgba(0, 240, 255, 0.22), transparent 72%),
-    radial-gradient(44% 32% at 92% 94%, rgba(255, 45, 159, 0.22), transparent 74%);
-  mix-blend-mode: screen;
-}
-
-/* Vignettatura: bordi leggermente più scuri, look cinematografico e testo più leggibile. */
-.hero::after {
+    linear-gradient(
+      90deg,
+      #100d0c 2%,
+      rgb(16 13 12 / 92%) 26%,
+      rgb(16 13 12 / 30%) 60%,
+      transparent 78%
+    ),
+    url("/brand/solco-vinyl.webp") right center / cover;
   content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  background: radial-gradient(125% 95% at 50% 38%, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.5) 100%);
-}
-
-@keyframes heroFade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes heroRise {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 .heroContent {
-  position: relative;
-  z-index: 3;
-  width: 100%;
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 16px 16px 32px;
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
+  display: grid;
+  gap: clamp(48px, 7vw, 96px);
+  width: min(calc(100% - 2 * clamp(16px, 5vw, 64px)), 1240px);
+  margin-inline: auto;
+  padding: 18px 0 clamp(35px, 7vw, 82px);
 }
 
-@media (min-width: 720px) {
-  .heroContent {
-    padding: 20px 24px 44px;
-    gap: 40px;
+@media (max-width: 640px) {
+  .hero::before {
+    background:
+      linear-gradient(
+        0deg,
+        #100d0c 10%,
+        rgb(16 13 12 / 92%) 42%,
+        rgb(16 13 12 / 52%) 75%,
+        rgb(16 13 12 / 78%)
+      ),
+      url("/brand/solco-vinyl.webp") 76% top / auto 100%;
   }
 }
 
@@ -104,11 +63,21 @@
 }
 
 .brand {
-  font-weight: 800;
-  font-size: 1.3rem;
-  letter-spacing: -0.02em;
-  color: #fff;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--hero-ink);
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  text-decoration: none;
+}
+
+.brand svg {
+  width: 24px;
+  color: var(--hero-accent);
 }
 
 .topLogin {
@@ -213,7 +182,7 @@
 
 /* Elenco aperto: colori leggibili anche dove il sistema non eredita lo sfondo scuro. */
 .languageSelect option {
-  background: #120a20;
+  background: #241a15;
   color: #fff;
 }
 
@@ -229,142 +198,35 @@
   border: 0;
 }
 
-/* Testo sotto la barra in alto. */
 .copy {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  max-width: 640px;
+  gap: 14px;
+  max-width: 650px;
 }
 
-/* Entrata in sequenza del testo al caricamento. */
-.copy > * {
-  animation: heroRise 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-.copy > *:nth-child(1) {
-  animation-delay: 0.15s;
-}
-.copy > *:nth-child(2) {
-  animation-delay: 0.26s;
-}
-.copy > *:nth-child(3) {
-  animation-delay: 0.37s;
-}
-.copy > *:nth-child(4) {
-  animation-delay: 0.48s;
-}
-.copy > *:nth-child(5) {
-  animation-delay: 0.58s;
-}
-/* Con il contatore iscritti (5°) la striscia e le note legali scalano di un posto. */
-.copy > *:nth-child(6) {
-  animation-delay: 0.66s;
-}
-.copy > *:nth-child(7) {
-  animation-delay: 0.74s;
-}
-
-/* Etichetta sopra il titolo, stile "vetro". */
 .kicker {
   align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 13px;
-  border-radius: 999px;
-  font-size: 0.72rem;
+  color: var(--hero-accent);
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.92);
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-
-.kicker::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #ff2e88;
-  box-shadow: 0 0 10px 1px rgba(255, 46, 136, 0.85);
 }
 
 .title {
   margin: 0;
-  font-size: clamp(2rem, 7vw, 3.6rem);
-  line-height: 0.96;
-  letter-spacing: -0.03em;
-  font-weight: 900;
-  text-transform: uppercase;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: clamp(3rem, 8.4vw, 8.2rem);
+  font-weight: 400;
+  letter-spacing: -0.045em;
+  line-height: 0.9;
   overflow-wrap: break-word;
-  text-wrap: balance;
-  text-shadow:
-    0 2px 24px rgba(0, 0, 0, 0.6),
-    0 0 48px rgba(255, 46, 136, 0.28);
 }
 
-/* Parola in evidenza: riempita col gradiente Vector Arcade (cyan → violetto → magenta). */
 .titleAccent {
-  background: linear-gradient(100deg, #00f0ff 0%, #a855f7 48%, #ff2d9f 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  text-shadow: none;
-}
-
-/* Striscia scorrevole "virale" sotto i pulsanti. */
-.marquee {
-  margin-top: 6px;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-}
-
-.marqueeTrack {
-  display: inline-flex;
-  gap: 16px;
-  white-space: nowrap;
-  will-change: transform;
-  animation: marquee 20s linear infinite;
-}
-
-.marqueeItem {
-  display: inline-flex;
-  align-items: center;
-  gap: 16px;
-  font-weight: 900;
-  font-size: 0.85rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.72);
-}
-
-.marqueeItem::after {
-  content: "◆";
-  color: #ff2e88;
-  font-size: 0.7em;
-}
-
-@keyframes marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-@keyframes ctaShift {
-  0%,
-  100% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
+  color: var(--hero-accent);
+  font-style: italic;
 }
 
 .lead {
@@ -400,22 +262,26 @@
     opacity 0.22s ease;
 }
 
-/* CTA primaria: gradiente Vector Arcade (cyan → violetto → magenta) con alone cyan. */
 .primary {
-  background: linear-gradient(100deg, #00f0ff 0%, #a855f7 48%, #ff2d9f 100%);
-  background-size: 150% 150%;
-  background-position: 50% 50%;
-  /* Testo scuro: leggibile su tutto il gradiente (cyan, violetto, magenta). */
-  color: #03070d;
-  box-shadow:
-    0 14px 40px -12px rgba(0, 240, 255, 0.55),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.2);
-  animation: ctaShift 6s ease infinite;
+  gap: 10px;
+  background: var(--hero-accent);
+  color: #24130d;
+}
+
+.primary svg {
+  width: 18px;
 }
 
 .primary:hover {
-  transform: translateY(-2px) scale(1.02);
-  box-shadow: 0 22px 52px -14px rgba(255, 46, 136, 0.72);
+  background: #ffc69f;
+}
+
+.primary:focus-visible,
+.secondary:focus-visible,
+.brand:focus-visible,
+.legal a:focus-visible {
+  outline: 2px solid var(--hero-accent);
+  outline-offset: 3px;
 }
 
 .secondary {
@@ -498,10 +364,7 @@
 }
 
 .signupsNumberValue {
-  background: linear-gradient(100deg, #00f0ff 0%, #a855f7 48%, #ff2d9f 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--hero-accent);
 }
 
 .signupsLabel {
@@ -515,7 +378,7 @@
   font-size: 0.8rem;
   font-weight: 600;
   line-height: 1.3;
-  color: #f9a8d4;
+  color: #ffd2b2;
 }
 
 /* Richiesta fallita o 0 iscritti: nessun contenuto, ma resta l'altezza dello scheletro (niente
@@ -587,34 +450,33 @@
   }
 }
 
-@media (min-width: 820px) {
-  .copy {
-    max-width: 760px;
-  }
-}
-
-/* Rispetta la preferenza di movimento ridotto: niente zoom, entrate o rimbalzi. */
 @media (prefers-reduced-motion: reduce) {
-  .copy > *,
-  .marqueeTrack,
-  .primary {
-    animation-name: none;
-    animation-duration: 0s;
-  }
-  .copy > * {
-    opacity: 1;
-    transform: none;
-  }
-  /* Scheletro del contatore iscritti fermo (niente pulsazione). */
   .signupsLoading .signupsBone {
     animation: none;
   }
+
+  .primary,
+  .secondary,
+  .topLogin {
+    transition: none;
+  }
+
+  .secondary:hover,
+  .topLogin:hover {
+    transform: none;
+  }
+}
+
+.guideLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
 }
 
 /* Contenitore dei piani sotto l'hero. */
 .inner {
   width: 100%;
-  max-width: 1100px;
+  max-width: 1240px;
   margin: 0 auto;
   padding: 32px 16px 56px;
 }
@@ -625,8 +487,9 @@
 }
 
 .plansHead {
-  text-align: center;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
 }
 
 .eyebrow {
@@ -639,10 +502,11 @@
 
 .plansTitle {
   margin: 4px 0 6px;
-  font-size: clamp(1.6rem, 4.4vw, 2.2rem);
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: -0.01em;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: clamp(2.25rem, 5.2vw, 4rem);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 1;
 }
 
 .plansLead {
@@ -661,18 +525,16 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 20px;
+  gap: 10px;
+  min-width: 0;
+  padding: 22px;
   border: 1px solid var(--border);
   border-radius: 18px;
-  background: color-mix(in srgb, var(--foreground) 3%, var(--background));
+  background: var(--card);
 }
 
 .planFeatured {
-  border-color: transparent;
-  box-shadow:
-    0 0 0 1.5px #ff2e88,
-    0 24px 60px -28px rgba(255, 46, 136, 0.45);
+  border-color: var(--primary);
   background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--primary) 10%, var(--card)),
@@ -686,8 +548,8 @@
   left: 20px;
   padding: 3px 11px;
   border-radius: 999px;
-  background: linear-gradient(100deg, #00f0ff, #a855f7, #ff2d9f);
-  color: #03070d;
+  background: var(--primary);
+  color: var(--primary-foreground);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.02em;
@@ -777,9 +639,8 @@
 }
 
 .planCtaPrimary {
-  background: linear-gradient(100deg, #00f0ff, #a855f7, #ff2d9f);
-  color: #03070d;
-  box-shadow: 0 10px 30px -12px rgba(0, 240, 255, 0.55);
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 
 .planCtaPrimary:hover {
