@@ -1,0 +1,12 @@
+// @polsia:user-owned — registro "email di benvenuto già inviata". Serve solo a garantire che la
+// welcome email parta ESATTAMENTE una volta per utente, qualunque sia il percorso di registrazione
+// (email+password con verifica, Google/Apple già verificato, ri-verifiche successive). Una riga per
+// utente; la sua presenza significa "già inviata". Colonna/ tabella nuova e indipendente: non tocca
+// nessun dato esistente, `prisma db push` la aggiunge senza migrazioni distruttive.
+
+model WelcomeEmailLog {
+  userId String   @id
+  sentAt DateTime @default(now())
+
+  @@map("welcome_email_log")
+}
