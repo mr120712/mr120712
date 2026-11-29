@@ -1,10 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "ignoreCommand": "bash scripts/vercel-ignore-build.sh",
   "services": {
     "solco": {
       "root": ".",
       "framework": "nextjs",
-      "buildCommand": "npx prisma@6.19.3 generate && { export DATABASE_URL=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\"; npx prisma@6.19.3 db push --skip-generate || npx prisma@6.19.3 db push --skip-generate ; NODE_OPTIONS=--max-old-space-size=7168 npm run build ; }"
+      "buildCommand": "export DATABASE_URL=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\"; npx --no-install prisma db push --skip-generate || npx --no-install prisma db push --skip-generate ; NODE_OPTIONS=--max-old-space-size=7168 npm run build"
     }
   },
   "headers": [
