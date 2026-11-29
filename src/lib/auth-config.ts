@@ -196,6 +196,8 @@ export const authConfig: BetterAuthOptions = {
   emailVerification: {
     sendOnSignUp: true,
     sendVerificationEmail,
+    // The verification endpoint can return a redirect before queued database hooks run.
+    afterEmailVerification: persistCanonicalRole,
   },
   // Emails and other side tasks finish after the response: sign-up never waits on the mail service.
   advanced: {

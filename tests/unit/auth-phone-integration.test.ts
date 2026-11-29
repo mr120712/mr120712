@@ -8,6 +8,7 @@ import { type BetterAuthOptions, betterAuth } from 'better-auth';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { decryptOAuthToken, setTokenUtil } from 'better-auth/oauth2';
 import { admin } from 'better-auth/plugins';
+import { genericOAuth } from 'better-auth/plugins/generic-oauth';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
@@ -50,14 +51,18 @@ const BASE = 'http://localhost:3000';
 let db: Record<string, Record<string, unknown>[]>;
 let auth: ReturnType<typeof makeAuth>;
 
-function makeAuth(extra: Pick<BetterAuthOptions, 'socialProviders'> = {}) {
+function makeAuth(extra: Pick<BetterAuthOptions, 'socialProviders' | 'plugins'> = {}) {
   // La configurazione vera di Solco (plugin, reset, hook), su un database in memoria.
   const { advanced: _advanced, ...config } = authConfig;
   return betterAuth({
     ...config,
     ...extra,
     // Come in src/lib/auth.ts: admin() prima dei plugin di Solco (definisce role/ban).
-    plugins: [admin({ defaultRole: 'user', adminRoles: ['admin'] }), ...(config.plugins ?? [])],
+    plugins: [
+      admin({ defaultRole: 'user', adminRoles: ['admin'] }),
+      ...(config.plugins ?? []),
+      ...(extra.plugins ?? []),
+    ],
     database: memoryAdapter(db),
     secret: 'segreto-di-prova-lungo-almeno-32-caratteri!!',
     baseURL: BASE,
@@ -390,6 +395,36 @@ describe('token OAuth nel database (better-auth reale)', () => {
     expect(typeof stored).toBe('string');
     expect(stored).not.toContain('ya29');
     expect(await decryptOAuthToken(stored as string, context)).toBe('ya29.token-di-prova');
+  });
+
+  it('Google usa il nuovo endpoint di accesso e conserva il callback registrato', async () => {
+    const callback = `${BASE}/api/auth/oauth2/callback/google`;
+    auth = makeAuth({
+      plugins: [
+        genericOAuth({
+          config: [
+            {
+              providerId: 'google',
+              clientId: 'test-client',
+              clientSecret: 'test-secret',
+              authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
+              tokenUrl: 'https://oauth2.googleapis.com/token',
+              redirectURI: callback,
+              scopes: ['openid', 'email', 'profile'],
+              pkce: true,
+            },
+          ],
+        }),
+      ],
+    });
+
+    const response = await post('/sign-in/social', { provider: 'google', callbackURL: '/' });
+    expect(response.status).toBe(200);
+    const { url } = await response.json();
+    const authorization = new URL(url);
+    expect(authorization.origin).toBe('https://accounts.google.com');
+    expect(authorization.searchParams.get('redirect_uri')).toBe(callback);
+    expect(authorization.searchParams.get('code_challenge')).toBeTruthy();
   });
 
   it('Apple: nessun accesso «portando» un id token, solo il flusso con redirect', async () => {
