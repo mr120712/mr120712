@@ -26,7 +26,7 @@ import { GET as getEntitlement } from '@/app/api/solco-pro/subscription/route';
 const account = { id: 'listener-1', email: 'listener@example.test' };
 
 function request(path: string, method = 'GET') {
-  return new Request('https://solco.example' + path, {
+  return new Request(`https://solco.example${path}`, {
     method,
     headers: method === 'POST' ? { origin: 'https://solco.example' } : undefined,
   });

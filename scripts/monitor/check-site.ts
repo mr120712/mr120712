@@ -231,6 +231,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   { path: '/guida', label: 'Guida', critical: false },
   { path: '/impostazioni', label: 'Impostazioni', critical: false },
   { path: '/contatti', label: 'Contatti', critical: false },
+  { path: '/compare', label: 'Confronto AI', critical: false },
 ];
 
 /**

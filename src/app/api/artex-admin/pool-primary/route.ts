@@ -28,15 +28,13 @@ export async function POST(request: Request) {
   const preauthToken = clean(process.env.ARTEX_TOKEN);
   const reserveKey = clean(process.env.FREELLMAPI_API_KEY) ?? clean(process.env.FREELLMAPI_TOKEN);
   if (!artexUrl) return NextResponse.json({ error: 'ARTEX_URL_missing' }, { status: 500 });
-  if (!reserveKey) return NextResponse.json({ error: 'FREELLMAPI_API_KEY_missing' }, { status: 500 });
+  if (!reserveKey)
+    return NextResponse.json({ error: 'FREELLMAPI_API_KEY_missing' }, { status: 500 });
 
   let artexToken = preauthToken;
   if (!artexToken) {
     if (!artexPassword) {
-      return NextResponse.json(
-        { error: 'ARTEX_TOKEN_or_PASSWORD_missing' },
-        { status: 500 },
-      );
+      return NextResponse.json({ error: 'ARTEX_TOKEN_or_PASSWORD_missing' }, { status: 500 });
     }
     const loginRes = await fetch(`${artexUrl}/api/auth/login`, {
       method: 'POST',

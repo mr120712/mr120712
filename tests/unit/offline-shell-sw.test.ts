@@ -739,6 +739,8 @@ describe('vercel.json — /sw.js headers', () => {
       { path: '/api/cron/skynet', schedule: '* * * * *' },
       // Auto-riparazione del webhook del bot Telegram una volta al giorno.
       { path: '/api/cron/telegram-webhook', schedule: '37 4 * * *' },
+      // Tiene sveglio il worker yt-dlp (ping a /health ogni 10 minuti).
+      { path: '/api/cron/ytdlp-keepwarm', schedule: '*/10 * * * *' },
     ]);
   });
 });

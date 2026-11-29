@@ -3,8 +3,9 @@
 # contract without actually spawning a `claude` CLI subprocess.
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from typing import Any, AsyncIterator
+from typing import Any
 
 import pytest
 

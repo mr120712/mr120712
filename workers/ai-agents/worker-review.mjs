@@ -58,21 +58,43 @@ export const WORKER_SPECIALISTS = [
     title: 'Pipeline di download e opzioni yt-dlp',
     facts: (m) =>
       `requirements.txt:\n${m.files.requirements}\n\napp.py:\n` +
-      extractPython(m.files.app, ['_base_opts', '_target', '_pick_entry', 'download', '_extract_url', '_serve_download']),
+      extractPython(m.files.app, [
+        '_base_opts',
+        '_target',
+        '_pick_entry',
+        'download',
+        '_extract_url',
+        '_serve_download',
+      ]),
   },
   {
     id: 'antibot',
     title: 'Scala anti-bot e uscita WARP (tempo entro i 40 s del bot)',
     facts: (m) =>
       `Stato dal vivo (/health → antibot): ${JSON.stringify(m.health?.antibot ?? null)}\n\napp.py:\n` +
-      extractPython(m.files.app, ['_client_plan', '_first_exit', '_wait_for_warp', '_note_outcome', '_run_with_antibot', 'WarpExit']),
+      extractPython(m.files.app, [
+        '_client_plan',
+        '_first_exit',
+        '_wait_for_warp',
+        '_note_outcome',
+        '_run_with_antibot',
+        'WarpExit',
+      ]),
   },
   {
     id: 'serve-memory',
     title: 'Modalità serve: file, pulizia, memoria e disco',
     facts: (m) =>
       'app.py:\n' +
-      extractPython(m.files.app, ['__header__', '_sign', '_signed_path', '_sweep', '_cleanup_loop', '_serve_download', 'serve_file']),
+      extractPython(m.files.app, [
+        '__header__',
+        '_sign',
+        '_signed_path',
+        '_sweep',
+        '_cleanup_loop',
+        '_serve_download',
+        'serve_file',
+      ]),
   },
   {
     id: 'startup',
@@ -85,7 +107,11 @@ export const WORKER_SPECIALISTS = [
 ];
 
 /** Reads the worker's files and its live /health (public, no key). */
-export async function collectWorker({ root, fetchImpl = fetch, healthUrl = WORKER_HEALTH_URL } = {}) {
+export async function collectWorker({
+  root,
+  fetchImpl = fetch,
+  healthUrl = WORKER_HEALTH_URL,
+} = {}) {
   const read = (path) => readFile(new URL(path, root), 'utf8').catch(() => '(file non trovato)');
   const [app, dockerfile, requirements, renderYaml] = await Promise.all([
     read('workers/ytdlp-worker/app.py'),
@@ -106,6 +132,11 @@ export async function collectWorker({ root, fetchImpl = fetch, healthUrl = WORKE
     measuredAt: new Date().toISOString(),
     files: { app, dockerfile, requirements, render },
     health: parsed,
-    healthTiming: { status: health.status, ttfbMs: health.ttfbMs, totalMs: health.totalMs, error: health.error },
+    healthTiming: {
+      status: health.status,
+      ttfbMs: health.ttfbMs,
+      totalMs: health.totalMs,
+      error: health.error,
+    },
   };
 }

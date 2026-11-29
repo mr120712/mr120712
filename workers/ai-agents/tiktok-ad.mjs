@@ -85,7 +85,11 @@ export const AD_LEAD_PROMPT =
   'La prima scena è l’hook (max 2,5 s), l’ultima è end-card con la CTA. Le scene sono contigue da 0 a ' +
   'durationSeconds. Usa solo claim ammessi dalla conformità. Niente testo fuori dal blocco JSON.';
 
-const clean = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const clean = (value, max) =>
+  String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
 
 /**
  * Validates and normalizes the lead's storyboard: allowed screens and motions only, contiguous
@@ -94,7 +98,9 @@ const clean = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().sl
  */
 export function parseStoryboard(text) {
   const raw = String(text ?? '');
-  const block = raw.match(/```(?:json)?\s*([\s\S]*?)```/)?.[1] ?? raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
+  const block =
+    raw.match(/```(?:json)?\s*([\s\S]*?)```/)?.[1] ??
+    raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
   let data;
   try {
     data = JSON.parse(block);
@@ -110,7 +116,9 @@ export function parseStoryboard(text) {
       headline: clean(s.headline, 32),
       subline: clean(s.subline, 48),
     }))
-    .filter((s) => s.screen && Number.isFinite(s.start) && Number.isFinite(s.end) && s.end > s.start)
+    .filter(
+      (s) => s.screen && Number.isFinite(s.start) && Number.isFinite(s.end) && s.end > s.start,
+    )
     .sort((a, b) => a.start - b.start);
   if (scenes.length < 3) throw new Error('storyboard: servono almeno 3 scene valide');
   // Contiguous from 0: each scene starts where the previous ended (durations are what the lead chose).
@@ -123,7 +131,14 @@ export function parseStoryboard(text) {
   }
   if (t < 9 || t > 30) throw new Error(`storyboard: durata ${t}s fuori da 9-30 s`);
   if (scenes.at(-1).screen !== 'end-card') {
-    scenes.push({ start: t, end: Number((t + 2.5).toFixed(2)), screen: 'end-card', motion: 'static', headline: clean(data.cta, 32), subline: 'solcomusic.online' });
+    scenes.push({
+      start: t,
+      end: Number((t + 2.5).toFixed(2)),
+      screen: 'end-card',
+      motion: 'static',
+      headline: clean(data.cta, 32),
+      subline: 'solcomusic.online',
+    });
     t = scenes.at(-1).end;
   }
   return {
@@ -133,7 +148,12 @@ export function parseStoryboard(text) {
     cta: clean(data.cta, 24) || 'Ascolta su Solco',
     caption: clean(data.caption, 100), // TikTok Ads Manager: ad text up to 100 characters
     hashtags: (Array.isArray(data.hashtags) ? data.hashtags : [])
-      .map((h) => `#${String(h).replace(/^#+/, '').replace(/[^\p{L}\p{N}_]/gu, '')}`)
+      .map(
+        (h) =>
+          `#${String(h)
+            .replace(/^#+/, '')
+            .replace(/[^\p{L}\p{N}_]/gu, '')}`,
+      )
       .filter((h) => h.length > 1)
       .slice(0, 5),
     music: {
@@ -141,7 +161,9 @@ export function parseStoryboard(text) {
       bpm: Number.isFinite(Number(data.music?.bpm)) ? Math.round(Number(data.music.bpm)) : null,
       librarySearch: clean(data.music?.librarySearch, 80),
     },
-    compliance: (Array.isArray(data.compliance) ? data.compliance : []).map((c) => clean(c, 200)).slice(0, 8),
+    compliance: (Array.isArray(data.compliance) ? data.compliance : [])
+      .map((c) => clean(c, 200))
+      .slice(0, 8),
   };
 }
 
@@ -156,9 +178,18 @@ export async function collectAdFacts({ root, fetchImpl = fetch } = {}) {
   const pick = (re) => brand.match(re)?.[1]?.replace(/\s+/g, ' ').trim() ?? '';
   const facts = {
     name: pick(/siteName\s*=\s*'([^']+)'/),
-    description: pick(/siteDescription\s*=\s*'([^']+)'/) || pick(/siteDescription\s*=\s*\n\s*'([^']+)'/),
+    description:
+      pick(/siteDescription\s*=\s*'([^']+)'/) || pick(/siteDescription\s*=\s*\n\s*'([^']+)'/),
     tagline: pick(/tagline:\s*'([^']+)'/),
-    sections: [...new Set(nav.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n').match(/label: '([^']+)'/g) ?? [])]
+    sections: [
+      ...new Set(
+        nav
+          .split('\n')
+          .filter((l) => !/^\s*\/\//.test(l))
+          .join('\n')
+          .match(/label: '([^']+)'/g) ?? [],
+      ),
+    ]
       .map((l) => l.slice(8, -1))
       .filter((l) => !/^(Privacy|Termini|Contatti|Impostazioni|Stato|Messaggi)$/.test(l)),
     proOnSale: !/checkout resta bloccato|accesso pro resta bloccato/i.test(billing),

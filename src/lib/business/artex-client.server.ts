@@ -357,8 +357,7 @@ export async function askArtex(
         // generato da ARTEX quando l'agente completa un turno senza output
         // testuale conclusivo. Se abbiamo già raccolto un `text` reale dal
         // modello (un assistant message), lo teniamo invece del placeholder.
-        const isPlaceholderResult =
-          item.kind === 'result' && text.startsWith('(no text summary');
+        const isPlaceholderResult = item.kind === 'result' && text.startsWith('(no text summary');
         if (isPlaceholderResult && lastKind === 'text' && lastAssistantText) {
           continue;
         }

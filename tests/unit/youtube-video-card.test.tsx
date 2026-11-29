@@ -67,7 +67,7 @@ describe('player ufficiale YouTube', () => {
     if (!iframe) throw new Error('Player ufficiale non montato dopo la selezione.');
     const playerUrl = new URL(iframe.src);
     expect(playerUrl.origin).toBe('https://www.youtube.com');
-    expect(playerUrl.pathname).toBe('/embed/' + video.videoId);
+    expect(playerUrl.pathname).toBe(`/embed/${video.videoId}`);
     expect(playerUrl.searchParams.get('enablejsapi')).toBe('1');
     expect(playerUrl.searchParams.get('controls')).toBe('1');
     expect(playerUrl.searchParams.get('playsinline')).toBe('1');

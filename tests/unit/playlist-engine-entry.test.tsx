@@ -49,10 +49,12 @@ describe('Libreria → Crea playlist facile', () => {
     expect(
       link && input ? link.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING : 0,
     ).toBeTruthy();
-    expect(link?.className).toContain('bg-primary');
+    // Confronto per classe intera: «hover:bg-primary/10» del pulsante outline non è lo sfondo pieno.
+    const classes = (el: Element | null | undefined) => (el?.className ?? '').split(/\s+/);
+    expect(classes(link)).toContain('bg-primary');
     const plain = [...(form?.querySelectorAll('button') ?? [])].find(
       (button) => button.textContent === 'Crea playlist',
     );
-    expect(plain?.className).not.toContain('bg-primary');
+    expect(classes(plain)).not.toContain('bg-primary');
   });
 });

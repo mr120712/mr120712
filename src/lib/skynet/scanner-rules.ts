@@ -89,6 +89,7 @@ export const SOLCO_PATHS: readonly string[] = [
   '/checkout/success',
   '/classici',
   '/community',
+  '/compare',
   '/contatti',
   '/crea-playlist',
   '/dashboard',
@@ -135,6 +136,7 @@ export const SOLCO_PATHS: readonly string[] = [
   // API, framework e file generati
   '/health',
   '/api/claude-bridge',
+  '/api/compare',
   '/api/status',
   '/api/uam/verify',
   '/api/telegram/webhook',
