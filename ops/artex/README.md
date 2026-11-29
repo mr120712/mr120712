@@ -133,9 +133,13 @@ Anthropic-compatible endpoint through Caddy on `BRIDGE_PUBLIC_HOST`
 1. Vercel DNS: add an `A` record `bridge` → the VPS IPv4.
 2. VPS `.env`: `BRIDGE_PUBLIC_API_KEY=$(openssl rand -hex 32)`, then
    `docker compose up -d --build claude-bridge caddy`.
-3. Vercel project for ai.solcomusic.online → Environment Variables:
-   `ANTHROPIC_BASE_URL=https://bridge.solcomusic.online` and
-   `ANTHROPIC_API_KEY=<the same key>`; redeploy.
+3. Vercel project for ai.solcomusic.online (the service in
+   `claude-bridge/app.py`) → Environment Variables:
+   `CLAUDE_BRIDGE_URL=https://bridge.solcomusic.online` and
+   `CLAUDE_BRIDGE_KEY=<the same key>`; optionally `CLAUDE_BRIDGE_MODELS`
+   (default `claude-sonnet-5-5,claude-haiku-5-5`). Redeploy. Every Claude
+   question then goes through the bridge; `ANTHROPIC_API_KEY` is no longer
+   needed there.
 4. Check: `curl https://bridge.solcomusic.online/v1/messages -H "x-api-key: $KEY"
    -H 'content-type: application/json' -d '{"model":"claude-haiku-4-5","max_tokens":32,"messages":[{"role":"user","content":"ping"}]}'`
 

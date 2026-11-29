@@ -27,14 +27,46 @@ INSTRUCTIONS = (
 )
 
 
+# Claude Bridge (ops/artex/claude-bridge on the VPS, public through Caddy on BRIDGE_PUBLIC_HOST):
+# when CLAUDE_BRIDGE_URL and CLAUDE_BRIDGE_KEY are set, every Claude call goes there and is served
+# by the owner's Claude subscription instead of the pay-per-token API. The bridge speaks the same
+# Messages API but has no /v1/models, so its catalog is fixed (CLAUDE_BRIDGE_MODELS, comma-separated
+# model ids; the bridge may still map them to its own tier with BRIDGE_MODEL_OVERRIDE).
+BRIDGE_DEFAULT_MODELS = ("claude-sonnet-5-5", "claude-haiku-5-5")
+BRIDGE_TIMEOUT_SECONDS = 35  # the CLI backend is slower than the API; the caller waits 40 s
+
+
+def claude_bridge():
+    url = os.getenv("CLAUDE_BRIDGE_URL", "").strip().rstrip("/")
+    key = os.getenv("CLAUDE_BRIDGE_KEY", "").strip()
+    if url.startswith("https://") and key:
+        return url, key
+    return None
+
+
+def provider_target(provider):
+    """(key, base URL, via bridge) for a provider."""
+    bridge = claude_bridge() if provider == "anthropic" else None
+    if bridge:
+        return bridge[1], bridge[0] + "/v1", True
+    env_name, base_url = PROVIDERS[provider]
+    return os.getenv(env_name), base_url, False
+
+
+def bridge_models():
+    configured = [m.strip() for m in os.getenv("CLAUDE_BRIDGE_MODELS", "").split(",") if m.strip()]
+    ids = configured or list(BRIDGE_DEFAULT_MODELS)
+    return {model_id: f"{model_id} · Claude Bridge" for model_id in ids}
+
+
 class AnalysisRequest(BaseModel):
     model: str = Field(min_length=3, max_length=200)
     prompt: str = Field(min_length=1, max_length=2000)
 
 
 def request_provider(provider, path, payload=None):
-    env_name, base_url = PROVIDERS[provider]
-    key = os.getenv(env_name)
+    key, base_url, via_bridge = provider_target(provider)
+    label = "Claude Bridge" if via_bridge else provider
     if not key:
         raise HTTPException(503, f"Provider {provider} da configurare.")
 
@@ -49,16 +81,19 @@ def request_provider(provider, path, payload=None):
         data = json.dumps(payload).encode()
     request = Request(base_url + path, headers=headers, data=data)
     try:
-        with urlopen(request, timeout=25 if payload is not None else 5) as response:
+        timeout = 5 if payload is None else (BRIDGE_TIMEOUT_SECONDS if via_bridge else 25)
+        with urlopen(request, timeout=timeout) as response:
             return json.load(response)
     except HTTPError as error:
         if error.code in (401, 402, 403):
+            if via_bridge:
+                raise HTTPException(503, "Verifica la chiave del Claude Bridge.") from error
             raise HTTPException(503, f"Verifica l’accesso e la fatturazione di {provider}.") from error
         if error.code == 429:
-            raise HTTPException(429, f"Limite di utilizzo raggiunto per {provider}.") from error
-        raise HTTPException(502, f"Il provider {provider} ha rifiutato la richiesta.") from error
+            raise HTTPException(429, f"Limite di utilizzo raggiunto per {label}.") from error
+        raise HTTPException(502, f"{label} ha rifiutato la richiesta.") from error
     except (URLError, TimeoutError, ValueError) as error:
-        raise HTTPException(502, f"Il provider {provider} non è disponibile.") from error
+        raise HTTPException(502, f"{label} non è disponibile.") from error
 
 
 @lru_cache(maxsize=12)
@@ -110,7 +145,10 @@ def model_allowed(qualified):
 
 
 def catalog(provider):
-    available = provider_models(provider, int(time.monotonic() // 300))
+    if provider == "anthropic" and claude_bridge():
+        available = bridge_models()
+    else:
+        available = provider_models(provider, int(time.monotonic() // 300))
     return {
         model_id: name
         for model_id, name in available.items()
@@ -119,7 +157,7 @@ def catalog(provider):
 
 
 def provider_status(provider):
-    if not os.getenv(PROVIDERS[provider][0]):
+    if not provider_target(provider)[0]:
         return provider, "missing_key", {}
     try:
         return provider, "ready", catalog(provider)

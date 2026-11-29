@@ -1,0 +1,108 @@
+# @polsia:user-owned — the ai.solcomusic.online service (top-level app.py) routes Claude through the
+# Claude Bridge when CLAUDE_BRIDGE_URL / CLAUDE_BRIDGE_KEY are set. The bridge is faked here.
+import importlib.util
+import io
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+SITE = Path(__file__).resolve().parent.parent / "app.py"
+
+
+@pytest.fixture
+def site(monkeypatch):
+    spec = importlib.util.spec_from_file_location("solco_ai_site", SITE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setenv("VERCEL_ENV", "production")
+    monkeypatch.setenv("SOLCO_AI_BRIDGE_SECRET", "s3cret")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("SOLCO_AI_ALLOWED_MODELS", raising=False)
+    monkeypatch.delenv("CLAUDE_BRIDGE_MODELS", raising=False)
+    return module
+
+
+def fake_urlopen(calls, reply):
+    def urlopen(request, timeout):
+        calls.append({
+            "url": request.full_url,
+            "headers": {k.lower(): v for k, v in request.header_items()},
+            "body": json.loads(request.data) if request.data else None,
+            "timeout": timeout,
+        })
+        return io.BytesIO(json.dumps(reply).encode())
+    return urlopen
+
+
+def test_without_bridge_claude_needs_a_key(site):
+    assert site.claude_bridge() is None
+    assert site.provider_status("anthropic") == ("anthropic", "missing_key", {})
+
+
+def test_bridge_url_must_be_https(site, monkeypatch):
+    monkeypatch.setenv("CLAUDE_BRIDGE_URL", "http://bridge.example")
+    monkeypatch.setenv("CLAUDE_BRIDGE_KEY", "k")
+    assert site.claude_bridge() is None
+
+
+def test_catalog_is_fixed_and_filtered(site, monkeypatch):
+    monkeypatch.setenv("CLAUDE_BRIDGE_URL", "https://bridge.example/")
+    monkeypatch.setenv("CLAUDE_BRIDGE_KEY", "k")
+    assert set(site.catalog("anthropic")) == {"claude-sonnet-5-5", "claude-haiku-5-5"}
+    monkeypatch.setenv("CLAUDE_BRIDGE_MODELS", "claude-haiku-5-5, claude-opus-5-5")
+    # Opus is outside the allowed models even through the bridge.
+    assert set(site.catalog("anthropic")) == {"claude-haiku-5-5"}
+
+
+def test_analyze_goes_through_the_bridge(site, monkeypatch):
+    monkeypatch.setenv("CLAUDE_BRIDGE_URL", "https://bridge.example/")
+    monkeypatch.setenv("CLAUDE_BRIDGE_KEY", "bridge-key")
+    calls = []
+    monkeypatch.setattr(
+        site,
+        "urlopen",
+        fake_urlopen(calls, {"content": [{"type": "text", "text": "Metadati ok."}]}),
+    )
+    client = TestClient(site.app)
+    res = client.post(
+        "/api/analyze",
+        json={"model": "anthropic/claude-haiku-5-5", "prompt": "Controlla questo album"},
+        headers={"authorization": "Bearer s3cret"},
+    )
+    assert res.status_code == 200, res.text
+    assert res.json() == {"model": "anthropic/claude-haiku-5-5", "answer": "Metadati ok."}
+    (call,) = calls
+    assert call["url"] == "https://bridge.example/v1/messages"
+    assert call["headers"]["x-api-key"] == "bridge-key"
+    assert call["timeout"] == site.BRIDGE_TIMEOUT_SECONDS
+    assert call["body"]["model"] == "claude-haiku-5-5"
+
+
+def test_bridge_rejecting_the_key_is_reported(site, monkeypatch):
+    from urllib.error import HTTPError
+
+    monkeypatch.setenv("CLAUDE_BRIDGE_URL", "https://bridge.example")
+    monkeypatch.setenv("CLAUDE_BRIDGE_KEY", "wrong")
+
+    def refuse(request, timeout):
+        raise HTTPError(request.full_url, 401, "Unauthorized", {}, None)
+
+    monkeypatch.setattr(site, "urlopen", refuse)
+    with pytest.raises(site.HTTPException) as info:
+        site.request_provider("anthropic", "/messages", {"model": "claude-haiku-5-5"})
+    assert info.value.status_code == 503
+    assert "Claude Bridge" in info.value.detail
+
+
+def test_analyze_still_needs_the_shared_secret(site, monkeypatch):
+    monkeypatch.setenv("CLAUDE_BRIDGE_URL", "https://bridge.example")
+    monkeypatch.setenv("CLAUDE_BRIDGE_KEY", "k")
+    client = TestClient(site.app)
+    res = client.post(
+        "/api/analyze",
+        json={"model": "anthropic/claude-haiku-5-5", "prompt": "x"},
+    )
+    assert res.status_code == 403

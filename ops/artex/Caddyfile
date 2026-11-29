@@ -43,8 +43,8 @@
 
 # Public, key-protected entry to the Claude bridge, so apps hosted elsewhere
 # (e.g. ai.solcomusic.online on Vercel) can use it as an Anthropic-compatible
-# endpoint: ANTHROPIC_BASE_URL=https://{$BRIDGE_PUBLIC_HOST}
-# ANTHROPIC_API_KEY=<BRIDGE_PUBLIC_API_KEY>.
+# endpoint: CLAUDE_BRIDGE_URL=https://{$BRIDGE_PUBLIC_HOST}
+# CLAUDE_BRIDGE_KEY=<BRIDGE_PUBLIC_API_KEY> (see claude-bridge/app.py).
 #
 # header_up OVERWRITES X-Bridge-Public, so a client can neither forge nor strip
 # it: every request through this hostname is marked public, and the bridge
