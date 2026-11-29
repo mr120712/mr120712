@@ -4,6 +4,7 @@
 // in @/lib/auth-config (user-owned).
 
 import 'server-only';
+import { isAppleOAuthCallback } from '@/lib/business/social-auth';
 import { type BetterAuthOptions, type BetterAuthPlugin, betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { createAuthMiddleware } from 'better-auth/api';
@@ -28,7 +29,13 @@ const customOrigins =
   env.BETTER_AUTH_TRUSTED_ORIGINS?.split(',')
     .map((o) => o.trim())
     .filter(Boolean) ?? [];
-const trustedOrigins = ['https://*.polsia.app', 'https://*.polsia.io', ...customOrigins];
+const allowedOrigins = ['https://*.polsia.app', 'https://*.polsia.io', ...customOrigins];
+
+function trustedOrigins(request?: Request): string[] {
+  return authConfig.socialProviders?.apple && isAppleOAuthCallback(request)
+    ? [...allowedOrigins, 'https://appleid.apple.com']
+    : allowedOrigins;
+}
 
 const WILDCARD = '*';
 const HTTP_PROTOCOL = 'http:';

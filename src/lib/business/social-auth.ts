@@ -81,6 +81,15 @@ export function mapSocialAuthFailure(
   };
 }
 
+/** Apple returns the authorization code in a cross-site POST to this one endpoint. */
+export function isAppleOAuthCallback(request?: Request): boolean {
+  return (
+    request?.method === 'POST' &&
+    new URL(request.url).pathname === '/api/auth/callback/apple' &&
+    request.headers.get('origin') === 'https://appleid.apple.com'
+  );
+}
+
 export function appleOAuthCredentials(clientId?: string, clientSecret?: string) {
   const normalizedClientId = clientId?.trim();
   const normalizedClientSecret = clientSecret?.trim();
