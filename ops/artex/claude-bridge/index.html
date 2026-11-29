@@ -1319,7 +1319,7 @@
     };
   </script>
 <section class="max-w-4xl mx-auto px-6 py-12" aria-labelledby="live-models-title">
-  <h2 id="live-models-title" class="text-2xl font-bold">Claude, OpenAI e Gemini</h2>
+  <h2 id="live-models-title" class="text-2xl font-bold">Gemini e Claude</h2>
   <form id="live-model-form" class="mt-4 grid gap-3">
     <label for="live-model">Modello</label>
     <select id="live-model" required class="rounded-lg bg-slate-900 p-3"></select>
@@ -1345,7 +1345,7 @@
   fetch('/api/models').then(async response => {
     if (!response.ok) throw new Error('Catalogo dei modelli non disponibile.');
     const catalog = await response.json();
-    const labels = {openai: 'OpenAI', anthropic: 'Claude', google: 'Gemini'};
+    const labels = {anthropic: 'Claude', google: 'Gemini'};
     const unavailable = [];
     for (const [provider, status] of Object.entries(catalog.providers)) {
       const group = document.createElement('optgroup');
@@ -1358,6 +1358,9 @@
       else unavailable.push(labels[provider] + ' non disponibile');
     }
     liveAnswer.textContent = unavailable.join(' · ');
+    if (catalog.models.some(model => model.id === 'google/gemini-flash-lite-latest')) {
+      liveModel.value = 'google/gemini-flash-lite-latest';
+    }
     liveSubmit.disabled = !liveModel.options.length;
   }).catch(error => { liveAnswer.textContent = error.message; });
   liveForm.addEventListener('submit', async event => {
