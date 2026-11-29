@@ -76,6 +76,9 @@ const PUBLIC_EXACT = new Set([
   '/guida',
   // Playground di confronto modelli LLM (gateway locale): la chiave resta server-side.
   '/compare',
+  // Vetrina pubblica delle radio italiane: elenco leggibile senza account (ricerca e annunci);
+  // l'ascolto resta dietro l'accesso.
+  '/ascolta/radio',
 ]);
 const PUBLIC_PREFIXES = [
   '/login/',
