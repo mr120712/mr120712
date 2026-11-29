@@ -60,6 +60,9 @@ export type AccountDeletionTransaction = {
   telegramAccountLink?: UserOwnedRecords;
   /** Usi mensili del bot (nessuna relazione con User). Optional as above. */
   botUse?: UserOwnedRecords;
+  /** Domande Free a Solco AI e identità (HMAC dell'email; nessuna relazione con User). */
+  solcoAiUse?: UserOwnedRecords;
+  solcoAiIdentity?: UserOwnedRecords;
   /** Piano scelto prima del pagamento (nessuna relazione con User). Optional as above. */
   solcoPlanSelection?: UserOwnedRecords;
   /** Conversazioni private: i messaggi seguono per cascata. Optional as above. */
@@ -152,6 +155,9 @@ export async function deleteAccountData(
   // Bot Telegram: collegamento (chat id, username) e conteggio degli usi.
   await transaction.telegramAccountLink?.deleteMany({ where: { userId } });
   await transaction.botUse?.deleteMany({ where: { userId } });
+  // Solco AI: prima gli usi (riferiscono l'identità), poi l'identità stessa.
+  await transaction.solcoAiUse?.deleteMany({ where: { userId } });
+  await transaction.solcoAiIdentity?.deleteMany({ where: { userId } });
   await transaction.solcoPlanSelection?.deleteMany({ where: { userId } });
   // Conversazioni private in cui l'utente è uno dei due: i messaggi vanno via per cascata.
   await transaction.conversation?.deleteMany({

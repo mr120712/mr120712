@@ -1,6 +1,7 @@
 import json
 import hmac
 import os
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
@@ -38,7 +39,8 @@ def request_provider(provider, path, payload=None):
         raise HTTPException(503, f"Provider {provider} da configurare.")
 
     headers = {
-        "anthropic": {"Authorization": f"Bearer {key}", "anthropic-version": "2026-10-21"},
+        # API keys go in x-api-key; Authorization: Bearer is only for OAuth tokens.
+        "anthropic": {"x-api-key": key, "anthropic-version": "2026-10-21"},
         "google": {"x-goog-api-key": key},
     }[provider]
     data = None
@@ -91,8 +93,29 @@ def provider_models(provider, cache_window):
             return models
 
 
+# Same rule as src/lib/business/solco-ai-models.ts: no high-end models (Opus, Fable, Gemini Pro)
+# billed per question. SOLCO_AI_ALLOWED_MODELS ("provider/model", comma-separated) replaces it.
+DEFAULT_ALLOWED = (
+    re.compile(r"^anthropic/claude-haiku-"),
+    re.compile(r"^anthropic/claude-sonnet-"),
+    re.compile(r"^google/gemini-[\w.-]*flash"),
+)
+
+
+def model_allowed(qualified):
+    configured = [m.strip() for m in os.getenv("SOLCO_AI_ALLOWED_MODELS", "").split(",") if m.strip()]
+    if configured:
+        return qualified in configured
+    return any(pattern.match(qualified) for pattern in DEFAULT_ALLOWED)
+
+
 def catalog(provider):
-    return provider_models(provider, int(time.monotonic() // 300))
+    available = provider_models(provider, int(time.monotonic() // 300))
+    return {
+        model_id: name
+        for model_id, name in available.items()
+        if model_allowed(f"{provider}/{model_id}")
+    }
 
 
 def provider_status(provider):
