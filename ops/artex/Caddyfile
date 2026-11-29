@@ -40,3 +40,30 @@
 		header_up X-Forwarded-Proto {scheme}
 	}
 }
+
+# Public, key-protected entry to the Claude bridge, so apps hosted elsewhere
+# (e.g. ai.solcomusic.online on Vercel) can use it as an Anthropic-compatible
+# endpoint: ANTHROPIC_BASE_URL=https://{$BRIDGE_PUBLIC_HOST}
+# ANTHROPIC_API_KEY=<BRIDGE_PUBLIC_API_KEY>.
+#
+# header_up OVERWRITES X-Bridge-Public, so a client can neither forge nor strip
+# it: every request through this hostname is marked public, and the bridge
+# then demands BRIDGE_PUBLIC_API_KEY (x-api-key or Bearer). With the key unset
+# the bridge refuses all public requests (fail closed). ARTEX keeps calling
+# http://claude-bridge:5000 directly on the docker network, keyless.
+{$BRIDGE_PUBLIC_HOST} {
+	encode gzip
+	header -Server
+
+	reverse_proxy http://claude-bridge:5000 {
+		transport http {
+			dial_timeout 5s
+			# A non-streaming completion can take minutes on the CLI backend.
+			response_header_timeout 300s
+		}
+		header_up X-Bridge-Public "1"
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

@@ -123,3 +123,24 @@ defense faces the internet.
   shared or snapshotted, rotate it.
 - **Delete after each engagement.** `docker compose down -v && rm -rf data/
   keys/` wipes the whole state. Spin up fresh for the next pass.
+
+## Public Claude bridge (for ai.solcomusic.online on Vercel)
+
+Apps hosted outside the VPS can use the subscription-backed bridge as an
+Anthropic-compatible endpoint through Caddy on `BRIDGE_PUBLIC_HOST`
+(default `bridge.solcomusic.online`).
+
+1. Vercel DNS: add an `A` record `bridge` → the VPS IPv4.
+2. VPS `.env`: `BRIDGE_PUBLIC_API_KEY=$(openssl rand -hex 32)`, then
+   `docker compose up -d --build claude-bridge caddy`.
+3. Vercel project for ai.solcomusic.online → Environment Variables:
+   `ANTHROPIC_BASE_URL=https://bridge.solcomusic.online` and
+   `ANTHROPIC_API_KEY=<the same key>`; redeploy.
+4. Check: `curl https://bridge.solcomusic.online/v1/messages -H "x-api-key: $KEY"
+   -H 'content-type: application/json' -d '{"model":"claude-haiku-4-5","max_tokens":32,"messages":[{"role":"user","content":"ping"}]}'`
+
+Requests through the public hostname without the right key get 401; with
+`BRIDGE_PUBLIC_API_KEY` empty they get 403. ARTEX's internal calls to
+`http://claude-bridge:5000` are unchanged. The bridge's rate limits
+(`BRIDGE_MAX_RPS`, `BRIDGE_MAX_CONCURRENCY`) and the subscription window are
+shared between ARTEX and the website.
