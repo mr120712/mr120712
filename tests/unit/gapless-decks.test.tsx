@@ -338,6 +338,30 @@ afterEach(async () => {
 });
 
 describe('precaricamento sulla riserva', () => {
+  it('a 2× prepara il prossimo brano 20 secondi reali prima e riusa la riserva dalla coda', async () => {
+    const { container, first, second, a, b } = await mountPlayer();
+    await start(container, 'Avvia Audius');
+    first.playbackRate = 2;
+    await nearEnd(first, a, 41);
+    expect(second.getAttribute('src')).toBeNull();
+    await nearEnd(first, a, 39);
+    expect(second.getAttribute('src')).toBe(STREAM_B);
+    b.readyState = 2;
+    play().mockClear();
+    load().mockClear();
+    mocks.apiFetch.mockClear();
+    fetchMock.mockClear();
+
+    await act(async () => {
+      button(container, 'BrezzaArtista Uno').click();
+      expect(play().mock.contexts).toEqual([second]);
+      expect(load().mock.contexts).toEqual([first]);
+      expect(mocks.apiFetch).not.toHaveBeenCalled();
+      expect(fetchPaths()).not.toContain('/api/music/plays');
+    });
+    expect(text(container, 'status')).toBe('playing');
+  });
+
   it('~20 s prima della fine carica i primi secondi del successivo, senza contare ascolti', async () => {
     const { container, first, second, a, b } = await mountPlayer();
     const preloads = [recordPreload(first), recordPreload(second)];

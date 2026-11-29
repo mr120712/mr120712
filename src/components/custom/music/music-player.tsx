@@ -1096,6 +1096,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   // Stable controls that take the focus when the "video fermato" notice closes with it inside.
   const miniPlayRef = useRef<HTMLButtonElement>(null);
   const miniExpandRef = useRef<HTMLButtonElement>(null);
+  const fullPanelRef = useRef<HTMLElement>(null);
   const fullPlayRef = useRef<HTMLButtonElement>(null);
   const fullCollapseRef = useRef<HTMLButtonElement>(null);
   const [ytRequest, setYtRequest] = useState(0);
@@ -2291,6 +2292,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         duration: audio.duration,
         currentTime: audio.currentTime,
         live: isLiveTrack(currentTrack),
+        playbackRate: audio.playbackRate,
       })
     ) {
       prepareNext();
@@ -2535,6 +2537,21 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     return startSynchronously(index, next, audio);
   };
   advanceRef.current = advanceTo;
+
+  const selectQueueTrack = (index: number) => {
+    const track = queue[index];
+    if (!track) return;
+    const src = deckSource(track, localAudioRef.current);
+    // A direct selection can use the same prepared audio as the Next button.
+    if (
+      src !== null &&
+      spareReadyFor(decks.spareDeck, decks.spare, { index, qualifiedId: track.qualifiedId, src }) &&
+      advanceTo(index)
+    ) {
+      return;
+    }
+    void playQueueIndex(index);
+  };
 
   // Autoplay continuo: a coda finita (senza ripetizione) prosegue da solo con brani consigliati da
   // una fonte lecita (Audius trending). Niente YouTube/terzi. Si ferma da solo quando non ci sono più
@@ -3753,8 +3770,9 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     if (showFull && !wasFull) fullCollapseRef.current?.focus({ preventScroll: true });
     if (!showFull && wasFull) {
       const active = document.activeElement;
-      if (!active || active === document.body)
+      if (!active || active === document.body || fullPanelRef.current?.contains(active)) {
         miniExpandRef.current?.focus({ preventScroll: true });
+      }
     }
   }, [showFull]);
 
@@ -4343,12 +4361,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
             data-status={status}
             data-solco-player
           >
-            {/* Fulmini: lampi soffusi durante la riproduzione, per tutti gli utenti. */}
-            <span className={styles.lightning} aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </span>
             <button
               ref={miniExpandRef}
               type="button"
@@ -4464,6 +4476,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
           </aside>
 
           <section
+            ref={fullPanelRef}
             className={`${styles.full} ${youtubeActive ? styles.fullVideo : ''}`}
             aria-label="Player a schermo intero"
             data-status={status}
@@ -4471,12 +4484,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
             hidden={!showFull}
             inert={!showFull}
           >
-            {/* Fulmini: lampi soffusi durante la riproduzione, per tutti gli utenti. */}
-            <span className={styles.lightning} aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </span>
             {!youtubeActive && currentArtwork ? (
               <div className={styles.fullBackdrop} aria-hidden="true">
                 {/* Copertina sfocata come sfondo (solo fonti audio). La musica non si ferma. */}
@@ -4494,9 +4501,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
               >
                 <ChevronDown aria-hidden="true" />
               </button>
-              <span className={styles.playerLabel}>
-                ORA IN ASCOLTO · {currentTrack.sourceLabel}
-              </span>
+              <span className={styles.playerLabel}>Ora in ascolto</span>
               <button
                 className={styles.iconButton}
                 type="button"
@@ -4508,54 +4513,166 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
             </header>
 
             <div className={styles.fullBody}>
-              {youtubeActive ? null : (
-                <div className={styles.fullArt}>
-                  <Artwork track={currentTrack} size={480} url={currentArtwork} />
-                </div>
-              )}
+              <div className={styles.fullMain}>
+                {youtubeActive ? null : (
+                  <div className={styles.fullArt}>
+                    <Artwork track={currentTrack} size={480} url={currentArtwork} />
+                  </div>
+                )}
 
-              <div className={styles.trackCopy}>
-                {showFull ? returnNoticeFor('full') : null}
-                <strong title={currentTrack.title}>{currentTrack.title}</strong>
-                <span className={styles.trackMeta}>
-                  {live ? <em className={styles.liveBadge}>LIVE</em> : null}
-                  {[currentTrack.artistName, currentTrack.sourceLabel].filter(Boolean).join(' · ')}
-                </span>
-                {showCounter && counterLimit !== null && counterUsed !== null ? (
-                  <p className={styles.adNote}>
-                    {featuredCurrent
-                      ? 'Ascolti gratuiti dei brani in evidenza questo mese'
-                      : 'Ascolti gratuiti questo mese'}
-                    : {Math.min(counterUsed, counterLimit)} di {counterLimit}.
-                    {featuredCurrent ? null : (
-                      <>
-                        {' '}
-                        {/* Link client-side: con <a> la pagina si ricaricava e la musica si fermava. */}
-                        <Link href="/piani">Illimitati con Premium</Link>
-                      </>
-                    )}
-                  </p>
-                ) : null}
-                {backgroundVideo ? (
-                  <BackgroundListenButton
-                    compact={false}
-                    video={backgroundVideo}
-                    hint="continua con lo schermo bloccato"
-                  />
-                ) : null}
-                {backgroundVideo ? (
-                  <RemoveVideoButton
-                    video={backgroundVideo}
-                    onRemoveWithoutAudio={removeVideoWithoutAudio}
-                    className={styles.removeVideo}
-                  />
-                ) : null}
-                {youtubeActive ? (
-                  <p className={styles.adNote}>
-                    Eventuali annunci nei video sono di YouTube: Solco non li controlla. Con YouTube
-                    Premium, se hai effettuato l’accesso a YouTube in questo browser, non li vedi.
-                  </p>
-                ) : null}
+                <div className={styles.listeningPanel}>
+                  <div className={styles.trackCopy}>
+                    {showFull ? returnNoticeFor('full') : null}
+                    <h2>{currentTrack.title}</h2>
+                    <span className={styles.trackMeta}>
+                      {live ? <em className={styles.liveBadge}>LIVE</em> : null}
+                      {[currentTrack.artistName, currentTrack.sourceLabel]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                    {showCounter && counterLimit !== null && counterUsed !== null ? (
+                      <p className={styles.adNote}>
+                        {featuredCurrent
+                          ? 'Ascolti gratuiti dei brani in evidenza questo mese'
+                          : 'Ascolti gratuiti questo mese'}
+                        : {Math.min(counterUsed, counterLimit)} di {counterLimit}.
+                        {featuredCurrent ? null : (
+                          <>
+                            {' '}
+                            {/* Link client-side: con <a> la pagina si ricaricava e la musica si fermava. */}
+                            <Link href="/piani">Illimitati con Premium</Link>
+                          </>
+                        )}
+                      </p>
+                    ) : null}
+                    {backgroundVideo ? (
+                      <BackgroundListenButton
+                        compact={false}
+                        video={backgroundVideo}
+                        hint="continua con lo schermo bloccato"
+                      />
+                    ) : null}
+                    {backgroundVideo ? (
+                      <RemoveVideoButton
+                        video={backgroundVideo}
+                        onRemoveWithoutAudio={removeVideoWithoutAudio}
+                        className={styles.removeVideo}
+                      />
+                    ) : null}
+                    {youtubeActive ? (
+                      <p className={styles.adNote}>
+                        Eventuali annunci nei video sono di YouTube: Solco non li controlla. Con
+                        YouTube Premium, se hai effettuato l’accesso a YouTube in questo browser,
+                        non li vedi.
+                      </p>
+                    ) : null}
+                    {errorMessage ? (
+                      <output className={styles.playerError} aria-live="polite">
+                        {errorMessage}
+                        {errorLink ? (
+                          <>
+                            {' '}
+                            <a href={errorLink.href} target="_blank" rel="noreferrer">
+                              {errorLink.label}
+                            </a>
+                          </>
+                        ) : null}
+                      </output>
+                    ) : null}
+                  </div>
+
+                  <div className={styles.playerControls}>
+                    <SeekBar
+                      store={elapsedStore}
+                      duration={durationSeconds}
+                      onSeek={seekTo}
+                      disabled={live || durationSeconds <= 0 || status === 'loading'}
+                      label={
+                        live
+                          ? 'Diretta radio: avanzamento non disponibile'
+                          : isLocalTrack(currentTrack)
+                            ? 'Avanzamento brano'
+                            : 'Avanzamento brano Audius'
+                      }
+                    />
+                    <span className={styles.time}>
+                      <ElapsedTime store={elapsedStore} />
+                      <span>
+                        {live
+                          ? 'In diretta'
+                          : durationSeconds
+                            ? formattedTime(durationSeconds)
+                            : '--:--'}
+                      </span>
+                    </span>
+                    <div className={styles.buttons}>
+                      <button
+                        className={styles.toggle}
+                        type="button"
+                        onClick={toggleShuffle}
+                        aria-pressed={shuffle}
+                        aria-label="Riproduzione casuale"
+                        disabled={queue.length < 2}
+                      >
+                        <Shuffle aria-hidden="true" />
+                      </button>
+                      <PreviousButton
+                        store={elapsedStore}
+                        firstItem={queueIndex <= 0}
+                        live={live}
+                        onPrevious={() => void previousTrack()}
+                      />
+                      <button
+                        ref={fullPlayRef}
+                        className={styles.control}
+                        type="button"
+                        onClick={() => {
+                          if (status !== 'loading') void togglePlayback();
+                        }}
+                        aria-disabled={status === 'loading'}
+                        aria-label={playLabel}
+                      >
+                        <PlayStateIcon status={status} buffering={buffering} />
+                      </button>
+                      <button
+                        className={styles.skip}
+                        type="button"
+                        onClick={() => void nextTrack()}
+                        disabled={!hasNext}
+                        aria-label="Brano successivo"
+                      >
+                        <SkipForward aria-hidden="true" />
+                      </button>
+                      <button
+                        className={styles.toggle}
+                        type="button"
+                        onClick={cycleRepeat}
+                        aria-pressed={repeat !== 'off'}
+                        aria-label={repeatLabel}
+                        disabled={live}
+                      >
+                        {repeat === 'one' ? (
+                          <Repeat1 aria-hidden="true" />
+                        ) : (
+                          <Repeat aria-hidden="true" />
+                        )}
+                      </button>
+                      <button
+                        className={styles.toggle}
+                        type="button"
+                        onClick={toggleAutoplay}
+                        aria-pressed={autoplay}
+                        aria-label="Autoplay continuo: a coda finita continua con brani consigliati"
+                        title="Autoplay continuo"
+                      >
+                        <InfinityIcon aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className={styles.options}>
                 <span className={styles.links}>
                   {shareTarget ? (
                     <ShareMenu
@@ -4617,111 +4734,9 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
                   <span className={styles.dataSaverDot} aria-hidden="true" />
                   Risparmio dati · {dataSaver ? 'attivo' : 'spento'}
                 </button>
-                {errorMessage ? (
-                  <output className={styles.playerError} aria-live="polite">
-                    {errorMessage}
-                    {errorLink ? (
-                      <>
-                        {' '}
-                        <a href={errorLink.href} target="_blank" rel="noreferrer">
-                          {errorLink.label}
-                        </a>
-                      </>
-                    ) : null}
-                  </output>
-                ) : null}
-              </div>
-
-              <div className={styles.playerControls}>
-                <SeekBar
-                  store={elapsedStore}
-                  duration={durationSeconds}
-                  onSeek={seekTo}
-                  disabled={live || durationSeconds <= 0 || status === 'loading'}
-                  label={
-                    live
-                      ? 'Diretta radio: avanzamento non disponibile'
-                      : isLocalTrack(currentTrack)
-                        ? 'Avanzamento brano'
-                        : 'Avanzamento brano Audius'
-                  }
-                />
-                <span className={styles.time}>
-                  <ElapsedTime store={elapsedStore} />
-                  <span>
-                    {live
-                      ? 'In diretta'
-                      : durationSeconds
-                        ? formattedTime(durationSeconds)
-                        : '--:--'}
-                  </span>
-                </span>
-                <div className={styles.buttons}>
-                  <button
-                    className={styles.toggle}
-                    type="button"
-                    onClick={toggleShuffle}
-                    aria-pressed={shuffle}
-                    aria-label="Riproduzione casuale"
-                    disabled={queue.length < 2}
-                  >
-                    <Shuffle aria-hidden="true" />
-                  </button>
-                  <PreviousButton
-                    store={elapsedStore}
-                    firstItem={queueIndex <= 0}
-                    live={live}
-                    onPrevious={() => void previousTrack()}
-                  />
-                  <button
-                    ref={fullPlayRef}
-                    className={styles.control}
-                    type="button"
-                    onClick={() => {
-                      if (status !== 'loading') void togglePlayback();
-                    }}
-                    aria-disabled={status === 'loading'}
-                    aria-label={playLabel}
-                  >
-                    <PlayStateIcon status={status} buffering={buffering} />
-                  </button>
-                  <button
-                    className={styles.skip}
-                    type="button"
-                    onClick={() => void nextTrack()}
-                    disabled={!hasNext}
-                    aria-label="Brano successivo"
-                  >
-                    <SkipForward aria-hidden="true" />
-                  </button>
-                  <button
-                    className={styles.toggle}
-                    type="button"
-                    onClick={cycleRepeat}
-                    aria-pressed={repeat !== 'off'}
-                    aria-label={repeatLabel}
-                    disabled={live}
-                  >
-                    {repeat === 'one' ? (
-                      <Repeat1 aria-hidden="true" />
-                    ) : (
-                      <Repeat aria-hidden="true" />
-                    )}
-                  </button>
-                  <button
-                    className={styles.toggle}
-                    type="button"
-                    onClick={toggleAutoplay}
-                    aria-pressed={autoplay}
-                    aria-label="Autoplay continuo: a coda finita continua con brani consigliati"
-                    title="Autoplay continuo"
-                  >
-                    <InfinityIcon aria-hidden="true" />
-                  </button>
-                </div>
                 <div className={styles.speed}>
                   <span className={styles.speedLabel}>
-                    <Gauge aria-hidden="true" /> Velocità (slowed / sped up)
+                    <Gauge aria-hidden="true" /> Velocità di riproduzione
                   </span>
                   <div className={styles.speedChips}>
                     {PLAYBACK_SPEEDS.map((value) => (
@@ -4777,7 +4792,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
                           <button
                             type="button"
                             aria-current={index === queueIndex ? 'true' : undefined}
-                            onClick={() => void playQueueIndex(index)}
+                            onClick={() => selectQueueTrack(index)}
                           >
                             <strong>{item.title}</strong>
                             <span>{item.artistName}</span>
