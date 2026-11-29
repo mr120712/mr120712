@@ -176,8 +176,9 @@ describe('/pubblica con la libreria spenta', () => {
     mocks.featureOn = true;
     const rules = (await userNextConfig.redirects?.()) ?? [];
     expect(rules.some((rule) => rule.source === '/pubblica')).toBe(false);
-    // Restano solo i redirect del dominio nudo (2) e del sottodominio di stato (2).
-    expect(rules).toHaveLength(4);
+    // Restano solo i redirect del dominio nudo (2), di ai.solcomusic.online (2) e del
+    // sottodominio di stato (2).
+    expect(rules).toHaveLength(6);
   });
 });
 

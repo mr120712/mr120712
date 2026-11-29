@@ -66,6 +66,7 @@ export const navItems: NavItem[] = [
   { label: 'Classici', href: '/classici', group: 'primary', order: 2, requiresAuth: true },
   ...(publicUploadsEnabled() ? [PUBLIC_LIBRARY_ITEM] : []),
   { label: 'Community', href: '/community', group: 'primary', order: 4, requiresAuth: true },
+  { label: 'Solco AI', href: '/ai', group: 'primary', order: 5, requiresAuth: true },
   { label: 'Piani', href: '/piani', group: 'primary', order: 5, requiresAuth: true },
   { label: 'Invita amici', href: '/premi', group: 'primary', order: 5, requiresAuth: true },
   { label: 'Messaggi', href: '/messages', group: 'secondary', requiresAuth: true, order: 0 },

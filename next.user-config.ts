@@ -90,7 +90,23 @@ export const userNextConfig: NextConfig = {
     // dell'host come per lo stato). Il redirect di dominio su Vercel va tolto a mano dopo il deploy.
     const apexHost = 'solcomusic.online';
     const canonical = 'https://www.solcomusic.online';
+    // «Solco AI»: ai.solcomusic.online porta a /ai sul dominio principale (la chat Premium con il
+    // Claude bridge). Redirect e non rewrite: la sessione vive sul cookie di www, che un altro
+    // sottodominio non riceve. Il dominio va aggiunto a questo progetto Vercel.
+    const aiHost = 'ai.solcomusic.online';
     return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: aiHost }],
+        destination: `${canonical}/ai`,
+        permanent: false,
+      },
+      {
+        source: '/:path*',
+        has: [{ type: 'header', key: 'x-forwarded-host', value: aiHost }],
+        destination: `${canonical}/ai`,
+        permanent: false,
+      },
       {
         source: '/api/:path*',
         has: [{ type: 'host', value: apexHost }],

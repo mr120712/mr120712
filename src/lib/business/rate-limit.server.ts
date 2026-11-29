@@ -152,6 +152,14 @@ export const ACTION_RATE_LIMITS = {
     { requests: 3, windowMs: 86_400_000 },
   ],
   'ai.organize.global': [{ requests: 30, windowMs: 86_400_000 }],
+  // «Solco AI» (ai.solcomusic.online): chat Premium con Claude tramite il Claude bridge sul VPS.
+  // Il bridge usa l'abbonamento Claude del proprietario, condiviso con ARTEX: pochi messaggi al
+  // minuto per account e un tetto giornaliero per tutta l'app.
+  'ai.bridge': [
+    { requests: 6, windowMs: 60_000 },
+    { requests: 100, windowMs: 86_400_000 },
+  ],
+  'ai.bridge.global': [{ requests: 1_500, windowMs: 86_400_000 }],
   // «Crea playlist»: ogni proposta legge il catalogo Audius (una o due richieste, in cache per 10
   // minuti) e non tocca mai YouTube. Largo per l'uso vero (Sostituisci, Aggiungi altri), ferma gli
   // script che svuoterebbero il budget Audius condiviso.
@@ -664,6 +672,8 @@ const actionLabels: Record<RateLimitAction, string> = {
   'music.ai_search.global': 'le ricerche con l’AI di oggi',
   'ai.organize': 'l’organizzazione con l’AI',
   'ai.organize.global': 'le organizzazioni con l’AI di oggi',
+  'ai.bridge': 'i messaggi a Solco AI',
+  'ai.bridge.global': 'i messaggi a Solco AI di oggi',
   'playlist.engine.suggest': 'le proposte di «Crea playlist»',
   'playlist.engine.ai': 'le playlist proposte dall’AI',
   'playlist.engine.ai.global': 'le playlist proposte dall’AI di oggi',

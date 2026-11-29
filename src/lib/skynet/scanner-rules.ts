@@ -77,6 +77,7 @@ export const SOLCO_PATHS: readonly string[] = [
   '/admin/tiktok',
   '/admin/utenti-vecchi',
   '/admin/visitatori',
+  '/ai',
   '/albums/abc123',
   '/app',
   '/apple-music',
@@ -133,6 +134,7 @@ export const SOLCO_PATHS: readonly string[] = [
   '/terms',
   // API, framework e file generati
   '/health',
+  '/api/claude-bridge',
   '/api/status',
   '/api/uam/verify',
   '/api/telegram/webhook',
