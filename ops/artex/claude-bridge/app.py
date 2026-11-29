@@ -72,7 +72,7 @@ def request_provider(provider, path, payload=None):
 
     headers = {
         # API keys go in x-api-key; Authorization: Bearer is only for OAuth tokens.
-        "anthropic": {"x-api-key": key, "anthropic-version": "2026-10-21"},
+        "anthropic": {"x-api-key": key, "anthropic-version": "2023-06-01"},
         "google": {"x-goog-api-key": key},
     }[provider]
     data = None
