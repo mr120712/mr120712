@@ -51,16 +51,21 @@ async def _amain() -> None:
     limiter = RateLimiter(max_rps=max_rps, max_concurrency=max_conc)
     adapter = ClaudeSdkAdapter()
 
-    app = build_app(adapter=adapter, cache=cache, limiter=limiter)
+    # Key required on requests that come through the public hostname (Caddy);
+    # unset = public access refused. Internal docker traffic needs no key.
+    public_api_key = os.environ.get("BRIDGE_PUBLIC_API_KEY", "").strip() or None
+
+    app = build_app(adapter=adapter, cache=cache, limiter=limiter, public_api_key=public_api_key)
 
     log.info(
-        "bridge up: host=%s port=%d max_rps=%s max_concurrency=%d cache=%s ttl=%ds",
+        "bridge up: host=%s port=%d max_rps=%s max_concurrency=%d cache=%s ttl=%ds public=%s",
         host,
         port,
         max_rps,
         max_conc,
         cache_path,
         cache_ttl,
+        "key-protected" if public_api_key else "disabled",
     )
 
     config = uvicorn.Config(app=app, host=host, port=port, log_level="info", access_log=True)

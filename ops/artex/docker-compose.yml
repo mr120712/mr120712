@@ -99,8 +99,9 @@ services:
   claude-bridge:
     # ARTEX ↔ Claude Agent SDK bridge. Speaks Anthropic's /v1/messages shape;
     # backend is the Claude Code CLI driven by the user's subscription (not a
-    # pay-per-token API key). Localhost only — never exposed on the public
-    # interface. See ./claude-bridge/README.md for first-boot `claude login`
+    # pay-per-token API key). Its port is localhost only; public reach goes
+    # solely through Caddy on BRIDGE_PUBLIC_HOST, gated by
+    # BRIDGE_PUBLIC_API_KEY. See ./claude-bridge/README.md for first-boot `claude login`
     # steps and the rate-limit knobs.
     build:
       context: ./claude-bridge
@@ -115,6 +116,10 @@ services:
       BRIDGE_CACHE_TTL_SECONDS: ${BRIDGE_CACHE_TTL_SECONDS:-3600}
       BRIDGE_CACHE_PATH: /data/cache.sqlite
       BRIDGE_LOG_LEVEL: ${BRIDGE_LOG_LEVEL:-INFO}
+      # Required on requests arriving via the public hostname (Caddy,
+      # BRIDGE_PUBLIC_HOST). Empty = public access refused; ARTEX's internal
+      # calls on the docker network never need it.
+      BRIDGE_PUBLIC_API_KEY: ${BRIDGE_PUBLIC_API_KEY:-}
     ports:
       # Localhost only so you can probe /health from the host but nothing on
       # the public network can hit it.
@@ -138,8 +143,12 @@ services:
     container_name: artex-caddy
     depends_on:
       - artex
+      - claude-bridge
     environment:
       ARTEX_PUBLIC_HOST: ${ARTEX_PUBLIC_HOST:?set ARTEX_PUBLIC_HOST in .env}
+      # Public, key-protected hostname for the Claude bridge (A record on
+      # Vercel DNS → this VPS, same as ARTEX_PUBLIC_HOST).
+      BRIDGE_PUBLIC_HOST: ${BRIDGE_PUBLIC_HOST:-bridge.solcomusic.online}
     ports:
       - "0.0.0.0:80:80"
       - "0.0.0.0:443:443"
