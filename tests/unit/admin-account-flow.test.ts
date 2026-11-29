@@ -10,6 +10,10 @@ vi.mock('server-only', () => ({}));
 
 loadDotEnv({ path: resolve(process.cwd(), '.env') });
 
+// Integration test against a real Postgres: it runs only where DATABASE_URL is set (a local .env
+// or a CI database). Without it the suite is skipped instead of failing on env validation.
+const hasDatabase = Boolean(process.env.DATABASE_URL?.trim());
+
 const testRunId = randomBytes(6).toString('hex');
 const ownerEmail = `solco-owner-${testRunId}@example.test`;
 const targetEmail = `bestmr12-target-${testRunId}@example.test`;
@@ -27,7 +31,10 @@ let auth: typeof import('@/lib/auth').auth;
 let prisma: typeof import('@/lib/db').prisma;
 
 beforeAll(async () => {
+  if (!hasDatabase) return;
+  // biome-ignore lint/style/noRestrictedImports: server-side integration test of the real auth instance.
   ({ auth } = await import('@/lib/auth'));
+  // biome-ignore lint/style/noRestrictedImports: the test creates and removes its synthetic accounts.
   ({ prisma } = await import('@/lib/db'));
   sendEmailMock.mockResolvedValue({ id: 'synthetic-verification-email' });
 });
@@ -109,7 +116,7 @@ async function verifyEmail() {
   );
 }
 
-describe('flusso di bootstrap admin con verifica email sintetica', () => {
+describe.skipIf(!hasDatabase)('flusso di bootstrap admin con verifica email sintetica', () => {
   it('applica il ruolo admin del titolare Polsia solo dopo la verifica email', async () => {
     const response = await register(ownerEmail);
     await expectSuccessfulSignup(response);

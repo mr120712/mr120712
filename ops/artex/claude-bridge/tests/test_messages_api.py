@@ -2,7 +2,6 @@
 # Anthropic-compat request/response shape ARTEX (Go client, hand-rolls the HTTP
 # call per the researcher's report) will exchange with the bridge. The SDK is
 # mocked here; the point of these tests is wire shape, not SDK integration.
-import json
 from typing import Any
 
 import pytest

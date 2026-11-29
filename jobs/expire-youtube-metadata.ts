@@ -1,3 +1,4 @@
+// biome-ignore lint/style/noRestrictedImports: standalone cron job (polsia.toml [[crons]]) run with node in a fresh checkout, outside Next: it needs its own client, not the @/lib/db singleton.
 import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();

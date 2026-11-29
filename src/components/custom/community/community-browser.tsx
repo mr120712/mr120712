@@ -66,10 +66,9 @@ export function CommunityBrowser() {
       else setLoading(true);
 
       try {
-        const result = await apiFetch(
-          '/api/community/profiles?role=' + role + '&offset=' + offset,
-          { schema: CommunityDirectoryResponseSchema },
-        );
+        const result = await apiFetch(`/api/community/profiles?role=${role}&offset=${offset}`, {
+          schema: CommunityDirectoryResponseSchema,
+        });
         setProfiles((current) => (append ? [...current, ...result.profiles] : result.profiles));
         setNextOffset(result.nextOffset);
       } catch {

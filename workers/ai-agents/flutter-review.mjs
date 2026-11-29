@@ -89,7 +89,10 @@ export const FLUTTER_SPECIALISTS = [
   },
 ].map((agent) => ({
   ...agent,
-  facts: (m) => agent.files.map((path) => `===== ${path} =====\n${m.files[path] ?? '(file non trovato)'}`).join('\n\n'),
+  facts: (m) =>
+    agent.files
+      .map((path) => `===== ${path} =====\n${m.files[path] ?? '(file non trovato)'}`)
+      .join('\n\n'),
 }));
 
 export const FLUTTER_LEAD_PROMPT =
@@ -102,7 +105,15 @@ export const FLUTTER_LEAD_PROMPT =
 /** Every file the specialists read, keyed by repo path. */
 export async function collectFlutter({ root } = {}) {
   const paths = [...new Set(FLUTTER_SPECIALISTS.flatMap((a) => a.files))];
-  const contents = await Promise.all(paths.map((path) => readFile(new URL(path, root), 'utf8').catch(() => null)));
-  const files = Object.fromEntries(paths.map((path, i) => [path, contents[i]]).filter(([, text]) => text !== null));
-  return { measuredAt: new Date().toISOString(), files, missing: paths.filter((path) => !(path in files)) };
+  const contents = await Promise.all(
+    paths.map((path) => readFile(new URL(path, root), 'utf8').catch(() => null)),
+  );
+  const files = Object.fromEntries(
+    paths.map((path, i) => [path, contents[i]]).filter(([, text]) => text !== null),
+  );
+  return {
+    measuredAt: new Date().toISOString(),
+    files,
+    missing: paths.filter((path) => !(path in files)),
+  };
 }

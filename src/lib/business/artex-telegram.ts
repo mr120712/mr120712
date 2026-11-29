@@ -142,7 +142,7 @@ function renderStatus(data: ArtexStatus): string {
       ? 'Findings: nessuno ancora.'
       : `Findings: <b>${data.findings.total}</b>${
           severityEntries.length > 0
-            ? ' · ' + severityEntries.map(([sev, n]) => `${escapeHtml(sev)}: ${n}`).join(', ')
+            ? ` · ${severityEntries.map(([sev, n]) => `${escapeHtml(sev)}: ${n}`).join(', ')}`
             : ''
         }`;
   const tasksLine =

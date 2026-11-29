@@ -8,7 +8,7 @@ import asyncio
 
 import pytest
 
-from bridge.rate_limit import RateLimiter, RateLimited
+from bridge.rate_limit import RateLimited, RateLimiter
 
 
 async def test_allows_under_the_rps_cap() -> None:
