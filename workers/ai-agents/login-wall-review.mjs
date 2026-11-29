@@ -40,7 +40,6 @@ const FILES = {
     'src/app/(custom)/evidenza/[shareId]/page.tsx',
     'src/lib/music/featured-sections.ts',
     'src/lib/music/public-uploads.server.ts',
-    'src/app/api/public/iscritti/route.ts',
   ],
   antibot: [
     'src/lib/security/uam-gate.ts',

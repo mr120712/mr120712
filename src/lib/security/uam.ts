@@ -503,7 +503,12 @@ export const UAM_PUBLIC_ROOT_FILES: ReadonlySet<string> = new Set([
   '/solco.ipa',
   '/sw.js',
 ]);
-const STATIC_ROUTE_FILES = new Set(['/ios/solco.mobileconfig']);
+const STATIC_ROUTE_FILES = new Set([
+  '/ios/solco.mobileconfig',
+  // Immagine del vinile della landing (public/brand/, letta dal CSS della Home): file singolo,
+  // fuori dalla forma /brand/<marchio>/<file> qui sotto.
+  '/brand/solco-vinyl.webp',
+]);
 // Forme esatte: font in public/fonts/<famiglia>/ e loghi in public/brand/<marchio>/ (solo le
 // estensioni che ci stanno davvero), e le immagini di anteprima per i social (route handler
 // leggeri che disegnano un PNG/JPEG: i bot dei link le scaricano senza poter risolvere la

@@ -188,7 +188,7 @@ export async function POST(request: Request) {
     const h = headerVal ? Number.parseFloat(headerVal) : NaN;
     if (Number.isFinite(h) && h > 0) return Math.min(h * 1000, 20_000);
     const m = /try again in ([\d.]+)s/i.exec(bodyMsg);
-    if (m && m[1]) {
+    if (m?.[1]) {
       const s = Number.parseFloat(m[1]);
       if (Number.isFinite(s) && s > 0) return Math.min(s * 1000 + 300, 20_000);
     }
@@ -196,7 +196,10 @@ export async function POST(request: Request) {
   };
 
   let res = await callGroq();
-  let bodyText = await res.clone().text().catch(() => '');
+  let bodyText = await res
+    .clone()
+    .text()
+    .catch(() => '');
   const MAX_RETRIES = 2;
   for (let attempt = 1; attempt <= MAX_RETRIES && res.status === 429; attempt++) {
     const waitMs = parseRetryAfterMs(res.headers.get('retry-after'), bodyText);
@@ -205,7 +208,10 @@ export async function POST(request: Request) {
     );
     await new Promise((r) => setTimeout(r, waitMs));
     res = await callGroq();
-    bodyText = await res.clone().text().catch(() => '');
+    bodyText = await res
+      .clone()
+      .text()
+      .catch(() => '');
   }
 
   console.log(

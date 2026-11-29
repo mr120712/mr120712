@@ -1,0 +1,15 @@
+// Two numbered slots per user and calendar month. Kept separate from BotUse.
+model SolcoAiIdentity {
+  userId String @id
+  identityDigest String @unique
+  uses SolcoAiUse[]
+}
+
+model SolcoAiUse {
+  id String @id @default(cuid())
+  userId String
+  month String
+  slot Int
+  owner SolcoAiIdentity @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  @@unique([userId, month, slot])
+}

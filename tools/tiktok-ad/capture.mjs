@@ -22,7 +22,8 @@ const viaCurl = async (url, init = {}) => {
   if (init.body) args.push('--data-binary', init.body);
   args.push(url);
   let raw = execFileSync('curl', args, { maxBuffer: 30e6 }).toString('utf8');
-  while (/^HTTP\/1\.1 200 Connection Established/i.test(raw)) raw = raw.slice(raw.indexOf('\r\n\r\n') + 4);
+  while (/^HTTP\/1\.1 200 Connection Established/i.test(raw))
+    raw = raw.slice(raw.indexOf('\r\n\r\n') + 4);
   const i = raw.indexOf('\r\n\r\n');
   const [status, ...lines] = raw.slice(0, i).split('\r\n');
   const headers = new Headers();
@@ -54,16 +55,30 @@ const context = await browser.newContext({
 });
 if (gate.cookie) {
   const [name, value] = gate.cookie.split(';')[0].split('=');
-  await context.addCookies([{ name, value, domain: 'www.solcomusic.online', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await context.addCookies([
+    {
+      name,
+      value,
+      domain: 'www.solcomusic.online',
+      path: '/',
+      secure: true,
+      httpOnly: true,
+      sameSite: 'Lax',
+    },
+  ]);
 }
 const page = await context.newPage();
 for (const path of SCREENS) {
-  const res = await page.goto(new URL(path, SOLCO_ORIGIN).href, { waitUntil: 'networkidle', timeout: 45_000 }).catch(() => null);
+  const res = await page
+    .goto(new URL(path, SOLCO_ORIGIN).href, { waitUntil: 'networkidle', timeout: 45_000 })
+    .catch(() => null);
   await page.waitForTimeout(1500); // fonts, lazy content
   const gated = (await res?.headerValue('x-solco-gate')) === 'challenge';
   const name = path === '/' ? 'home' : path.slice(1);
   await page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
-  console.log(`${path}: ${res?.status() ?? 'error'} ${gated ? 'GATE PAGE (not the real page)' : 'ok'} height=${height * 3}px → ${out}/${name}.png`);
+  console.log(
+    `${path}: ${res?.status() ?? 'error'} ${gated ? 'GATE PAGE (not the real page)' : 'ok'} height=${height * 3}px → ${out}/${name}.png`,
+  );
 }
 await browser.close();

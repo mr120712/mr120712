@@ -3,6 +3,7 @@
 # tests can run the HTTP surface against fakes.
 from __future__ import annotations
 
+import hmac
 import secrets
 from typing import Any
 
@@ -26,6 +27,10 @@ def _anthropic_error(error_type: str, message: str, http_status: int) -> JSONRes
     )
 
 
+# Header Caddy sets on requests that reach the bridge via its public hostname.
+PUBLIC_MARKER_HEADER = "x-bridge-public"
+
+
 def _make_message_id() -> str:
     return f"msg_{secrets.token_hex(12)}"
 
@@ -35,8 +40,31 @@ def build_app(
     adapter: SdkAdapter,
     cache: PromptCache | None = None,
     limiter: RateLimiter | None = None,
+    public_api_key: str | None = None,
 ) -> FastAPI:
     app = FastAPI(title="ARTEX ↔ Claude Agent SDK bridge", version="0.1.0")
+    public_key = (public_api_key or "").strip()
+
+    @app.middleware("http")
+    async def _public_auth(request: Request, call_next: Any) -> Any:
+        # Caddy stamps PUBLIC_MARKER_HEADER on every request arriving from the
+        # internet (and overwrites any client-supplied copy), so its presence
+        # means "came through the public hostname". Internal docker callers
+        # (ARTEX) never pass through Caddy and stay keyless. Fail closed: a
+        # public request with no key configured is refused, never served.
+        if request.headers.get(PUBLIC_MARKER_HEADER) is None or request.url.path == "/health":
+            return await call_next(request)
+        if not public_key:
+            return _anthropic_error(
+                "permission_error", "public bridge access is not configured", 403
+            )
+        supplied = request.headers.get("x-api-key", "")
+        auth = request.headers.get("authorization", "")
+        if not supplied and auth.lower().startswith("bearer "):
+            supplied = auth[7:].strip()
+        if not supplied or not hmac.compare_digest(supplied.encode(), public_key.encode()):
+            return _anthropic_error("authentication_error", "invalid x-api-key", 401)
+        return await call_next(request)
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -73,11 +101,7 @@ def build_app(
                 max_tokens=req.max_tokens,
             )
             if cached is not None:
-                return (
-                    _stream_response(cached)
-                    if req.stream
-                    else _success_response(cached)
-                )
+                return _stream_response(cached) if req.stream else _success_response(cached)
 
         async def _invoke_adapter() -> dict[str, Any]:
             return await adapter.complete(
@@ -95,12 +119,16 @@ def build_app(
             else:
                 result = await _invoke_adapter()
         except RateLimited as e:
-            return _stream_error_response(e, "rate_limit_error") if req.stream else (
-                _anthropic_error("rate_limit_error", str(e), 429)
+            return (
+                _stream_error_response(e, "rate_limit_error")
+                if req.stream
+                else (_anthropic_error("rate_limit_error", str(e), 429))
             )
         except SubscriptionRateLimited as e:
-            return _stream_error_response(e, "rate_limit_error") if req.stream else (
-                _anthropic_error("rate_limit_error", str(e), 429)
+            return (
+                _stream_error_response(e, "rate_limit_error")
+                if req.stream
+                else (_anthropic_error("rate_limit_error", str(e), 429))
             )
 
         if cache is not None:
