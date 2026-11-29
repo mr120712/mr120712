@@ -133,6 +133,7 @@ export const SOLCO_PATHS: readonly string[] = [
   '/terms',
   // API, framework e file generati
   '/health',
+  '/api/solco-ai/analyze',
   '/api/status',
   '/api/uam/verify',
   '/api/telegram/webhook',
