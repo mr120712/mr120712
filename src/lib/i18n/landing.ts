@@ -42,7 +42,7 @@ export type LandingMessages = {
   lead: string;
   ctaStart: string;
   ctaLogin: string;
-  marquee: string[];
+  listening: Record<'music' | 'radio' | 'podcasts', string>;
   legal: { before: string; terms: string; middle: string; privacy: string; after: string };
   plansEyebrow: string;
   plansTitle: string;
@@ -75,15 +75,7 @@ const it: LandingMessages = {
   lead: 'Brani, radio dal vivo e podcast in un unico posto. Gratis. Accedi e parti.',
   ctaStart: 'Inizia gratis',
   ctaLogin: 'Accedi',
-  marquee: [
-    'Musica',
-    'Radio dal vivo',
-    'Podcast',
-    'Classifiche',
-    'In background',
-    'Offline',
-    'Gratis',
-  ],
+  listening: { music: 'Musica', radio: 'Radio dal vivo', podcasts: 'Podcast' },
   legal: {
     before: 'Accedendo accetti i ',
     terms: 'Termini',
@@ -140,7 +132,7 @@ const en: LandingMessages = {
   lead: 'Songs, live radio and podcasts in one place. Free. Log in and press play.',
   ctaStart: 'Start for free',
   ctaLogin: 'Log in',
-  marquee: ['Music', 'Live radio', 'Podcasts', 'Charts', 'In the background', 'Offline', 'Free'],
+  listening: { music: 'Music', radio: 'Live radio', podcasts: 'Podcasts' },
   legal: {
     before: 'By logging in you accept the ',
     terms: 'Terms',
@@ -197,15 +189,7 @@ const es: LandingMessages = {
   lead: 'Canciones, radio en directo y pódcasts en un solo lugar. Gratis. Inicia sesión y dale al play.',
   ctaStart: 'Empieza gratis',
   ctaLogin: 'Iniciar sesión',
-  marquee: [
-    'Música',
-    'Radio en directo',
-    'Pódcasts',
-    'Listas de éxitos',
-    'En segundo plano',
-    'Sin conexión',
-    'Gratis',
-  ],
+  listening: { music: 'Música', radio: 'Radio en directo', podcasts: 'Pódcasts' },
   legal: {
     before: 'Al iniciar sesión aceptas los ',
     terms: 'Términos',
@@ -262,15 +246,7 @@ const fr: LandingMessages = {
   lead: 'Titres, radio en direct et podcasts au même endroit. Gratuit. Connectez-vous et c’est parti.',
   ctaStart: 'Commencer gratuitement',
   ctaLogin: 'Se connecter',
-  marquee: [
-    'Musique',
-    'Radio en direct',
-    'Podcasts',
-    'Classements',
-    'En arrière-plan',
-    'Hors ligne',
-    'Gratuit',
-  ],
+  listening: { music: 'Musique', radio: 'Radio en direct', podcasts: 'Podcasts' },
   legal: {
     before: 'En vous connectant, vous acceptez les ',
     terms: 'Conditions d’utilisation',
@@ -330,7 +306,7 @@ const de: LandingMessages = {
   lead: 'Songs, Live-Radio und Podcasts an einem Ort. Kostenlos. Anmelden und loslegen.',
   ctaStart: 'Kostenlos starten',
   ctaLogin: 'Anmelden',
-  marquee: ['Musik', 'Live-Radio', 'Podcasts', 'Charts', 'Im Hintergrund', 'Offline', 'Kostenlos'],
+  listening: { music: 'Musik', radio: 'Live-Radio', podcasts: 'Podcasts' },
   legal: {
     before: 'Mit der Anmeldung akzeptierst du die ',
     terms: 'Nutzungsbedingungen',
@@ -391,15 +367,7 @@ const pt: LandingMessages = {
   lead: 'Músicas, rádio ao vivo e podcasts em um só lugar. Grátis. Entre e comece a ouvir.',
   ctaStart: 'Comece grátis',
   ctaLogin: 'Entrar',
-  marquee: [
-    'Música',
-    'Rádio ao vivo',
-    'Podcasts',
-    'Paradas',
-    'Em segundo plano',
-    'Offline',
-    'Grátis',
-  ],
+  listening: { music: 'Música', radio: 'Rádio ao vivo', podcasts: 'Podcasts' },
   legal: {
     before: 'Ao entrar, você aceita os ',
     terms: 'Termos de uso',

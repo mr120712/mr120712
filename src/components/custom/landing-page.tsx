@@ -4,7 +4,7 @@
 // Sotto i pulsanti, il contatore pubblico degli iscritti (GET /api/public/iscritti).
 'use client';
 
-import { ArrowUpRight, Disc3, Globe } from 'lucide-react';
+import { ArrowUpRight, Disc3, Globe, Mic, Radio } from 'lucide-react';
 import Link from 'next/link';
 import { type ChangeEvent, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api-client';
@@ -25,7 +25,12 @@ import {
 } from '@/lib/i18n/landing';
 import styles from './landing-page.module.css';
 
-/** Il piano consigliato (evidenziato). */
+const listeningLinks = [
+  { href: '/search', key: 'music', icon: Disc3 },
+  { href: '/radio', key: 'radio', icon: Radio },
+  { href: '/podcasts', key: 'podcasts', icon: Mic },
+] as const;
+
 const FEATURED_PLAN: LandingPlanId = 'premium';
 
 /** Durata del conteggio animato del numero di iscritti (solo senza movimento ridotto). */
@@ -227,7 +232,7 @@ export function LandingPage() {
 
   return (
     <main className={styles.page}>
-      <section className={styles.hero}>
+      <section aria-labelledby="landing-title">
         <div className={styles.heroContent}>
           <header className={styles.topbar}>
             <Link href="/" className={styles.brand} aria-current="page">
@@ -257,39 +262,50 @@ export function LandingPage() {
             </div>
           </header>
 
-          <div className={styles.copy}>
-            <span className={styles.kicker}>{t.kicker}</span>
-            <h1 className={styles.title}>
-              {t.titleLine1}
-              <br />
-              <span className={styles.titleAccent}>{t.titleLine2}</span>
-            </h1>
-            <p className={styles.lead}>{t.lead}</p>
-            <div className={styles.actions}>
-              <Link className={styles.primary} href="/signup">
-                {t.ctaStart}
+          <div className={styles.spread}>
+            <div className={styles.copy}>
+              <h1 id="landing-title" className={styles.title}>
+                {t.titleLine1}
+                <br />
+                <span className={styles.titleAccent}>{t.titleLine2}</span>
+              </h1>
+              <p className={styles.lead}>{t.lead}</p>
+              <div className={styles.actions}>
+                <Link className={styles.primary} href="/signup">
+                  {t.ctaStart}
+                  <ArrowUpRight aria-hidden="true" />
+                </Link>
+                <Link className={styles.secondary} href="/login">
+                  {t.ctaLogin}
+                </Link>
+              </div>
+              <SignupsStat locale={locale} />
+              <p className={styles.legal}>
+                {t.legal.before}
+                <Link href="/terms">{t.legal.terms}</Link>
+                {t.legal.middle}
+                <Link href="/privacy">{t.legal.privacy}</Link>
+                {t.legal.after}
+                {t.appLanguageNote ? ` ${t.appLanguageNote}` : null}
+              </p>
+              {/* Guida per chi inizia (/guida, pubblica e in italiano: l'etichetta lo dice). */}
+              <p className={styles.legal}>
+                <Link href="/guida" hrefLang="it" className={styles.guideLink}>
+                  {t.guideLink}
+                </Link>
+              </p>
+            </div>
+            <div className={styles.heroArt} aria-hidden="true" />
+          </div>
+          <nav className={styles.listeningLinks} aria-label={t.kicker}>
+            {listeningLinks.map(({ href, key, icon: Icon }) => (
+              <Link key={href} href={href}>
+                <Icon aria-hidden="true" />
+                <span>{t.listening[key]}</span>
                 <ArrowUpRight aria-hidden="true" />
               </Link>
-              <Link className={styles.secondary} href="/login">
-                {t.ctaLogin}
-              </Link>
-            </div>
-            <SignupsStat locale={locale} />
-            <p className={styles.legal}>
-              {t.legal.before}
-              <Link href="/terms">{t.legal.terms}</Link>
-              {t.legal.middle}
-              <Link href="/privacy">{t.legal.privacy}</Link>
-              {t.legal.after}
-              {t.appLanguageNote ? ` ${t.appLanguageNote}` : null}
-            </p>
-            {/* Guida per chi inizia (/guida, pubblica e in italiano: l'etichetta lo dice). */}
-            <p className={styles.legal}>
-              <Link href="/guida" hrefLang="it" className={styles.guideLink}>
-                {t.guideLink}
-              </Link>
-            </p>
-          </div>
+            ))}
+          </nav>
         </div>
       </section>
 

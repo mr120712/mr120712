@@ -11,7 +11,7 @@ import {
 function shape(messages: LandingMessages) {
   return {
     keys: Object.keys(messages).sort(),
-    marquee: messages.marquee.length,
+    listening: Object.keys(messages.listening).sort(),
     plans: Object.fromEntries(
       Object.entries(messages.plans).map(([id, plan]) => [id, plan.perks.length]),
     ),
@@ -36,7 +36,7 @@ describe('landing in più lingue', () => {
         messages.plansTitle,
         messages.plansLead,
         messages.perYear('X'),
-        ...messages.marquee,
+        ...Object.values(messages.listening),
         ...Object.values(messages.legal),
         ...Object.values(messages.plans).flatMap((plan) => [plan.tagline, ...plan.perks]),
       ];
