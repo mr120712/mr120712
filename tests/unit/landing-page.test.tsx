@@ -36,12 +36,6 @@ beforeEach(async () => {
   ({ LandingPage } = await import('@/components/custom/landing-page'));
   vi.resetAllMocks();
   languages.mockReturnValue(['it-IT']);
-  // Contatore iscritti: richiesta sempre in attesa (scheletro); i suoi casi sono in
-  // public-signups-card.test.tsx.
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => new Promise(() => {})),
-  );
   window.localStorage.clear();
   window.history.replaceState(null, '', '/');
   document.documentElement.setAttribute('lang', 'it');
@@ -80,11 +74,13 @@ describe('LandingPage', () => {
     expect(container.textContent).toContain('Tutta la musica.');
   });
 
-  it('offre anche registrazione e link legali', () => {
+  it('offre accesso e link legali, senza registrazione né «Inizia gratis»', () => {
     render();
-    expect(container.querySelector('a[href="/signup"]')).toBeTruthy();
+    expect(container.querySelector('a[href="/login"]')).toBeTruthy();
     expect(container.querySelector('a[href="/terms"]')).toBeTruthy();
     expect(container.querySelector('a[href="/privacy"]')).toBeTruthy();
+    // Il pulsante hero «Inizia gratis» verso /signup è stato rimosso dalla landing.
+    expect(container.querySelector('a[href="/signup"]')).toBeNull();
   });
 
   it('menu lingua: sei lingue, il cambio traduce la pagina, aggiorna <html lang> e si ricorda', () => {
@@ -105,8 +101,7 @@ describe('LandingPage', () => {
     expect(select().getAttribute('aria-label')).toBe('Language');
     expect(document.documentElement.getAttribute('lang')).toBe('en');
     expect(window.localStorage.getItem('solco:lang')).toBe('en');
-    // I link restano gli stessi (accesso, registrazione, pagine legali).
-    expect(container.querySelector('a[href="/signup"]')?.textContent).toBe('Start for free');
+    // I link restano gli stessi (accesso e pagine legali).
     expect(container.querySelector('a[href="/terms"]')?.textContent).toBe('Terms');
 
     choose('de');
@@ -172,7 +167,7 @@ describe('LandingPage nell’HTML del server (Google, nessun JavaScript)', () =>
     const html = renderToString(<LandingPage />);
     expect(html).toContain('Tutta la musica.');
     expect(html).toContain('<h1');
-    expect(html).toContain('href="/signup"');
+    expect(html).toContain('href="/login"');
   });
 
   it('dopo l’idratazione arriva la lingua del visitatore', () => {
