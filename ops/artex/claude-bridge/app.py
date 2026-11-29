@@ -53,6 +53,27 @@ def provider_target(provider):
     return (os.getenv(env_name) or "").strip(), base_url, False
 
 
+def key_shape(key):
+    """What is wrong with a key, never the key: its kind, length and stray characters."""
+    kinds = (
+        ("sk-ant-api", "chiave API standard"),
+        ("sk-ant-admin", "chiave Admin (non vale per i messaggi)"),
+        ("sk-ant-oat", "token OAuth di Claude Code (non è una chiave API)"),
+    )
+    fallback = "prefisso sk-ant- di tipo sconosciuto" if key.startswith("sk-ant-") else "non inizia con sk-ant-"
+    kind = next((label for prefix, label in kinds if key.startswith(prefix)), fallback)
+    flags = []
+    if any(c in key for c in "\"'‘’“”«»"):
+        flags.append("contiene virgolette")
+    if any(c.isspace() for c in key):
+        flags.append("contiene spazi")
+    if "=" in key or ":" in key:
+        flags.append("contiene = o : (incollato con il nome?)")
+    if any(ord(c) > 126 for c in key):
+        flags.append("caratteri non ASCII")
+    return ", ".join([kind, f"{len(key)} caratteri", *flags])
+
+
 def bridge_models():
     configured = [m.strip() for m in os.getenv("CLAUDE_BRIDGE_MODELS", "").split(",") if m.strip()]
     ids = configured or list(BRIDGE_DEFAULT_MODELS)
@@ -97,9 +118,15 @@ def request_provider(provider, path, payload=None):
             if "version" in message:
                 raise HTTPException(502, "Anthropic rifiuta la versione API richiesta.") from error
             if "api key" in message or "api-key" in message or "authentication" in message:
-                raise HTTPException(503, "Anthropic rifiuta le credenziali API.") from error
+                raise HTTPException(
+                    503, f"Anthropic rifiuta le credenziali API (HTTP 400; chiave: {key_shape(key)})."
+                ) from error
             if "workspace" in message or "organization" in message:
                 raise HTTPException(503, "Anthropic segnala una restrizione del workspace o dell’organizzazione.") from error
+        if error.code in (401, 402, 403) and provider == "anthropic" and not via_bridge:
+            raise HTTPException(
+                503, f"Anthropic rifiuta la chiave (HTTP {error.code}; chiave: {key_shape(key)})."
+            ) from error
         if error.code in (401, 402, 403):
             if via_bridge:
                 raise HTTPException(503, "Verifica la chiave del Claude Bridge.") from error

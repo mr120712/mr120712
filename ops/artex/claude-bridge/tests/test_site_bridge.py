@@ -122,7 +122,7 @@ def test_models_endpoint_says_why_claude_is_unavailable(site, monkeypatch):
     body = TestClient(site.app).get("/api/models").json()
     assert body["providers"]["anthropic"] == "unavailable"
     assert "HTTP 401" in body["reasons"]["anthropic"]
-    assert "sk-ant" not in json.dumps(body)
+    assert "sk-ant-wrong" not in json.dumps(body)
 
 
 def test_models_endpoint_with_a_working_key(site, monkeypatch):
@@ -141,3 +141,32 @@ def test_models_endpoint_with_a_working_key(site, monkeypatch):
     assert [m["id"] for m in body["models"]] == ["anthropic/claude-haiku-5-5"]
     assert calls[0]["headers"]["x-api-key"] == "sk-ant-ok"
     assert calls[0]["url"].startswith("https://api.anthropic.com/v1/models")
+
+
+def test_key_shape_never_contains_the_key(site):
+    secret = "sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    shape = site.key_shape(secret)
+    assert "chiave API standard" in shape
+    assert f"{len(secret)} caratteri" in shape
+    assert "ABCDEF" not in shape
+    assert "virgolette" in site.key_shape('"sk-ant-api03-x"')
+    assert "incollato" in site.key_shape("ANTHROPIC_API_KEY=sk-ant-api03-x")
+    assert "token OAuth" in site.key_shape("sk-ant-oat01-x")
+    assert "Admin" in site.key_shape("sk-ant-admin01-x")
+
+
+def test_rejected_key_reason_shows_only_the_shape(site, monkeypatch):
+    from urllib.error import HTTPError
+
+    secret = "sk-ant-oat01-SECRETVALUE"
+    monkeypatch.setenv("ANTHROPIC_API_KEY", secret)
+
+    def refuse(request, timeout):
+        body = io.BytesIO(b'{"error":{"message":"invalid x-api-key"}}')
+        raise HTTPError(request.full_url, 401, "Unauthorized", {}, body)
+
+    monkeypatch.setattr(site, "urlopen", refuse)
+    body = TestClient(site.app).get("/api/models").json()
+    reason = body["reasons"]["anthropic"]
+    assert "HTTP 401" in reason and "token OAuth" in reason
+    assert "SECRETVALUE" not in json.dumps(body)
