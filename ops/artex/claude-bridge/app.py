@@ -15,7 +15,6 @@ from pydantic import BaseModel, Field
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 PROVIDERS = {
-    "openai": ("OPENAI_API_KEY", "https://api.openai.com/v1"),
     "anthropic": ("ANTHROPIC_API_KEY", "https://api.anthropic.com/v1"),
     "google": ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta"),
 }
@@ -39,7 +38,6 @@ def request_provider(provider, path, payload=None):
         raise HTTPException(503, f"Provider {provider} da configurare.")
 
     headers = {
-        "openai": {"Authorization": f"Bearer {key}"},
         "anthropic": {"Authorization": f"Bearer {key}", "anthropic-version": "2026-10-21"},
         "google": {"x-goog-api-key": key},
     }[provider]
@@ -55,21 +53,6 @@ def request_provider(provider, path, payload=None):
         if error.code in (401, 402, 403):
             raise HTTPException(503, f"Verifica l’accesso e la fatturazione di {provider}.") from error
         if error.code == 429:
-            try:
-                details = json.loads(error.read(8192)).get("error", {})
-            except (ValueError, AttributeError):
-                details = {}
-            if provider == "openai" and isinstance(details, dict):
-                codes = (details.get("code"), details.get("type"))
-                message = str(details.get("message", "")).lower()
-                if ("insufficient_quota" in codes or "billing_hard_limit_reached" in codes
-                        or "exceeded your current quota" in message or "insufficient credits" in message):
-                    raise HTTPException(429, "Quota API OpenAI esaurita. Il gestore deve verificare il credito e i limiti del progetto OpenAI.") from error
-                if "rate_limit_exceeded" in codes or "rate_limit_error" in codes or "rate limit" in message:
-                    retry = error.headers.get("Retry-After", "")
-                    wait = f" Riprova tra {retry} secondi." if retry.isdigit() and len(retry) < 6 else " Riprova più tardi."
-                    raise HTTPException(429, "Limite di frequenza OpenAI." + wait) from error
-                raise HTTPException(429, "OpenAI ha rifiutato la richiesta (429). La causa specifica non è indicata.") from error
             raise HTTPException(429, f"Limite di utilizzo raggiunto per {provider}.") from error
         raise HTTPException(502, f"Il provider {provider} ha rifiutato la richiesta.") from error
     except (URLError, TimeoutError, ValueError) as error:
@@ -78,17 +61,6 @@ def request_provider(provider, path, payload=None):
 
 @lru_cache(maxsize=12)
 def provider_models(provider, cache_window):
-    if provider == "openai":
-        models = request_provider(provider, "/models")["data"]
-        return {
-            model["id"]: model["id"]
-            for model in models
-            if model["id"].startswith(("gpt-", "o1", "o3", "o4", "chatgpt-", "codex-"))
-            and not any(part in model["id"] for part in (
-                "audio", "realtime", "transcribe", "tts", "image", "search", "instruct"
-            ))
-        }
-
     models = {}
     cursor = None
     while True:
@@ -164,16 +136,7 @@ def analyze(body: AnalysisRequest, authorization: str = Header(default="")):
     prompt = body.prompt.strip()
     if not prompt:
         raise HTTPException(400, "Inserisci una domanda.")
-    if provider == "openai":
-        result = request_provider(provider, "/responses", {
-            "model": model, "instructions": INSTRUCTIONS, "input": prompt,
-            "max_output_tokens": 1000, "store": False,
-        })
-        blocks = [
-            part for item in result.get("output", []) if item.get("type") == "message"
-            for part in item.get("content", []) if part.get("type") == "output_text"
-        ]
-    elif provider == "anthropic":
+    if provider == "anthropic":
         result = request_provider(provider, "/messages", {
             "model": model, "system": INSTRUCTIONS,
             "messages": [{"role": "user", "content": prompt}], "max_tokens": 1000,
