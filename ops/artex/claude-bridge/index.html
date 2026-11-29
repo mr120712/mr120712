@@ -1354,8 +1354,11 @@
         group.append(new Option(model.name, model.id));
       }
       if (group.children.length) liveModel.append(group);
-      else if (status === 'missing_key') unavailable.push(labels[provider] + ' da configurare');
-      else unavailable.push(labels[provider] + ' non disponibile');
+      else {
+        const reason = catalog.reasons && catalog.reasons[provider];
+        const label = labels[provider] + (status === 'missing_key' ? ' da configurare' : ' non disponibile');
+        unavailable.push(reason ? label + ' (' + reason + ')' : label);
+      }
     }
     liveAnswer.textContent = unavailable.join(' · ');
     if (catalog.models.some(model => model.id === 'google/gemini-flash-lite-latest')) {

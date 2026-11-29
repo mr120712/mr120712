@@ -88,10 +88,12 @@ def request_provider(provider, path, payload=None):
         if error.code in (401, 402, 403):
             if via_bridge:
                 raise HTTPException(503, "Verifica la chiave del Claude Bridge.") from error
-            raise HTTPException(503, f"Verifica l’accesso e la fatturazione di {provider}.") from error
+            raise HTTPException(
+                503, f"{provider} ha rifiutato la chiave (HTTP {error.code}): verifica chiave e fatturazione."
+            ) from error
         if error.code == 429:
             raise HTTPException(429, f"Limite di utilizzo raggiunto per {label}.") from error
-        raise HTTPException(502, f"{label} ha rifiutato la richiesta.") from error
+        raise HTTPException(502, f"{label} ha rifiutato la richiesta (HTTP {error.code}).") from error
     except (URLError, TimeoutError, ValueError) as error:
         raise HTTPException(502, f"{label} non è disponibile.") from error
 
@@ -157,12 +159,18 @@ def catalog(provider):
 
 
 def provider_status(provider):
+    """(provider, status, models, reason): reason says why a provider has no models, never a key."""
     if not provider_target(provider)[0]:
-        return provider, "missing_key", {}
+        return provider, "missing_key", {}, "chiave non impostata in questo deployment"
     try:
-        return provider, "ready", catalog(provider)
-    except (HTTPException, KeyError, TypeError):
-        return provider, "unavailable", {}
+        available = catalog(provider)
+    except HTTPException as error:
+        return provider, "unavailable", {}, str(error.detail)
+    except (KeyError, TypeError):
+        return provider, "unavailable", {}, "risposta inattesa dall'elenco dei modelli"
+    if not available:
+        return provider, "unavailable", {}, "nessun modello permesso nell'elenco del provider"
+    return provider, "ready", available, ""
 
 
 @app.get("/")
@@ -176,12 +184,15 @@ def models():
         raise HTTPException(403, "Catalogo disponibile nel servizio protetto.")
     entries = []
     statuses = {}
+    reasons = {}
     with ThreadPoolExecutor(max_workers=len(PROVIDERS)) as pool:
-        for provider, status, available in pool.map(provider_status, PROVIDERS):
+        for provider, status, available, reason in pool.map(provider_status, PROVIDERS):
             statuses[provider] = status
+            if reason:
+                reasons[provider] = reason
             entries.extend({"id": f"{provider}/{model_id}", "name": name, "provider": provider}
                            for model_id, name in sorted(available.items()))
-    return {"models": entries, "providers": statuses}
+    return {"models": entries, "providers": statuses, "reasons": reasons}
 
 
 @app.post("/api/analyze")

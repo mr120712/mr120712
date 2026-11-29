@@ -39,7 +39,9 @@ def fake_urlopen(calls, reply):
 
 def test_without_bridge_claude_needs_a_key(site):
     assert site.claude_bridge() is None
-    assert site.provider_status("anthropic") == ("anthropic", "missing_key", {})
+    provider, status, models, reason = site.provider_status("anthropic")
+    assert (provider, status, models) == ("anthropic", "missing_key", {})
+    assert "chiave" in reason
 
 
 def test_bridge_url_must_be_https(site, monkeypatch):
@@ -106,3 +108,36 @@ def test_analyze_still_needs_the_shared_secret(site, monkeypatch):
         json={"model": "anthropic/claude-haiku-5-5", "prompt": "x"},
     )
     assert res.status_code == 403
+
+
+def test_models_endpoint_says_why_claude_is_unavailable(site, monkeypatch):
+    from urllib.error import HTTPError
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-wrong")
+
+    def refuse(request, timeout):
+        raise HTTPError(request.full_url, 401, "Unauthorized", {}, None)
+
+    monkeypatch.setattr(site, "urlopen", refuse)
+    body = TestClient(site.app).get("/api/models").json()
+    assert body["providers"]["anthropic"] == "unavailable"
+    assert "HTTP 401" in body["reasons"]["anthropic"]
+    assert "sk-ant" not in json.dumps(body)
+
+
+def test_models_endpoint_with_a_working_key(site, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-ok")
+    calls = []
+    page = {
+        "data": [
+            {"id": "claude-opus-5-5", "display_name": "Claude Opus 5.5"},
+            {"id": "claude-haiku-5-5", "display_name": "Claude Haiku 5.5"},
+        ],
+        "has_more": False,
+    }
+    monkeypatch.setattr(site, "urlopen", fake_urlopen(calls, page))
+    body = TestClient(site.app).get("/api/models").json()
+    assert body["providers"]["anthropic"] == "ready"
+    assert [m["id"] for m in body["models"]] == ["anthropic/claude-haiku-5-5"]
+    assert calls[0]["headers"]["x-api-key"] == "sk-ant-ok"
+    assert calls[0]["url"].startswith("https://api.anthropic.com/v1/models")
