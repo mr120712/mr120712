@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="it" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>solco.ai — Intelligenza Artificiale per Cataloghi Musicali, Diritti &amp; Audio</title>
+  <!-- Google Fonts: Inter e Space Grotesk -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            solco: {
+              bg: '#07070B',
+              surface: '#0E0F17',
+              card: '#131521',
+              border: 'rgba(255, 255, 255, 0.08)',
+              purple: '#8B5CF6',
+              cyan: '#06B6D4',
+              gold: '#F59E0B',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #07070B;
+      color: #F8FAFC;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Effetto Glassmorphism */
+    .glass-nav {
+      background: rgba(7, 7, 11, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .glass-card {
+      background: linear-gradient(145deg, rgba(22, 24, 38, 0.75) 0%, rgba(12, 13, 21, 0.88) 100%);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .glass-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(139, 92, 246, 0.45);
+      box-shadow: 0 20px 45px -15px rgba(139, 92, 246, 0.22), 0 0 25px -8px rgba(6, 182, 212, 0.16);
+    }
+
+    /* Gradienti testo e accenti */
+    .text-gradient-solco {
+      background: linear-gradient(135deg, #C4B5FD 0%, #22D3EE 52%, #FBBF24 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .btn-gradient-primary {
+      background: linear-gradient(135deg, #7C3AED 0%, #0891B2 100%);
+      box-shadow: 0 8px 28px -6px rgba(124, 58, 237, 0.55);
+      transition: all 0.25s ease;
+    }
+
+    .btn-gradient-primary:hover {
+      filter: brightness(1.1);
+      box-shadow: 0 12px 32px -4px rgba(6, 182, 212, 0.5);
+      transform: translateY(-1px);
+    }
+
+    /* Bagliori ambientali di sfondo */
+    .ambient-glow {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(110px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Scrollbar personalizzata per l'anteprima JSON */
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: rgba(15, 17, 26, 0.6);
+      border-radius: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(139, 92, 246, 0.4);
+      border-radius: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: rgba(34, 211, 238, 0.65);
+    }
+
+    @keyframes pulseRing {
+      0%, 100% { opacity: 0.7; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.15); }
+    }
+    .animate-pulse-ring {
+      animation: pulseRing 2.5s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-purple-500/30 selection:text-cyan-200">
+
+  <!-- Toast / Notification Box (Sostituisce alert()) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+  <!-- Modale "Inizia Gratis / Richiedi Accesso" -->
+  <div id="signup-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+    <div class="glass-card rounded-3xl max-w-md w-full p-6 sm:p-8 relative border border-white/15 shadow-2xl">
+      <button onclick="closeModal()" aria-label="Chiudi finestra" class="absolute top-5 right-5 w-9 h-9 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center text-slate-300 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+      <div class="flex items-center gap-2.5 mb-4">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 via-cyan-500 to-amber-400 p-[1.5px]">
+          <div class="w-full h-full bg-[#090A10] rounded-[10px] flex items-center justify-center">
+            <svg class="w-5 h-5 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9" />
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 3a9 9 0 0 1 9 9" stroke="#F59E0B" />
+            </svg>
+          </div>
+        </div>
+        <span class="font-display font-bold text-lg tracking-tight">solco<span class="text-cyan-400">.ai</span></span>
+      </div>
+      <h3 class="font-display text-2xl font-bold text-white mb-2" id="modal-title">Attiva il tuo Workspace Musicale</h3>
+      <p class="text-sm text-slate-400 mb-6" id="modal-subtitle">Inizia gratuitamente con 25 tracce analizzate al mese, estrazione metadati DDEX e verifica diritti istantanea.</p>
+      <form onsubmit="handleSignupSubmit(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Nome Artista, Etichetta o Società</label>
+          <input type="text" required placeholder="es. Luce Sonora Records" class="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-cyan-400 transition" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Email Professionale</label>
+          <input type="email" required placeholder="tu@etichetta.it" class="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-cyan-400 transition" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Dimensione Catalogo</label>
+          <select class="w-full px-4 py-3 rounded-xl bg-[#0F111A] border border-white/10 text-slate-200 text-sm focus:outline-none focus:border-cyan-400 transition">
+            <option>1 – 50 brani (Artista Indipendente)</option>
+            <option>51 – 500 brani (Boutique Label / Producer)</option>
+            <option>500+ brani (Catalogo / Distributore / Editore)</option>
+          </select>
+        </div>
+        <button type="submit" class="w-full py-3.5 rounded-xl btn-gradient-primary font-semibold text-white text-sm tracking-wide mt-2">
+          Crea Account Gratuito
+        </button>
+      </form>
+      <p class="text-[11px] text-slate-500 text-center mt-4">Nessuna carta di credito richiesta • Conforme GDPR &amp; standard DDEX / CWR</p>
+    </div>
+  </div>
+
+  <!-- 1) NAVBAR TRASPARENTE CON GLASSMORPHISM -->
+  <header class="fixed top-0 inset-x-0 z-40 glass-nav">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-18 py-3.5">
+        <!-- Logo solco.ai con icona vinile/onda sonora -->
+        <a href="#" class="flex items-center gap-3 group focus:outline-none">
+          <div class="relative w-10 h-10 rounded-2xl bg-gradient-to-br from-purple-500 via-cyan-400 to-amber-400 p-[1.5px] shadow-lg shadow-purple-500/20 group-hover:scale-105 transition-transform">
+            <div class="w-full h-full bg-[#090A10] rounded-[14px] flex items-center justify-center relative overflow-hidden">
+              <svg class="w-6 h-6" viewBox="0 0 28 28" fill="none">
+                <circle cx="14" cy="14" r="11" stroke="url(#logoGrad)" stroke-width="1.6" stroke-dasharray="14 4" />
+                <circle cx="14" cy="14" r="7" stroke="#22D3EE" stroke-width="1.3" stroke-opacity="0.75" />
+                <circle cx="14" cy="14" r="2.6" fill="#FBBF24" />
+                <path d="M3 14h3l1.5-4 2 8 2-6 1.5 2H25" stroke="#C4B5FD" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+                <defs>
+                  <linearGradient id="logoGrad" x1="3" y1="3" x2="25" y2="25" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#A855F7"/>
+                    <stop offset="0.5" stop-color="#06B6D4"/>
+                    <stop offset="1" stop-color="#F59E0B"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-display font-bold text-xl tracking-tight text-white leading-none">
+              solco<span class="text-gradient-solco">.ai</span>
+            </span>
+            <span class="text-[10px] uppercase tracking-[0.2em] text-slate-400 mt-0.5">Music Intelligence</span>
+          </div>
+        </a>
+
+        <!-- Link di navigazione Desktop -->
+        <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
+          <a href="#funzionalita" class="hover:text-white transition-colors">Funzionalità</a>
+          <a href="#catalogo-diritti" class="hover:text-white transition-colors">Catalogo &amp; Diritti</a>
+          <a href="#demo-ai" class="hover:text-cyan-300 transition-colors flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span>
+            Demo AI
+          </a>
+          <a href="#prezzi" class="hover:text-white transition-colors">Prezzi</a>
+        </nav>
+
+        <!-- Azioni Destra + Menu Mobile -->
+        <div class="flex items-center gap-3">
+          <button onclick="openModal('Accedi o Inizia Gratis')" class="hidden sm:inline-flex items-center justify-center px-5 py-2.5 rounded-xl btn-gradient-primary text-sm font-semibold text-white cursor-pointer">
+            Inizia Gratis
+          </button>
+          <button id="mobile-menu-btn" aria-label="Apri menu" class="md:hidden p-2.5 rounded-xl bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Menu Mobile a discesa -->
+    <div id="mobile-menu" class="hidden md:hidden border-t border-white/10 bg-[#090A10]/95 backdrop-blur-xl px-4 pt-3 pb-5 space-y-2">
+      <a href="#funzionalita" onclick="toggleMobileMenu()" class="block px-3 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/5">Funzionalità</a>
+      <a href="#catalogo-diritti" onclick="toggleMobileMenu()" class="block px-3 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/5">Catalogo &amp; Diritti</a>
+      <a href="#demo-ai" onclick="toggleMobileMenu()" class="block px-3 py-2.5 rounded-xl text-sm font-medium text-cyan-300 hover:bg-white/5">Demo AI Live</a>
+      <a href="#prezzi" onclick="toggleMobileMenu()" class="block px-3 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/5">Prezzi</a>
+      <div class="pt-2">
+        <button onclick="toggleMobileMenu(); openModal('Inizia Gratis')" class="w-full py-3 rounded-xl btn-gradient-primary text-sm font-semibold text-white">
+          Inizia Gratis
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 2) HERO SECTION AD ALTO IMPATTO CON CANVAS INTERATTIVO -->
+  <section class="relative pt-28 pb-20 lg:pt-36 lg:pb-28 overflow-hidden">
+    <!-- Bagliori viola / ciano / oro -->
+    <div class="ambient-glow w-96 h-96 bg-purple-600/25 -top-16 -left-20"></div>
+    <div class="ambient-glow w-[28rem] h-[28rem] bg-cyan-500/20 top-24 right-0"></div>
+    <div class="ambient-glow w-80 h-80 bg-amber-500/15 bottom-0 left-1/3"></div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
+        
+        <!-- Colonna Testo Hero -->
+        <div class="lg:col-span-7 text-center lg:text-left">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-xs font-medium text-cyan-300 mb-6">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            Motore AI v3.4 • Standard DDEX, ISRC, CWR &amp; Analisi Spettrale
+          </div>
+
+          <h1 class="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white leading-[1.08] mb-6">
+            Ogni <span class="text-gradient-solco">solco</span> del tuo catalogo, protetto e valorizzato dall’AI.
+          </h1>
+
+          <p class="text-base sm:text-lg text-slate-300/90 max-w-2xl mx-auto lg:mx-0 leading-relaxed mb-8">
+            La piattaforma all-in-one per artisti indipendenti, etichette discografiche ed editori musicali. Automatizza metadati audio, verifica diritti d’autore, split delle royalties e distribuzione globale in pochi secondi.
+          </p>
+
+          <!-- Due CTA principali -->
+          <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 mb-10">
+            <button onclick="openModal('Inizia Gratis con solco.ai')" class="w-full sm:w-auto px-7 py-4 rounded-2xl btn-gradient-primary font-semibold text-white text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer">
+              <span>Inizia Gratis Ora</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+            </button>
+            <a href="#demo-ai" class="w-full sm:w-auto px-7 py-4 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/12 text-slate-100 font-semibold text-sm sm:text-base flex items-center justify-center gap-2.5 transition">
+              <svg class="w-4 h-4 text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+              <span>Prova la Demo Live</span>
+            </a>
+          </div>
+
+          <!-- Metriche rapide -->
+          <div class="grid grid-cols-3 gap-4 max-w-lg mx-auto lg:mx-0 pt-6 border-t border-white/10">
+            <div>
+              <div class="font-display text-2xl sm:text-3xl font-bold text-white">99,4%</div>
+              <div class="text-xs text-slate-400 mt-0.5">Accuratezza Tag &amp; BPM</div>
+            </div>
+            <div>
+              <div class="font-display text-2xl sm:text-3xl font-bold text-cyan-300">&lt; 1,8s</div>
+              <div class="text-xs text-slate-400 mt-0.5">Audit Diritti &amp; JSON</div>
+            </div>
+            <div>
+              <div class="font-display text-2xl sm:text-3xl font-bold text-amber-400">150+</div>
+              <div class="text-xs text-slate-400 mt-0.5">DSP &amp; Società Collecting</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Colonna Canvas Interattivo Solco / Onda Sonora -->
+        <div class="lg:col-span-5">
+          <div class="glass-card rounded-3xl p-4 sm:p-5 relative overflow-hidden border border-white/15">
+            <div class="flex items-center justify-between mb-3 px-1">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                <span class="text-xs font-mono text-slate-400 ml-1">SOLCO_ACOUSTIC_RADAR.LIVE</span>
+              </div>
+              <button id="toggle-pulse-btn" onclick="boostCanvasPulse()" class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-cyan-300 border border-cyan-400/20 transition cursor-pointer">
+                Impulso Audio ⚡
+              </button>
+            </div>
+
+            <!-- Contenitore Canvas Responsivo -->
+            <div id="hero-canvas-wrapper" class="relative w-full aspect-square max-h-[390px] mx-auto rounded-2xl bg-[#06070B] border border-white/5 overflow-hidden flex items-center justify-center">
+              <canvas id="solcoCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+              <div class="absolute bottom-3 inset-x-3 flex items-center justify-between px-3 py-2 rounded-xl bg-black/65 backdrop-blur-md border border-white/10 text-[11px] text-slate-300 pointer-events-none">
+                <span>Muovi il cursore o tocca il vinile</span>
+                <span id="canvas-freq-readout" class="font-mono text-amber-300">432 Hz • -14.0 LUFS</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- 3) SEZIONE 'ANALISI & AUTOMAZIONE AI' CON 4 CARD INTERATTIVE -->
+  <section id="funzionalita" class="py-20 lg:py-28 relative border-t border-white/[0.06]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-3xl mx-auto mb-16">
+        <span class="text-xs font-semibold uppercase tracking-[0.2em] text-purple-400">Analisi &amp; Automazione AI</span>
+        <h2 class="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-white mt-3 mb-4">
+          Quattro motori neurali al servizio della tua musica
+        </h2>
+        <p class="text-slate-400 text-base sm:text-lg">
+          Dalla scansione acustica al deposito dei diritti: seleziona un modulo per esplorare le automazioni integrate nel flusso di lavoro.
+        </p>
+      </div>
+
+      <!-- Griglia 4 Card Interattive -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
+        
+        <!-- Card 1: Scansione Metadati & JSON Diritti -->
+        <div onclick="selectFeatureCard(0)" id="feature-card-0" class="glass-card rounded-3xl p-7 sm:p-8 cursor-pointer border-purple-500/40 relative group">
+          <div class="flex items-start justify-between mb-6">
+            <div class="w-13 h-13 p-3 rounded-2xl bg-purple-500/15 border border-purple-400/30 text-purple-300">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+            </div>
+            <span class="px-3 py-1 rounded-full text-[11px] font-mono bg-purple-500/15 text-purple-300 border border-purple-500/25">DDEX / ISRC / CWR</span>
+          </div>
+          <h3 class="font-display text-xl sm:text-2xl font-bold text-white mb-3 group-hover:text-purple-300 transition-colors">
+            Scansione Metadati &amp; JSON Diritti
+          </h3>
+          <p class="text-slate-400 text-sm sm:text-base leading-relaxed mb-5">
+            Estrazione automatica di codici ISRC/ISWC, rilevamento sample non dichiarati, fingerprinting acustico e generazione istantanea di schemi JSON pronti per SIAE, Soundreef e distributori.
+          </p>
+          <div class="flex flex-wrap gap-2 text-xs text-slate-300">
+            <span class="px-2.5 py-1 rounded-lg bg-white/5">Audit Copyright</span>
+            <span class="px-2.5 py-1 rounded-lg bg-white/5">Tagging Mood &amp; Strumenti</span>
+            <span class="px-2.5 py-1 rounded-lg bg-white/5">Export JSON-LD</span>
+          </div>
+        </div>
+
+        <!-- Card 2: Mastering & Audio Intelligence -->
+        <div onclick="selectFeatureCard(1)" id="feature-card-1" class="glass-card rounded-3xl p-7 sm:p-8 cursor-pointer relative group">
+          <div class="flex items-start justify-between mb-6">
+            <div class="w-13 h-13 p-3 rounded-2xl bg-cyan-500/15 border border-cyan-400/30 text-cyan-300">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+              </svg>
+            </div>
+            <span class="px-3 py-1 rounded-full text-[11px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/25">-14 LUFS / 24-BIT</span>
+          </div>
+          <h3 class="font-display text-xl sm:text-2xl font-bold text-white mb-3 group-hover:text-cyan-300 transition-colors">
+            Mastering &amp; Audio Intelligence
+          </h3>
+          <p class="text-slate-400 text-sm sm:text-base leading-relaxed mb-5">
+            Analisi spettrale ad alta risoluzione con rilevamento preciso di BPM, tonalità armonica (Camelot), True Peak e ottimizzazione dinamica calibrata per Spotify, Apple Music e stampa su vinile.
+          </p>
+          <div class="flex flex-wrap gap-2 text-xs text-slate-300">
+            <span class="px-2.5 py-1 rounded-lg bg-white/5">Rilevamento BPM &amp; Key</span>
+            <span class="px-2.5 py-1 rounded-lg bg-white/5">Controllo Clipping</span>
+            <span class="px-2.5 py-1 rounded-lg bg-white/5">Separazione Stems</span>
+          </div>
+        </div>
+
+        <!-- Card 3: Distribuzione & Royalties Split -->
+        <div onclick="selectFeatureCard(2)" id="feature-card-2" class="glass-card rounded-3xl p-7 sm:p-8 cursor-pointer relative group">
+          <div class="flex items-start justify-between mb-6">
+            <div class="w-13 h-13 p-3 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-amber-300">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <span class="px-3 py-1 rounded-full text-[11px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/25">SPLIT AUTOMATICI</span>
+          </div>
+          <h3 class="font-display text-xl sm:text-2xl font-bold text-white mb-3 group-hover:text-amber-300 transition-colors">
+            Distribuzione &amp; Royalties Split
+          </h3>
+          <p class="text-slate-400 text-sm sm:text-base leading-relaxed mb-5">
+            Configura quote percentuali tra autori, produttori e featured artist con contratti digitali verificabili. Riconciliazione trasparente dei rendiconti da oltre 150 piattaforme streaming.
+          </p>
+          <div class="flex flex-wrap gap-2 text-xs text-slate-300">
+            <span class="px-2.5 py-1 rounded-lg bg-white/5">Split Sheet Digitali</span>
+            <span class="px-2.5 py-1 rounded-lg bg-white/5">Pagamenti SEPA &amp; Stripe</span>
+            <span class="px-2.5 py-1 rounded-lg bg-white/5">Report Fiscali</span>
+          </div>
+        </div>
+
+        <!-- Card 4: AI Visual & Video Sync -->
+        <div onclick="selectFeatureCard(3)" id="feature-card-3" class="glass-card rounded-3xl p-7 sm:p-8 cursor-pointer relative group">
+          <div class="flex items-start justify-between mb-6">
+            <div class="w-13 h-13 p-3 rounded-2xl bg-pink-500/15 border border-pink-400/30 text-pink-300">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <span class="px-3 py-1 rounded-full text-[11px] font-mono bg-pink-500/15 text-pink-300 border border-pink-500/25">CANVAS &amp; SYNC</span>
+          </div>
+          <h3 class="font-display text-xl sm:text-2xl font-bold text-white mb-3 group-hover:text-pink-300 transition-colors">
+            AI Visual &amp; Video Sync
+          </h3>
+          <p class="text-slate-400 text-sm sm:text-base leading-relaxed mb-5">
+            Genera loop visivi reattivi al beat per Spotify Canvas, TikTok e Reels, e prepara pacchetti cue-sheet completi per agenzie pubblicitarie, cinema e sincronizzazioni TV.
+          </p>
+          <div class="flex flex-wrap gap-2 text-xs text-slate-300">
+            <span class="px-2.5 py-1 rounded-lg bg-white/5">Spotify Canvas 9:16</span>
+            <span class="px-2.5 py-1 rounded-lg bg-white/5">Cue-Sheet Sync Ready</span>
+            <span class="px-2.5 py-1 rounded-lg bg-white/5">Cover Art Variants</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Barra di approfondimento dinamica al click su una card -->
+      <div id="catalogo-diritti" class="mt-10 glass-card rounded-2xl p-6 border border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center text-cyan-300 shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          </div>
+          <div>
+            <p class="text-xs uppercase tracking-wider text-cyan-400 font-semibold" id="feature-detail-badge">Modulo Attivo: Scansione Metadati &amp; JSON Diritti</p>
+            <p class="text-sm text-slate-200 mt-0.5" id="feature-detail-text">Verifica istantanea dei conflitti di proprietà intellettuale e generazione automatica del payload DDEX ERN 4.3.</p>
+          </div>
+        </div>
+        <a href="#demo-ai" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white whitespace-nowrap transition">
+          Testa nella Demo ↓
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4) SEZIONE 'DEMO INTERATTIVA LIVE' -->
+  <section id="demo-ai" class="py-20 lg:py-28 relative border-t border-white/[0.06] bg-gradient-to-b from-[#07070B] via-[#0B0D16] to-[#07070B]">
+    <div class="ambient-glow w-96 h-96 bg-cyan-600/15 top-1/4 left-10"></div>
+    <div class="ambient-glow w-96 h-96 bg-purple-600/15 bottom-10 right-10"></div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <div class="text-center max-w-3xl mx-auto mb-12">
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/25 text-xs font-semibold text-cyan-300 mb-3">
+          Sandbox Interattiva in Tempo Reale
+        </span>
+        <h2 class="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-white mb-4">
+          Demo Interattiva Live
+        </h2>
+        <p class="text-slate-400 text-base sm:text-lg">
+          Inserisci il titolo di un brano (o scegli un preset) per simulare l’analisi acustica, la verifica dei diritti d’autore e la generazione dello schema JSON pronto per la distribuzione.
+        </p>
+      </div>
+
+      <div class="glass-card rounded-3xl p-5 sm:p-8 lg:p-10 border border-white/15 shadow-2xl">
+        <!-- Barra Input + Preset -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end pb-8 border-b border-white/10">
+          <div class="lg:col-span-5">
+            <label for="track-title-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">
+              Titolo del Brano
+            </label>
+            <input
+              id="track-title-input"
+              type="text"
+              value="Notte a Milano (Club Dub)"
+              placeholder="Inserisci il titolo della traccia..."
+              class="w-full px-4 py-3.5 rounded-xl bg-[#090A10] border border-white/15 text-white placeholder-slate-500 text-sm sm:text-base focus:outline-none focus:border-cyan-400 transition"
+            />
+          </div>
+
+          <div class="lg:col-span-4">
+            <label for="track-artist-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">
+              Artista / Etichetta
+            </label>
+            <input
+              id="track-artist-input"
+              type="text"
+              value="Klara Nova — Solco Records"
+              placeholder="Nome artista o label..."
+              class="w-full px-4 py-3.5 rounded-xl bg-[#090A10] border border-white/15 text-white placeholder-slate-500 text-sm sm:text-base focus:outline-none focus:border-cyan-400 transition"
+            />
+          </div>
+
+          <div class="lg:col-span-3">
+            <button
+              id="analyze-btn"
+              onclick="runSolcoAnalysis()"
+              class="w-full py-3.5 px-6 rounded-xl btn-gradient-primary font-semibold text-white text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <svg id="analyze-spinner" class="hidden animate-spin w-4 h-4 text-white" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+              </svg>
+              <span id="analyze-btn-text">Analizza con Solco AI</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Preset rapidi -->
+        <div class="flex flex-wrap items-center gap-2 pt-4 pb-8">
+          <span class="text-xs text-slate-400 mr-1">Esempi rapidi:</span>
+          <button onclick="applyPreset('Notte a Milano (Club Dub)', 'Klara Nova — Solco Records')" class="text-xs px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition cursor-pointer">
+            🎧 Notte a Milano (Club Dub)
+          </button>
+          <button onclick="applyPreset('Vento d’Estate Acustico', 'Lorenzo Valli')" class="text-xs px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition cursor-pointer">
+            🎸 Vento d’Estate Acustico
+          </button>
+          <button onclick="applyPreset('Orizzonte Sintetico 1984', 'Archivio Analogico IT')" class="text-xs px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition cursor-pointer">
+            🎹 Orizzonte Sintetico 1984
+          </button>
+        </div>
+
+        <p class="mb-4 text-sm text-slate-300">Esempio simulato. I risultati seguenti sono dimostrativi e non verificano diritti o caratteristiche audio.</p>
+        <!-- Risultati Analisi + Anteprima JSON -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+          
+          <!-- Colonna Sinistra: Metriche & Stato Licenza -->
+          <div class="lg:col-span-6 flex flex-col justify-between space-y-5">
+            <!-- Stato Licenza -->
+            <div class="p-5 rounded-2xl bg-[#090A10]/90 border border-emerald-500/30 flex items-center justify-between gap-4">
+              <div>
+                <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Stato Licenza &amp; Copyright</span>
+                <div class="flex items-center gap-2 mt-1">
+                  <span id="res-license-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                  <h4 id="res-license-status" class="font-display font-bold text-lg text-emerald-300">Verificata • 100% Clear (Nessun Sample Conflittuale)</h4>
+                </div>
+              </div>
+              <span id="res-isrc" class="hidden sm:inline-block font-mono text-xs px-3 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                IT-SL0-26-00419
+              </span>
+            </div>
+
+            <!-- Griglia BPM, Tonalità, Mood, Loudness -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+              <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10">
+                <span class="text-[11px] text-slate-400 block">Tempo</span>
+                <span id="res-bpm" class="font-display text-2xl font-bold text-white mt-1 block">126 BPM</span>
+              </div>
+              <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10">
+                <span class="text-[11px] text-slate-400 block">Tonalità</span>
+                <span id="res-key" class="font-display text-2xl font-bold text-cyan-300 mt-1 block">Fm (4A)</span>
+              </div>
+              <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10">
+                <span class="text-[11px] text-slate-400 block">Loudness</span>
+                <span id="res-lufs" class="font-display text-2xl font-bold text-amber-300 mt-1 block">-13.8 LUFS</span>
+              </div>
+              <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10">
+                <span class="text-[11px] text-slate-400 block">Sync Score</span>
+                <span id="res-sync" class="font-display text-2xl font-bold text-purple-300 mt-1 block">94/100</span>
+              </div>
+            </div>
+
+            <!-- Mood & Tag AI -->
+            <div class="p-5 rounded-2xl bg-white/[0.03] border border-white/10">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Mood &amp; Descrittori Semantici AI</span>
+                <span id="res-mood-primary" class="text-xs font-medium text-purple-300">Ipnotico • Notturno</span>
+              </div>
+              <div id="res-tags" class="flex flex-wrap gap-2">
+                <span class="px-3 py-1 rounded-full text-xs bg-purple-500/15 text-purple-200 border border-purple-500/25">#DeepHouse</span>
+                <span class="px-3 py-1 rounded-full text-xs bg-cyan-500/15 text-cyan-200 border border-cyan-500/25">#AnalogBass</span>
+                <span class="px-3 py-1 rounded-full text-xs bg-amber-500/15 text-amber-200 border border-amber-500/25">#ClubReady</span>
+                <span class="px-3 py-1 rounded-full text-xs bg-white/10 text-slate-200">#Instrumental</span>
+                <span class="px-3 py-1 rounded-full text-xs bg-white/10 text-slate-200">#SIAE_Ready</span>
+              </div>
+            </div>
+
+            <!-- Ripartizione Royalties -->
+            <div class="p-5 rounded-2xl bg-white/[0.03] border border-white/10">
+              <div class="flex items-center justify-between text-xs text-slate-300 mb-2">
+                <span class="font-semibold">Ripartizione Diritti Rilevata (Master &amp; Publishing)</span>
+                <span class="font-mono text-cyan-300">100% Allocato</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-white/10 overflow-hidden flex">
+                <div class="bg-purple-500 h-full" style="width: 50%" title="Autore/Compositore 50%"></div>
+                <div class="bg-cyan-400 h-full" style="width: 30%" title="Produttore Master 30%"></div>
+                <div class="bg-amber-400 h-full" style="width: 20%" title="Etichetta 20%"></div>
+              </div>
+              <div class="flex flex-wrap justify-between gap-2 text-[11px] text-slate-400 mt-2.5">
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-purple-500"></span>Autore: 50%</span>
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-cyan-400"></span>Produttore: 30%</span>
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Etichetta: 20%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Colonna Destra: Anteprima JSON Scaricabile/Copiabile -->
+          <div class="lg:col-span-6 flex flex-col rounded-2xl bg-[#07080D] border border-white/15 overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-white/[0.03] border-b border-white/10">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-mono text-cyan-300">solco_rights_schema.json</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-white/10 text-slate-300">DDEX v4.3</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="copyJsonOutput()" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-medium text-white flex items-center gap-1.5 transition cursor-pointer">
+                  <svg class="w-3.5 h-3.5 text-cyan-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                  <span>Copia JSON</span>
+                </button>
+                <button onclick="downloadJsonOutput()" class="px-3 py-1.5 rounded-lg bg-purple-600/30 hover:bg-purple-600/45 border border-purple-400/30 text-xs font-medium text-purple-200 flex items-center gap-1.5 transition cursor-pointer">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                  <span>Scarica</span>
+                </button>
+              </div>
+            </div>
+            <pre id="json-preview" class="p-4 sm:p-5 text-xs font-mono text-slate-200 overflow-auto custom-scrollbar max-h-[380px] leading-relaxed select-all"></pre>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5) SEZIONE 'PIANI E PREZZI' CON TOGGLE MENSILE / ANNUALE -->
+  <section id="prezzi" class="py-20 lg:py-28 relative border-t border-white/[0.06]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-3xl mx-auto mb-12">
+        <span class="text-xs font-semibold uppercase tracking-[0.2em] text-amber-400">Piani e Prezzi Trasparenti</span>
+        <h2 class="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-white mt-3 mb-4">
+          Scala dal primo singolo all’intero catalogo
+        </h2>
+        <p class="text-slate-400 text-base sm:text-lg mb-8">
+          Zero commissioni nascoste sulle tue royalties. Passa alla fatturazione annuale e risparmia il 20%.
+        </p>
+
+        <!-- Toggle Mensile / Annuale -->
+        <div class="inline-flex items-center gap-3 p-1.5 rounded-2xl bg-white/[0.04] border border-white/10">
+          <button id="btn-monthly" onclick="setBillingCycle('monthly')" class="px-5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer bg-white/10 text-white">
+            Mensile
+          </button>
+          <button id="btn-annual" onclick="setBillingCycle('annual')" class="px-5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer text-slate-400 hover:text-white flex items-center gap-2">
+            <span>Annuale</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] bg-amber-400/20 text-amber-300 border border-amber-400/30">-20%</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Griglia 3 Piani -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
+        
+        <!-- Piano 1: Starter Gratuito -->
+        <div class="glass-card rounded-3xl p-8 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-display text-xl font-bold text-white">Starter Gratuito</h3>
+              <span class="text-xs px-2.5 py-1 rounded-full bg-white/5 text-slate-300">Per iniziare</span>
+            </div>
+            <p class="text-sm text-slate-400 mb-6">Ideale per artisti emergenti e producer che vogliono organizzare i primi brani.</p>
+            <div class="flex items-baseline gap-1 mb-6">
+              <span class="font-display text-4xl sm:text-5xl font-bold text-white" id="price-starter">€0</span>
+              <span class="text-sm text-slate-400">/ mese</span>
+            </div>
+            <ul class="space-y-3.5 text-sm text-slate-300 mb-8">
+              <li class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-cyan-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <span>Fino a 25 tracce analizzate al mese</span>
+              </li>
+              <li class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-cyan-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <span>Rilevamento BPM, Tonalità &amp; LUFS</span>
+              </li>
+              <li class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-cyan-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <span>Export schemi JSON metadati base</span>
+              </li>
+              <li class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-cyan-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <span>Archivio cloud sicuro fino a 5 GB</span>
+              </li>
+            </ul>
+          </div>
+          <button onclick="openModal('Piano Starter Gratuito')" class="w-full py-3.5 rounded-xl bg-white/10 hover:bg-white/15 font-semibold text-sm text-white transition cursor-pointer">
+            Inizia Gratis
+          </button>
+        </div>
+
+        <!-- Piano 2: Creator Pro (In Evidenza) -->
+        <div class="glass-card rounded-3xl p-8 flex flex-col justify-between relative border-2 border-cyan-400/50 shadow-2xl shadow-cyan-500/10">
+          <div class="absolute -top-3.5 right-6 px-3.5 py-1 rounded-full bg-gradient-to-r from-purple-600 to-cyan-500 text-[11px] font-bold uppercase tracking-wider text-white shadow-lg">
+            Più Scelto
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-display text-xl font-bold text-white">Creator Pro</h3>
+              <span class="text-xs px-2.5 py-1 rounded-full bg-cyan-500/15 text-cyan-300">Artisti &amp; Manager</span>
+            </div>
+            <p class="text-sm text-slate-300 mb-6">Automazione completa per release ricorrenti, split sheet e distribuzione multicanale.</p>
+            <div class="flex items-baseline gap-1.5 mb-1">
+              <span class="font-display text-4xl sm:text-5xl font-bold text-white" id="price-pro">€29</span>
+              <span class="text-sm text-slate-400">/ mese</span>
+            </div>
+            <p class="text-xs text-cyan-300 mb-6" id="billing-note-pro">Fatturato mensilmente • IVA escl.</p>
+            <ul class="space-y-3.5 text-sm text-slate-200 mb-8">
+              <li class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <span><strong>Tracce illimitate</strong> + Audit Copyright AI</span>
+              </li>
+              <li class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <span>Distribuzione diretta su 150+ DSP (100% royalties)</span>
+              </li>
+              <li class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <span>Split Royalties automatici e contratti PDF</span>
+              </li>
+              <li class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <span>Mastering AI &amp; Generatore Spotify Canvas</span>
+              </li>
+              <li class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <span>Export DDEX ERN 4.3 &amp; CWR per SIAE/Soundreef</span>
+              </li>
+            </ul>
+          </div>
+          <button onclick="openModal('Piano Creator Pro')" class="w-full py-3.5 rounded-xl btn-gradient-primary font-semibold text-sm text-white cursor-pointer">
+            Attiva Prova di 14 Giorni
+          </button>
+        </div>
+
+        <!-- Piano 3: Label Enterprise -->
+        <div class="glass-card rounded-3xl p-8 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-display text-xl font-bold text-white">Label Enterprise</h3>
+              <span class="text-xs px-2.5 py-1 rounded-full bg-purple-500/15 text-purple-300">Etichette &amp; Editori</span>
+            </div>
+            <p class="text-sm text-slate-400 mb-6">Infrastruttura dedicata per cataloghi estesi, API REST e gestione multi-artista.</p>
+            <div class="flex items-baseline gap-1.5 mb-1">
+              <span class="font-display text-4xl sm:text-5xl font-bold text-white" id="price-enterprise">€99</span>
+              <span class="text-sm text-slate-400">/ mese</span>
+            </div>
+            <p class="text-xs text-slate-400 mb-6" id="billing-note-enterprise">Fatturato mensilmente • IVA escl.</p>
+            <ul class="space-y-3.5 text-sm text-slate-300 mb-8">
+              <li class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-purple-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <span>Ingestione massiva cataloghi (CSV / DDEX FTP)</span>
+              </li>
+              <li class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-purple-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <span>Accesso API REST &amp; Webhook dedicati</span>
+              </li>
+              <li class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-purple-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <span>Account multi-utente con permessi granulari</span>
+              </li>
+              <li class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-purple-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <span>Account Manager dedicato &amp; SLA 99,95%</span>
+              </li>
+            </ul>
+          </div>
+          <button onclick="openModal('Piano Label Enterprise')" class="w-full py-3.5 rounded-xl bg-white/10 hover:bg-white/15 font-semibold text-sm text-white transition cursor-pointer">
+            Contatta il Team Label
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- 6) FOOTER COMPLETO -->
+  <footer class="border-t border-white/10 bg-[#050508] pt-16 pb-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-white/10">
+        
+        <!-- Brand & Stato Operativo -->
+        <div class="lg:col-span-4 space-y-4">
+          <a href="#" class="flex items-center gap-2.5">
+            <span class="font-display font-bold text-2xl text-white">solco<span class="text-gradient-solco">.ai</span></span>
+          </a>
+          <p class="text-sm text-slate-400 leading-relaxed max-w-sm">
+            Intelligenza artificiale progettata in Europa per proteggere la creatività musicale, automatizzare i metadati e semplificare la gestione dei diritti d’autore.
+          </p>
+          <!-- Indicatore Stato Sistema Operativo -->
+          <div class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white/[0.03] border border-white/10">
+            <span class="relative flex h-2.5 w-2.5">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+            </span>
+            <span class="text-xs font-medium text-slate-300">Tutti i sistemi operativi • API Latency 42ms</span>
+          </div>
+        </div>
+
+        <!-- Link Rapidi Piattaforma -->
+        <div class="lg:col-span-2 space-y-3">
+          <h4 class="font-display font-semibold text-sm text-white uppercase tracking-wider">Piattaforma</h4>
+          <ul class="space-y-2.5 text-sm text-slate-400">
+            <li><a href="#funzionalita" class="hover:text-cyan-300 transition">Analisi Audio AI</a></li>
+            <li><a href="#catalogo-diritti" class="hover:text-cyan-300 transition">Metadati DDEX</a></li>
+            <li><a href="#demo-ai" class="hover:text-cyan-300 transition">Generatore JSON</a></li>
+            <li><a href="#prezzi" class="hover:text-cyan-300 transition">Piani &amp; Prezzi</a></li>
+          </ul>
+        </div>
+
+        <!-- Link Rapidi Risorse -->
+        <div class="lg:col-span-2 space-y-3">
+          <h4 class="font-display font-semibold text-sm text-white uppercase tracking-wider">Risorse</h4>
+          <ul class="space-y-2.5 text-sm text-slate-400">
+            <li><a href="#demo-ai" class="hover:text-cyan-300 transition">Documentazione API</a></li>
+            <li><a href="#catalogo-diritti" class="hover:text-cyan-300 transition">Guida ISRC &amp; CWR</a></li>
+            <li><a href="#funzionalita" class="hover:text-cyan-300 transition">Sicurezza &amp; GDPR</a></li>
+            <li><a href="#prezzi" class="hover:text-cyan-300 transition">Programma Etichette</a></li>
+          </ul>
+        </div>
+
+        <!-- Newsletter -->
+        <div class="lg:col-span-4 space-y-3">
+          <h4 class="font-display font-semibold text-sm text-white uppercase tracking-wider">Newsletter &amp; Aggiornamenti</h4>
+          <p class="text-sm text-slate-400">
+            Ricevi approfondimenti su AI musicale, normative sul diritto d’autore europeo e nuove funzioni di solco.ai.
+          </p>
+          <form onsubmit="handleNewsletterSubmit(event)" class="flex flex-col sm:flex-row gap-2.5 pt-1">
+            <input
+              type="email"
+              required
+              placeholder="nome@dominio.it"
+              class="flex-1 px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 transition"
+            />
+            <button type="submit" class="px-5 py-3 rounded-xl btn-gradient-primary text-sm font-semibold text-white whitespace-nowrap cursor-pointer">
+              Iscriviti
+            </button>
+          </form>
+        </div>
+
+      </div>
+
+      <div class="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+        <p>© 2026 solco.ai S.r.l. — Tutti i diritti riservati. Milano, Italia.</p>
+        <div class="flex items-center gap-6">
+          <a href="#" onclick="showToast('Informativa Privacy aggiornata al Regolamento UE 2016/679 (GDPR).', 'info'); return false;" class="hover:text-slate-300 transition">Privacy Policy</a>
+          <a href="#" onclick="showToast('Termini di Servizio e Licenza d’uso della piattaforma solco.ai.', 'info'); return false;" class="hover:text-slate-300 transition">Termini di Servizio</a>
+          <a href="#" onclick="showToast('Preferenze cookie tecniche e analitiche salvate.', 'info'); return false;" class="hover:text-slate-300 transition">Cookie</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- JAVASCRIPT INTERATTIVO -->
+  <script>
+    /* =========================================================================
+       1. SISTEMA DI NOTIFICHE TOAST (Sostituisce alert())
+       ========================================================================= */
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const borderColor = type === 'success' ? 'border-cyan-400/50' : 'border-purple-400/50';
+      const iconColor = type === 'success' ? 'text-cyan-300' : 'text-purple-300';
+
+      toast.className = `pointer-events-auto glass-card rounded-2xl p-4 border ${borderColor} shadow-xl flex items-start gap-3 text-sm text-white transition-all duration-300 transform translate-y-2 opacity-0`;
+      toast.innerHTML = `
+        <svg class="w-5 h-5 ${iconColor} shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <div class="flex-1 leading-snug">${message}</div>
+      `;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    /* =========================================================================
+       2. NAVIGAZIONE MOBILE & MODALE
+       ========================================================================= */
+    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+    const mobileMenu = document.getElementById('mobile-menu');
+
+    function toggleMobileMenu() {
+      mobileMenu.classList.toggle('hidden');
+    }
+    mobileMenuBtn.addEventListener('click', toggleMobileMenu);
+
+    function openModal(planTitle) {
+      const modal = document.getElementById('signup-modal');
+      const titleEl = document.getElementById('modal-title');
+      if (planTitle) {
+        titleEl.textContent = planTitle;
+      }
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('signup-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleSignupSubmit(e) {
+      e.preventDefault();
+      closeModal();
+      showToast('Richiesta inviata! Controlla la tua casella email per accedere al workspace solco.ai.', 'success');
+      e.target.reset();
+    }
+
+    function handleNewsletterSubmit(e) {
+      e.preventDefault();
+      showToast('Iscrizione confermata! Benvenuto nella newsletter di solco.ai.', 'success');
+      e.target.reset();
+    }
+
+    /* =========================================================================
+       3. SEZIONE FUNZIONALITÀ INTERATTIVA
+       ========================================================================= */
+    const featureDetails = [
+      {
+        badge: 'Modulo Attivo: Scansione Metadati & JSON Diritti',
+        text: 'Verifica istantanea dei conflitti di proprietà intellettuale e generazione automatica del payload DDEX ERN 4.3.'
+      },
+      {
+        badge: 'Modulo Attivo: Mastering & Audio Intelligence',
+        text: 'Analisi spettrale multibanda con rilevamento BPM, scala armonica e ottimizzazione dinamica per streaming e vinile.'
+      },
+      {
+        badge: 'Modulo Attivo: Distribuzione & Royalties Split',
+        text: 'Ripartizione automatica dei proventi tra autori, produttori e label con rendicontazione trasparente su oltre 150 DSP.'
+      },
+      {
+        badge: 'Modulo Attivo: AI Visual & Video Sync',
+        text: 'Creazione di loop visivi sincronizzati al transient audio e pacchetti cue-sheet pronti per agenzie e produzioni video.'
+      }
+    ];
+
+    function selectFeatureCard(index) {
+      for (let i = 0; i < 4; i++) {
+        const card = document.getElementById(`feature-card-${i}`);
+        if (i === index) {
+          card.classList.add('border-cyan-400/60', 'bg-white/[0.04]');
+        } else {
+          card.classList.remove('border-cyan-400/60', 'bg-white/[0.04]');
+        }
+      }
+      document.getElementById('feature-detail-badge').textContent = featureDetails[index].badge;
+      document.getElementById('feature-detail-text').textContent = featureDetails[index].text;
+    }
+
+    /* =========================================================================
+       4. DEMO INTERATTIVA LIVE (ANALISI TRACCIA + SCHEMA JSON)
+       ========================================================================= */
+    let currentJsonString = '';
+
+    function hashString(str) {
+      let hash = 0;
+      for (let i = 0; i < str.length; i++) {
+        hash = ((hash << 5) - hash) + str.charCodeAt(i);
+        hash |= 0;
+      }
+      return Math.abs(hash);
+    }
+
+    function applyPreset(title, artist) {
+      document.getElementById('track-title-input').value = title;
+      document.getElementById('track-artist-input').value = artist;
+      runSolcoAnalysis();
+    }
+
+    function generateAnalysisData(title, artist) {
+      const cleanTitle = title.trim() || 'Traccia Senza Titolo';
+      const cleanArtist = artist.trim() || 'Artista Indipendente';
+      const seed = hashString(cleanTitle.toLowerCase() + cleanArtist.toLowerCase());
+
+      const keys = ['Fm (4A)', 'Am (8A)', 'Cm (5A)', 'Gm (6A)', 'Dm (7A)', 'Em (9A)', 'F#m (11A)', 'C Maj (8B)'];
+      const moods = [
+        { label: 'Ipnotico • Notturno', tags: ['#DeepHouse', '#AnalogBass', '#ClubReady', '#SIAE_Ready'] },
+        { label: 'Caldo • Organico', tags: ['#IndiePop', '#AcousticSession', '#WarmTape', '#SyncReady'] },
+        { label: 'Cinematico • Epico', tags: ['#Synthwave', '#RetroFuturism', '#FilmScore', '#DolbyAtmos'] },
+        { label: 'Energico • Urbano', tags: ['#NuDisco', '#Groove', '#RadioEdit', '#DDEX_Verified'] }
+      ];
+
+      const bpm = 92 + (seed % 46); // Range 92 - 137 BPM
+      const selectedKey = keys[seed % keys.length];
+      const moodObj = moods[seed % moods.length];
+      const lufs = (-14.5 + ((seed % 22) / 10)).toFixed(1);
+      const syncScore = 86 + (seed % 14);
+      const serialNum = String(10000 + (seed % 89999));
+      const isrc = `IT-SL0-26-${serialNum}`;
+      const iswc = `T-304.${String(100 + (seed % 899))}.${String(100 + ((seed * 7) % 899))}-1`;
+
+      const schema = {
+        schema_version: 'solco-ai-ddex-4.3',
+        timestamp_utc: new Date().toISOString(),
+        track_metadata: {
+          title: cleanTitle,
+          primary_artist: cleanArtist,
+          isrc: isrc,
+          iswc: iswc,
+          language: 'it',
+          explicit_content: false
+        },
+        audio_intelligence: {
+          bpm: bpm,
+          musical_key: selectedKey,
+          integrated_loudness_lufs: parseFloat(lufs),
+          true_peak_dbtp: -1.0,
+          sample_rate_hz: 48000,
+          bit_depth: 24,
+          mood_classification: moodObj.label,
+          semantic_tags: moodObj.tags.map(t => t.replace('#', '')),
+          sync_suitability_score: syncScore
+        },
+        copyright_and_rights: {
+          clearance_status: 'VERIFIED_CLEAR',
+          sample_match_detected: false,
+          collecting_societies: ['SIAE', 'Soundreef', 'SCF'],
+          royalty_splits: [
+            { role: 'Autore / Compositore', share_percent: 50, territory: 'WORLD' },
+            { role: 'Produttore Master', share_percent: 30, territory: 'WORLD' },
+            { role: 'Etichetta Discografica', share_percent: 20, territory: 'WORLD' }
+          ]
+        }
+      };
+
+      return {
+        cleanTitle,
+        bpm,
+        selectedKey,
+        lufs,
+        syncScore,
+        isrc,
+        moodObj,
+        schema
+      };
+    }
+
+    function renderAnalysisResult(data) {
+      document.getElementById('res-bpm').textContent = `${data.bpm} BPM`;
+      document.getElementById('res-key').textContent = data.selectedKey;
+      document.getElementById('res-lufs').textContent = `${data.lufs} LUFS`;
+      document.getElementById('res-sync').textContent = `${data.syncScore}/100`;
+      document.getElementById('res-isrc').textContent = data.isrc;
+      document.getElementById('res-mood-primary').textContent = data.moodObj.label;
+      document.getElementById('res-license-status').textContent = `Verificata • 100% Clear ("${data.cleanTitle}")`;
+
+      const tagsContainer = document.getElementById('res-tags');
+      const badgeStyles = [
+        'bg-purple-500/15 text-purple-200 border border-purple-500/25',
+        'bg-cyan-500/15 text-cyan-200 border border-cyan-500/25',
+        'bg-amber-500/15 text-amber-200 border border-amber-500/25',
+        'bg-white/10 text-slate-200'
+      ];
+      tagsContainer.innerHTML = data.moodObj.tags
+        .map((tag, idx) => `<span class="px-3 py-1 rounded-full text-xs ${badgeStyles[idx % badgeStyles.length]}">${tag}</span>`)
+        .join('');
+
+      currentJsonString = JSON.stringify(data.schema, null, 2);
+      document.getElementById('json-preview').textContent = currentJsonString;
+    }
+
+    function runSolcoAnalysis() {
+      const btn = document.getElementById('analyze-btn');
+      const spinner = document.getElementById('analyze-spinner');
+      const btnText = document.getElementById('analyze-btn-text');
+      const titleVal = document.getElementById('track-title-input').value;
+      const artistVal = document.getElementById('track-artist-input').value;
+
+      if (!titleVal.trim()) {
+        showToast('Inserisci il titolo di un brano prima di avviare l’analisi.', 'info');
+        return;
+      }
+
+      btn.disabled = true;
+      spinner.classList.remove('hidden');
+      btnText.textContent = 'Scansione neurale...';
+      boostCanvasPulse();
+
+      setTimeout(() => {
+        const result = generateAnalysisData(titleVal, artistVal);
+        renderAnalysisResult(result);
+        btn.disabled = false;
+        spinner.classList.add('hidden');
+        btnText.textContent = 'Analizza con Solco AI';
+        showToast(`Analisi completata per "${result.cleanTitle}" (${result.bpm} BPM • ${result.selectedKey}).`, 'success');
+      }, 450);
+    }
+
+    function copyJsonOutput() {
+      const textarea = document.createElement('textarea');
+      textarea.value = currentJsonString;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Schema JSON dei diritti copiato negli appunti!', 'success');
+      } catch (err) {
+        showToast('Impossibile copiare automaticamente. Seleziona il testo nel riquadro JSON.', 'info');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function downloadJsonOutput() {
+      const blob = new Blob([currentJsonString], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const rawTitle = document.getElementById('track-title-input').value.trim() || 'traccia';
+      const slug = rawTitle.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+      a.href = url;
+      a.download = `solco_ai_${slug}_diritti.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`File "solco_ai_${slug}_diritti.json" scaricato.`, 'success');
+    }
+
+    /* =========================================================================
+       5. TOGGLE PIANI E PREZZI (MENSILE / ANNUALE IN EURO €)
+       ========================================================================= */
+    function setBillingCycle(cycle) {
+      const btnMonthly = document.getElementById('btn-monthly');
+      const btnAnnual = document.getElementById('btn-annual');
+      const pricePro = document.getElementById('price-pro');
+      const priceEnterprise = document.getElementById('price-enterprise');
+      const notePro = document.getElementById('billing-note-pro');
+      const noteEnterprise = document.getElementById('billing-note-enterprise');
+
+      if (cycle === 'annual') {
+        btnAnnual.classList.add('bg-white/10', 'text-white');
+        btnAnnual.classList.remove('text-slate-400');
+        btnMonthly.classList.remove('bg-white/10', 'text-white');
+        btnMonthly.classList.add('text-slate-400');
+
+        pricePro.textContent = '€23';
+        priceEnterprise.textContent = '€79';
+        notePro.textContent = '€276 fatturati annualmente (risparmi €72) • IVA escl.';
+        noteEnterprise.textContent = '€948 fatturati annualmente (risparmi €240) • IVA escl.';
+      } else {
+        btnMonthly.classList.add('bg-white/10', 'text-white');
+        btnMonthly.classList.remove('text-slate-400');
+        btnAnnual.classList.remove('bg-white/10', 'text-white');
+        btnAnnual.classList.add('text-slate-400');
+
+        pricePro.textContent = '€29';
+        priceEnterprise.textContent = '€99';
+        notePro.textContent = 'Fatturato mensilmente • IVA escl.';
+        noteEnterprise.textContent = 'Fatturato mensilmente • IVA escl.';
+      }
+    }
+
+    /* =========================================================================
+       6. CANVAS HERO INTERATTIVO (VINILE & SOLCO SONORO REATTIVO)
+       ========================================================================= */
+    const canvas = document.getElementById('solcoCanvas');
+    const ctx = canvas.getContext('2d');
+    const canvasWrapper = document.getElementById('hero-canvas-wrapper');
+    const freqReadout = document.getElementById('canvas-freq-readout');
+
+    let width = 0;
+    let height = 0;
+    let time = 0;
+    let energyBoost = 0;
+    let pointer = { x: 0.5, y: 0.5, active: false };
+
+    function resizeCanvas() {
+      const rect = canvasWrapper.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = rect.width;
+      height = rect.height;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function boostCanvasPulse() {
+      energyBoost = 1.6;
+      if (freqReadout) {
+        freqReadout.textContent = '96 kHz • PICCO ANALISI AI';
+        setTimeout(() => {
+          freqReadout.textContent = '432 Hz • -14.0 LUFS';
+        }, 1200);
+      }
+    }
+
+    function updatePointerFromEvent(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = (clientX - rect.left) / rect.width;
+      pointer.y = (clientY - rect.top) / rect.height;
+      pointer.active = true;
+      energyBoost = Math.min(energyBoost + 0.08, 1.3);
+    }
+
+    canvas.addEventListener('mousemove', (e) => updatePointerFromEvent(e.clientX, e.clientY));
+    canvas.addEventListener('mouseleave', () => { pointer.active = false; });
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches[0]) updatePointerFromEvent(e.touches[0].clientX, e.touches[0].clientY);
+      boostCanvasPulse();
+    }, { passive: true });
+    canvas.addEventListener('touchmove', (e) => {
+      if (e.touches[0]) updatePointerFromEvent(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+
+    function drawSolcoAnimation() {
+      ctx.clearRect(0, 0, width, height);
+
+      const cx = width / 2;
+      const cy = height / 2;
+      const maxRadius = Math.min(width, height) * 0.43;
+
+      // Bagliore radiale centrale
+      const bgGrad = ctx.createRadialGradient(cx, cy, maxRadius * 0.05, cx, cy, maxRadius * 1.15);
+      bgGrad.addColorStop(0, 'rgba(139, 92, 246, 0.22)');
+      bgGrad.addColorStop(0.55, 'rgba(6, 182, 212, 0.09)');
+      bgGrad.addColorStop(1, 'rgba(6, 7, 11, 0)');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      const pointerDist = pointer.active
+        ? Math.hypot(pointer.x - 0.5, pointer.y - 0.5) * 2
+        : 0.35;
+      const dynamicAmp = (1 + energyBoost * 1.8 + (pointer.active ? (1 - Math.min(pointerDist, 1)) * 0.9 : 0));
+
+      // Disegno dei solchi concentrici modulati dall'onda sonora
+      const ringCount = 16;
+      for (let r = 0; r < ringCount; r++) {
+        const progress = r / ringCount;
+        const baseRadius = maxRadius * (0.24 + progress * 0.74);
+
+        ctx.beginPath();
+        const segments = 140;
+        for (let i = 0; i <= segments; i++) {
+          const angle = (i / segments) * Math.PI * 2;
+          const wave1 = Math.sin(angle * 6 + time * 2.2 - r * 0.45) * (2.2 * dynamicAmp);
+          const wave2 = Math.cos(angle * 12 - time * 1.5 + r * 0.3) * (1.2 * dynamicAmp);
+          const radius = baseRadius + wave1 + wave2;
+
+          const x = cx + Math.cos(angle) * radius;
+          const y = cy + Math.sin(angle) * radius;
+
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+
+        // Alternanza cromatica viola, ciano e oro
+        if (r % 5 === 0) {
+          ctx.strokeStyle = `rgba(251, 191, 36, ${0.22 + progress * 0.25})`; // Oro
+          ctx.lineWidth = 1.4;
+        } else if (r % 2 === 0) {
+          ctx.strokeStyle = `rgba(34, 211, 238, ${0.18 + progress * 0.35})`; // Ciano
+          ctx.lineWidth = 1.25;
+        } else {
+          ctx.strokeStyle = `rgba(168, 85, 247, ${0.18 + progress * 0.32})`; // Viola
+          ctx.lineWidth = 1.15;
+        }
+        ctx.stroke();
+      }
+
+      // Braccio/puntina ottica rotante (Scanner laser del solco)
+      const scanAngle = time * 0.85;
+      const scanGrad = ctx.createLinearGradient(
+        cx,
+        cy,
+        cx + Math.cos(scanAngle) * maxRadius,
+        cy + Math.sin(scanAngle) * maxRadius
+      );
+      scanGrad.addColorStop(0, 'rgba(251, 191, 36, 0.95)');
+      scanGrad.addColorStop(0.6, 'rgba(34, 211, 238, 0.75)');
+      scanGrad.addColorStop(1, 'rgba(139, 92, 246, 0)');
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(scanAngle) * maxRadius * 1.02, cy + Math.sin(scanAngle) * maxRadius * 1.02);
+      ctx.strokeStyle = scanGrad;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Etichetta centrale del vinile digitale
+      const labelRadius = maxRadius * 0.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, labelRadius, 0, Math.PI * 2);
+      ctx.fillStyle = '#0D0F18';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#F59E0B';
+      ctx.stroke();
+
+      // Foro centrale
+      ctx.beginPath();
+      ctx.arc(cx, cy, labelRadius * 0.24, 0, Math.PI * 2);
+      ctx.fillStyle = '#22D3EE';
+      ctx.fill();
+
+      time += 0.022;
+      energyBoost *= 0.94;
+      requestAnimationFrame(drawSolcoAnimation);
+    }
+
+    // Inizializzazione al caricamento della pagina
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = function () {
+      resizeCanvas();
+      drawSolcoAnimation();
+      const initialData = generateAnalysisData('Notte a Milano (Club Dub)', 'Klara Nova — Solco Records');
+      renderAnalysisResult(initialData);
+    };
+  </script>
+<section class="max-w-4xl mx-auto px-6 py-12" aria-labelledby="live-models-title">
+  <h2 id="live-models-title" class="text-2xl font-bold">Claude, OpenAI e Gemini</h2>
+  <form id="live-model-form" class="mt-4 grid gap-3">
+    <label for="live-model">Modello</label>
+    <select id="live-model" required class="rounded-lg bg-slate-900 p-3"></select>
+    <label for="live-prompt">Domanda sul catalogo</label>
+    <textarea id="live-prompt" required maxlength="2000" rows="4" class="rounded-lg bg-slate-900 p-3"></textarea>
+    <button id="live-submit" disabled class="rounded-lg bg-indigo-700 px-4 py-3">Interroga il modello</button>
+  </form>
+  <p class="mt-3 text-sm">Il piano Free include due risposte AI al mese.</p>
+  <a id="ai-login" hidden href="https://www.solcomusic.online/login">Accedi a Solcomusic</a>
+  <dialog id="quota-dialog" aria-labelledby="quota-title" class="p-6 rounded-xl bg-slate-900 text-white max-w-sm">
+    <h3 id="quota-title" class="font-bold">Hai usato le due risposte gratuite del mese</h3>
+    <p class="my-3">La quota si rinnova il primo del mese. Puoi consultare le condizioni di Solco Pro.</p>
+    <a href="https://www.solcomusic.online/solco-ai/upgrade" class="underline">Vedi Solco Pro</a>
+    <form method="dialog" class="mt-4"><button>Chiudi</button></form>
+  </dialog>
+  <pre id="live-answer" aria-live="polite" class="mt-4 whitespace-pre-wrap"></pre>
+</section>
+<script>
+  const liveForm = document.getElementById('live-model-form');
+  const liveModel = document.getElementById('live-model');
+  const liveAnswer = document.getElementById('live-answer');
+  const liveSubmit = document.getElementById('live-submit');
+  fetch('/api/models').then(async response => {
+    if (!response.ok) throw new Error('Catalogo dei modelli non disponibile.');
+    const catalog = await response.json();
+    const labels = {openai: 'OpenAI', anthropic: 'Claude', google: 'Gemini'};
+    const unavailable = [];
+    for (const [provider, status] of Object.entries(catalog.providers)) {
+      const group = document.createElement('optgroup');
+      group.label = labels[provider];
+      for (const model of catalog.models.filter(item => item.provider === provider)) {
+        group.append(new Option(model.name, model.id));
+      }
+      if (group.children.length) liveModel.append(group);
+      else if (status === 'missing_key') unavailable.push(labels[provider] + ' da configurare');
+      else unavailable.push(labels[provider] + ' non disponibile');
+    }
+    liveAnswer.textContent = unavailable.join(' · ');
+    liveSubmit.disabled = !liveModel.options.length;
+  }).catch(error => { liveAnswer.textContent = error.message; });
+  liveForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    liveSubmit.disabled = true;
+    liveAnswer.textContent = 'Attendo la risposta…';
+    try {
+      const response = await fetch('https://www.solcomusic.online/api/solco-ai/analyze', {
+        credentials: 'include',
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({model: liveModel.value, prompt: document.getElementById('live-prompt').value})
+      });
+      const result = await response.json();
+      document.getElementById('ai-login').hidden = response.status !== 401;
+      if (response.status === 402 && result.detail === 'ai_monthly_quota_reached') {
+        liveAnswer.textContent = '';
+        document.getElementById('quota-dialog').showModal();
+        return;
+      }
+      if (response.status === 401) throw new Error('Accedi a Solcomusic per usare il modello.');
+      if (result.detail === 'identity_review_required') throw new Error('Questa identità è già associata a un altro account. Usa il primo account per continuare.');
+      if (result.detail === 'verified_email_required') throw new Error('Verifica il tuo indirizzo email per usare il piano Free.');
+      if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'Richiesta non valida.');
+      liveAnswer.textContent = result.answer;
+    } catch (error) {
+      liveAnswer.textContent = error.message;
+    } finally {
+      liveSubmit.disabled = false;
+    }
+  });
+</script>
+
+</body>
+</html>
