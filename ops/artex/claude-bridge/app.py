@@ -50,7 +50,7 @@ def provider_target(provider):
     if bridge:
         return bridge[1], bridge[0] + "/v1", True
     env_name, base_url = PROVIDERS[provider]
-    return os.getenv(env_name), base_url, False
+    return (os.getenv(env_name) or "").strip(), base_url, False
 
 
 def bridge_models():
@@ -85,6 +85,21 @@ def request_provider(provider, path, payload=None):
         with urlopen(request, timeout=timeout) as response:
             return json.load(response)
     except HTTPError as error:
+        if provider == "anthropic" and not via_bridge and error.code == 400:
+            try:
+                detail = json.loads(error.read(8192)).get("error", {})
+                message = str(detail.get("message", "")).lower()
+            except (ValueError, AttributeError):
+                message = ""
+            # Return only fixed categories. Provider messages can contain account details.
+            if "credit" in message or "billing" in message:
+                raise HTTPException(503, "Anthropic segnala un problema di credito o fatturazione.") from error
+            if "version" in message:
+                raise HTTPException(502, "Anthropic rifiuta la versione API richiesta.") from error
+            if "api key" in message or "api-key" in message or "authentication" in message:
+                raise HTTPException(503, "Anthropic rifiuta le credenziali API.") from error
+            if "workspace" in message or "organization" in message:
+                raise HTTPException(503, "Anthropic segnala una restrizione del workspace o dell’organizzazione.") from error
         if error.code in (401, 402, 403):
             if via_bridge:
                 raise HTTPException(503, "Verifica la chiave del Claude Bridge.") from error
