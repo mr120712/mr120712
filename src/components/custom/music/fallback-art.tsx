@@ -20,10 +20,18 @@ export function GeneratedCover({ label, size }: { label: string; size: number })
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
+        // Riempie il contenitore (che lo dimensiona: .fullArt, .queueArtwork, .rowArt…) e resta
+        // quadrata; `size` è solo un minimo per i contenitori senza dimensione e la base del
+        // carattere. `maxWidth/maxHeight: 100%` impedisce che un `size` più grande del contenitore
+        // (es. 480 nel player a schermo intero, contenitore ≤420) faccia sbordare e DECENTRARE la
+        // copertina.
         width: '100%',
         height: '100%',
+        aspectRatio: '1',
         minWidth: size,
         minHeight: size,
+        maxWidth: '100%',
+        maxHeight: '100%',
         background: coverGradient(label),
         color: 'rgba(255, 255, 255, 0.96)',
         fontWeight: 700,
