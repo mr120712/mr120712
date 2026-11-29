@@ -59,8 +59,17 @@ def request_provider(provider, path, payload=None):
                 details = json.loads(error.read(8192)).get("error", {})
             except (ValueError, AttributeError):
                 details = {}
-            if isinstance(details, dict) and details.get("code") == "insufficient_quota":
-                raise HTTPException(429, f"Quota API esaurita per {provider}.") from error
+            if provider == "openai" and isinstance(details, dict):
+                codes = (details.get("code"), details.get("type"))
+                message = str(details.get("message", "")).lower()
+                if ("insufficient_quota" in codes or "billing_hard_limit_reached" in codes
+                        or "exceeded your current quota" in message or "insufficient credits" in message):
+                    raise HTTPException(429, "Quota API OpenAI esaurita. Il gestore deve verificare il credito e i limiti del progetto OpenAI.") from error
+                if "rate_limit_exceeded" in codes or "rate_limit_error" in codes or "rate limit" in message:
+                    retry = error.headers.get("Retry-After", "")
+                    wait = f" Riprova tra {retry} secondi." if retry.isdigit() and len(retry) < 6 else " Riprova più tardi."
+                    raise HTTPException(429, "Limite di frequenza OpenAI." + wait) from error
+                raise HTTPException(429, "OpenAI ha rifiutato la richiesta (429). La causa specifica non è indicata.") from error
             raise HTTPException(429, f"Limite di utilizzo raggiunto per {provider}.") from error
         raise HTTPException(502, f"Il provider {provider} ha rifiutato la richiesta.") from error
     except (URLError, TimeoutError, ValueError) as error:
