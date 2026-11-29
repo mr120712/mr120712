@@ -124,51 +124,22 @@
   <!-- Toast / Notification Box (Sostituisce alert()) -->
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
 
-  <!-- Modale "Inizia Gratis / Richiedi Accesso" -->
-  <div id="signup-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+  <!-- Modale "Accedi / Inizia Gratis": porta al login e alla registrazione VERI di Solcomusic.
+       solco.ai non ha account propri: si usa l'account Solcomusic. -->
+  <div id="signup-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="glass-card rounded-3xl max-w-md w-full p-6 sm:p-8 relative border border-white/15 shadow-2xl">
       <button onclick="closeModal()" aria-label="Chiudi finestra" class="absolute top-5 right-5 w-9 h-9 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center text-slate-300 transition">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
-      <div class="flex items-center gap-2.5 mb-4">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 via-cyan-500 to-amber-400 p-[1.5px]">
-          <div class="w-full h-full bg-[#090A10] rounded-[10px] flex items-center justify-center">
-            <svg class="w-5 h-5 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="9" />
-              <circle cx="12" cy="12" r="3" />
-              <path d="M12 3a9 9 0 0 1 9 9" stroke="#F59E0B" />
-            </svg>
-          </div>
-        </div>
-        <span class="font-display font-bold text-lg tracking-tight">solco<span class="text-cyan-400">.ai</span></span>
+      <h3 class="font-display text-2xl font-bold text-white mb-2" id="modal-title">Accedi con Solcomusic</h3>
+      <p class="text-sm text-slate-400 mb-6" id="modal-subtitle">solco.ai usa il tuo account Solcomusic. Accedi o crea un account gratuito su www.solcomusic.online, poi torna su ai.solcomusic.online: l’accesso vale anche qui.</p>
+      <div class="space-y-3">
+        <a href="https://www.solcomusic.online/login" class="block w-full text-center py-3.5 rounded-xl btn-gradient-primary font-semibold text-sm text-white">Accedi a Solcomusic</a>
+        <a href="https://www.solcomusic.online/signup" class="block w-full text-center py-3.5 rounded-xl bg-white/10 hover:bg-white/15 font-semibold text-sm text-white">Crea un account gratuito</a>
       </div>
-      <h3 class="font-display text-2xl font-bold text-white mb-2" id="modal-title">Attiva il tuo Workspace Musicale</h3>
-      <p class="text-sm text-slate-400 mb-6" id="modal-subtitle">Inizia gratuitamente con 25 tracce analizzate al mese, estrazione metadati DDEX e verifica diritti istantanea.</p>
-      <form onsubmit="handleSignupSubmit(event)" class="space-y-4">
-        <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">Nome Artista, Etichetta o Società</label>
-          <input type="text" required placeholder="es. Luce Sonora Records" class="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-cyan-400 transition" />
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">Email Professionale</label>
-          <input type="email" required placeholder="tu@etichetta.it" class="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-cyan-400 transition" />
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">Dimensione Catalogo</label>
-          <select class="w-full px-4 py-3 rounded-xl bg-[#0F111A] border border-white/10 text-slate-200 text-sm focus:outline-none focus:border-cyan-400 transition">
-            <option>1 – 50 brani (Artista Indipendente)</option>
-            <option>51 – 500 brani (Boutique Label / Producer)</option>
-            <option>500+ brani (Catalogo / Distributore / Editore)</option>
-          </select>
-        </div>
-        <button type="submit" class="w-full py-3.5 rounded-xl btn-gradient-primary font-semibold text-white text-sm tracking-wide mt-2">
-          Crea Account Gratuito
-        </button>
-      </form>
-      <p class="text-[11px] text-slate-500 text-center mt-4">Nessuna carta di credito richiesta • Conforme GDPR &amp; standard DDEX / CWR</p>
+      <p class="mt-4 text-xs text-slate-500">Il piano Free include due risposte AI al mese. Dopo l’accesso torna a questa pagina per usare i modelli.</p>
     </div>
   </div>
-
   <!-- 1) NAVBAR TRASPARENTE CON GLASSMORPHISM -->
   <header class="fixed top-0 inset-x-0 z-40 glass-nav">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -826,17 +797,9 @@
           <p class="text-sm text-slate-400">
             Ricevi approfondimenti su AI musicale, normative sul diritto d’autore europeo e nuove funzioni di solco.ai.
           </p>
-          <form onsubmit="handleNewsletterSubmit(event)" class="flex flex-col sm:flex-row gap-2.5 pt-1">
-            <input
-              type="email"
-              required
-              placeholder="nome@dominio.it"
-              class="flex-1 px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 transition"
-            />
-            <button type="submit" class="px-5 py-3 rounded-xl btn-gradient-primary text-sm font-semibold text-white whitespace-nowrap cursor-pointer">
-              Iscriviti
-            </button>
-          </form>
+          <p class="text-sm pt-1">
+            <a href="https://www.solcomusic.online" class="text-cyan-300 underline">Segui le novità su www.solcomusic.online</a>
+          </p>
         </div>
 
       </div>
@@ -909,18 +872,7 @@
       modal.classList.remove('flex');
     }
 
-    function handleSignupSubmit(e) {
-      e.preventDefault();
-      closeModal();
-      showToast('Richiesta inviata! Controlla la tua casella email per accedere al workspace solco.ai.', 'success');
-      e.target.reset();
-    }
 
-    function handleNewsletterSubmit(e) {
-      e.preventDefault();
-      showToast('Iscrizione confermata! Benvenuto nella newsletter di solco.ai.', 'success');
-      e.target.reset();
-    }
 
     /* =========================================================================
        3. SEZIONE FUNZIONALITÀ INTERATTIVA
@@ -1328,7 +1280,7 @@
     <button id="live-submit" disabled class="rounded-lg bg-indigo-700 px-4 py-3">Interroga il modello</button>
   </form>
   <p class="mt-3 text-sm">Il piano Free include due risposte AI al mese.</p>
-  <a id="ai-login" hidden href="https://www.solcomusic.online/login">Accedi a Solcomusic</a>
+  <p class="mt-2 text-sm">Serve un account Solcomusic: <a id="ai-login" href="https://www.solcomusic.online/login" class="underline">Accedi a Solcomusic</a> oppure <a href="https://www.solcomusic.online/signup" class="underline">crea un account gratuito</a>, poi torna qui.</p>
   <dialog id="quota-dialog" aria-labelledby="quota-title" class="p-6 rounded-xl bg-slate-900 text-white max-w-sm">
     <h3 id="quota-title" class="font-bold">Hai usato le due risposte gratuite del mese</h3>
     <p class="my-3">La quota si rinnova il primo del mese. Puoi consultare le condizioni di Solco Pro.</p>
@@ -1378,7 +1330,6 @@
         body: JSON.stringify({model: liveModel.value, prompt: document.getElementById('live-prompt').value})
       });
       const result = await response.json();
-      document.getElementById('ai-login').hidden = response.status !== 401;
       if (response.status === 402 && result.detail === 'ai_monthly_quota_reached') {
         liveAnswer.textContent = '';
         document.getElementById('quota-dialog').showModal();
