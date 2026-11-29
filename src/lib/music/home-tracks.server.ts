@@ -221,9 +221,50 @@ function decoded(value: string): string {
   }
 }
 
+/** Minuscolo e senza accenti, per confrontare una parola di contorno senza badare a grafia o accenti. */
+function foldNoise(value: string): string {
+  return value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * SOLO le scorie del titolo di un video/caricamento scaricato ("Official Video", "[HD]", "Audio",
+ * "Lyric Video"…): parole di contorno che NON fanno parte del titolo. Niente "Live", "Remix",
+ * "Acoustic", "feat."…: quelli sono qualificatori veri del brano e restano. Confronto su testo già
+ * normalizzato con foldNoise.
+ */
+const UPLOAD_TITLE_NOISE =
+  /^(?:official\s+)?(?:music\s+video|video(?:\s*clip)?|videoclip|audio|official\s+audio|lyrics?(?:\s+video)?|lyric\s+video|visuali[sz]er|mv|m\/v|hd|full\s+hd|hq|4k|8k|with\s+lyrics|video\s+ufficiale|clip\s+ufficiale)$/;
+
+/**
+ * Toglie dal titolo le scorie tra parentesi IN CODA (vedi UPLOAD_TITLE_NOISE), una dopo l'altra:
+ * "2 Hot 4 U (Music Video)" → "2 Hot 4 U", "Brano (Official Video) [HD]" → "Brano". Una parentesi in
+ * mezzo o con un vero qualificatore ("… (Remix)", "… (Live)") resta. Se non resta nulla, lascia il
+ * titolo originale. Logica pura, usata quando il titolo viene dal nome del file (mai sui titoli
+ * scritti a mano in titoli.json, che sono una scelta esplicita).
+ */
+export function stripUploadTitleNoise(title: string): string {
+  const original = title.trim();
+  let out = original;
+  let changed = false;
+  for (;;) {
+    const next = out.replace(/\s*[([{]\s*([^()[\]{}]*?)\s*[)\]}]\s*$/u, (match, inner: string) =>
+      UPLOAD_TITLE_NOISE.test(foldNoise(inner)) ? '' : match,
+    );
+    const trimmed = next.trim();
+    if (trimmed === out) break;
+    out = trimmed;
+    changed = true;
+  }
+  // Un separatore rimasto appeso dopo aver tolto una scoria ("Brano -" ) va via; mai su titoli intatti.
+  if (changed) out = out.replace(/[\s\-–—|]+$/u, '').trim();
+  const cleaned = out.replace(/\s+/g, ' ').trim();
+  return cleaned || original;
+}
+
 /**
  * Titolo e artista dal nome del file: "Artista - Titolo.mp3" (anche "Artista_-_Titolo.mp3") dà
- * entrambi; altrimenti solo il titolo. Toglie cartella ed estensione.
+ * entrambi; altrimenti solo il titolo. Toglie cartella, estensione e le scorie del titolo di un
+ * video scaricato ("(Official Video)", "(Audio)"…).
  */
 export function trackNameFromPathname(pathname: string): { title: string; artist: string | null } {
   const name = decoded(pathname.slice(pathname.lastIndexOf('/') + 1)).replace(/\.[^.]+$/, '');
@@ -232,10 +273,10 @@ export function trackNameFromPathname(pathname: string): { title: string; artist
   const parts = base.split(/\s+[-–—]\s+|_+-_+/);
   if (parts.length >= 2) {
     const artist = readableName(parts[0] ?? '');
-    const title = readableName(parts.slice(1).join(' - '));
+    const title = stripUploadTitleNoise(readableName(parts.slice(1).join(' - ')));
     if (artist && title) return { title, artist };
   }
-  return { title: readableName(base) || 'Brano', artist: null };
+  return { title: stripUploadTitleNoise(readableName(base)) || 'Brano', artist: null };
 }
 
 /**

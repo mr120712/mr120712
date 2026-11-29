@@ -9,7 +9,6 @@ import {
   ListMusic,
   LoaderCircle,
   MicVocal,
-  Music2,
   Pause,
   Play,
   Radio,
@@ -35,6 +34,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { GeneratedCover } from '@/components/custom/music/fallback-art';
 import { ShareMenu } from '@/components/custom/share-menu';
 import { apiFetch } from '@/lib/api-client';
 import { useSession } from '@/lib/auth-client';
@@ -891,7 +891,9 @@ function Artwork({
   /** The cover to show (a local file's comes from the player's own object URL). */
   url?: string | null;
 }) {
-  // A cover that does not load (e.g. a featured file without embedded artwork) shows the icon.
+  // Una copertina che non carica (es. un brano in evidenza senza artwork incorporato): la radio tiene
+  // il suo glifo, un brano musicale mostra la copertina GENERATA (gradiente + iniziali), come il resto
+  // dell'app (FallbackArt), invece dell'icona nuda.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   if (url && failedUrl !== url) {
     return (
@@ -905,11 +907,8 @@ function Artwork({
       />
     );
   }
-  return track.playbackMode === 'radio' ? (
-    <Radio aria-hidden="true" />
-  ) : (
-    <Music2 aria-hidden="true" />
-  );
+  if (track.playbackMode === 'radio') return <Radio aria-hidden="true" />;
+  return <GeneratedCover label={track.title || track.artistName || ''} size={size} />;
 }
 
 /** Barra sottile del mini player: si ridisegna da sola a ogni avanzamento (vedi ElapsedStore). */
@@ -4771,7 +4770,10 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
                             {art ? (
                               <Image src={art} alt="" width={36} height={36} unoptimized />
                             ) : (
-                              <Music2 aria-hidden="true" />
+                              <GeneratedCover
+                                label={item.title || item.artistName || ''}
+                                size={36}
+                              />
                             )}
                           </span>
                           <button
