@@ -4,7 +4,6 @@
 import { BookOpen, CircleHelp, LifeBuoy, Play } from 'lucide-react';
 import Link from 'next/link';
 import { legalContact } from '@/lib/brand';
-import { FREE_TRIAL_DAYS } from '@/lib/business/free-trial';
 import { FEATURED_FREE_MONTHLY_PLAYS, FREE_MONTHLY_PLAYS } from '@/lib/business/play-quota';
 import styles from './guide.module.css';
 import { Faq, GuideAction, GuideSection, InlineIcon, Points, Ui } from './guide-parts';
@@ -56,8 +55,8 @@ export function GuideProblems() {
           <p>
             Hai finito gli ascolti gratuiti di brani e podcast. Radio dal vivo, video YouTube e i
             tuoi file in <Ui>La tua musica</Ui> restano senza limiti. Il conteggio riparte il mese
-            prossimo. Se vuoi ascoltare senza limiti, puoi provare Premium gratis per{' '}
-            {FREE_TRIAL_DAYS} giorni dalla pagina <Link href="/piani">Piani</Link>.
+            prossimo. Se vuoi ascoltare senza limiti, puoi abbonarti a Premium dalla pagina{' '}
+            <Link href="/piani">Piani</Link>.
           </p>
         </Faq>
         <Faq
@@ -122,10 +121,11 @@ export function GuideProblems() {
             installa programmi. Usa Safari, con iOS 15 o successivo.
           </p>
         </Faq>
-        <Faq question={`Non vedo «Prova gratis ${FREE_TRIAL_DAYS} giorni», ma solo «Abbonati a…»`}>
+        <Faq question="C’è una prova gratuita?">
           <p>
-            La prova gratuita vale una sola volta per account. Se il tuo account ha già avuto un
-            abbonamento, la prova non viene più offerta.
+            No: ti abboni e paghi subito il primo periodo, poi Premium parte all’istante. Puoi
+            disdire quando vuoi e l’accesso resta fino alla fine del periodo già pagato, poi non
+            paghi più nulla.
           </p>
         </Faq>
         <Faq question="Dopo il pagamento vedo «Pagamento in elaborazione»">
