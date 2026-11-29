@@ -1,0 +1,31 @@
+// @polsia:user-owned — brani creati con l'AI («Crea musica»): canzoni, strumentali, beat, jingle,
+// colonne sonore, loop ed effetti sonori generati da ElevenLabs per gli abbonati.
+// Il file audio è un oggetto PRIVATO su Vercel Blob: si ascolta solo dalla route
+// /api/music-generation/[id]/audio, con la sessione del suo autore.
+// Le righe cancellate dall'utente restano come "deleted" (senza file) fino a fine mese: contano nella
+// quota mensile, così cancellare un brano non regala una creazione in più. Nessuna relazione con
+// User (il modello User è del modulo auth): la cancellazione dell'account le toglie a mano
+// (account-deletion.ts).
+
+model AiMusicCreation {
+  id              String   @id @default(cuid())
+  userId          String
+  // Mese di Roma (AAAA-MM) in cui la creazione conta nella quota.
+  month           String
+  // song | instrumental | beat | jingle | soundtrack | loop | sfx
+  kind            String
+  genre           String?
+  title           String
+  prompt          String
+  lyrics          String?
+  durationSeconds Int
+  // pending (generazione in corso) | ready | deleted
+  status          String   @default("pending")
+  blobUrl         String?  @unique
+  mimeType        String?
+  byteLength      Int?
+  createdAt       DateTime @default(now())
+
+  @@index([userId, month])
+  @@index([userId, createdAt])
+}

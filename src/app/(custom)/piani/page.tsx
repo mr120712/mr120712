@@ -2,6 +2,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PlanSubscribe } from '@/components/custom/plan-subscribe';
+import {
+  AI_MUSIC_MONTHLY_CREATIONS,
+  aiMusicBenefit,
+  aiMusicPlanId,
+} from '@/lib/business/ai-music-plans';
 import { FEATURED_FREE_MONTHLY_PLAYS, FREE_MONTHLY_PLAYS } from '@/lib/business/play-quota';
 import { getSolcoProPricing } from '@/lib/business/solco-pro-pricing';
 import styles from './piani.module.css';
@@ -32,10 +37,13 @@ const proBenefits = [
   'Statistiche avanzate',
   'Temi extra',
   'Card senza logo',
-  'Creazione di brani',
 ];
 
 const faq = [
+  {
+    q: 'Come funziona «Crea musica con l’AI»?',
+    a: `Descrivi quello che vuoi e l’AI lo crea: canzoni con voce (anche con il tuo testo), strumentali, basi e beat, jingle, colonne sonore, loop ed effetti sonori, in tutti i generi. Ogni piano include un numero di creazioni al mese: ${AI_MUSIC_MONTHLY_CREATIONS.premium} con Premium, ${AI_MUSIC_MONTHLY_CREATIONS['premium-plus']} con Premium Plus e ${AI_MUSIC_MONTHLY_CREATIONS.family} con Family. Il conteggio riparte ogni mese; una creazione non riuscita non conta. I brani restano privati nella tua libreria e puoi scaricarli.`,
+  },
   {
     q: 'Come funziona la prova gratuita di 10 giorni?',
     a: 'Al primo abbonamento hai 10 giorni di Premium gratis. Inserisci subito carta o PayPal, ma il primo addebito arriva solo alla fine della prova; se disdici prima non paghi nulla. La prova vale una sola volta per account.',
@@ -83,10 +91,15 @@ export default function PlansPage() {
           monthlyEuroCents: plan.monthlyEuroCents,
           annualEuroCents: plan.annualEuroCents,
           annualSavingsEuroCents: plan.annualSavingsEuroCents,
-          benefits:
-            plan.monthlyEuroCents === 0
-              ? freeBenefits
-              : ['Tutto quello che c’è in Free', ...proBenefits],
+          benefits: (() => {
+            if (plan.monthlyEuroCents === 0) return freeBenefits;
+            const aiPlan = aiMusicPlanId(plan.id);
+            return [
+              'Tutto quello che c’è in Free',
+              ...(aiPlan ? [aiMusicBenefit(aiPlan)] : []),
+              ...proBenefits,
+            ];
+          })(),
         }))}
       />
 

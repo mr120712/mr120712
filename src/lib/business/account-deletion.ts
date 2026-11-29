@@ -80,6 +80,14 @@ export type AccountDeletionTransaction = {
     }): Promise<Array<{ blobUrl: string }>>;
     deleteMany(args: { where: { uploaderUserId: string } }): Promise<unknown>;
   };
+  /** Brani creati con l'AI (file privati su Blob; nessuna relazione con User). Optional as above. */
+  aiMusicCreation?: {
+    findMany(args: {
+      where: { userId: string };
+      select: { blobUrl: true };
+    }): Promise<Array<{ blobUrl: string | null }>>;
+    deleteMany(args: { where: { userId: string } }): Promise<unknown>;
+  };
   referral: {
     deleteMany(args: {
       where: { OR: Array<{ inviterId: string } | { inviteeId: string }> };
@@ -91,7 +99,7 @@ export type AccountDeletionTransaction = {
 
 export type AccountDeletionResult = {
   /**
-   * File su Vercel Blob dei brani pubblicati dall'account. Le righe spariscono nella transazione;
+   * File su Vercel Blob dei brani pubblicati e di quelli creati con l'AI dall'account. Le righe spariscono nella transazione;
    * i file si tolgono dalla CDN DOPO il commit (un rollback non deve lasciare righe senza file).
    */
   publicUploadBlobUrls: string[];
@@ -164,6 +172,12 @@ export async function deleteAccountData(
       select: { blobUrl: true },
     })) ?? [];
   await transaction.publicUpload?.deleteMany({ where: { uploaderUserId: userId } });
+  const creations =
+    (await transaction.aiMusicCreation?.findMany({
+      where: { userId },
+      select: { blobUrl: true },
+    })) ?? [];
+  await transaction.aiMusicCreation?.deleteMany({ where: { userId } });
   await transaction.referral.deleteMany({
     where: { OR: [{ inviterId: userId }, { inviteeId: userId }] },
   });
@@ -171,5 +185,12 @@ export async function deleteAccountData(
     where: { OR: [{ identifier: email }, { identifier: { endsWith: `:${email}` } }] },
   });
   await transaction.user.delete({ where: { id: userId } });
-  return { publicUploadBlobUrls: uploads.map((upload) => upload.blobUrl) };
+  // I file dei brani creati con l'AI seguono la stessa pulizia dopo il commit (del() vale anche
+  // per gli oggetti privati).
+  return {
+    publicUploadBlobUrls: [
+      ...uploads.map((upload) => upload.blobUrl),
+      ...creations.flatMap((creation) => (creation.blobUrl ? [creation.blobUrl] : [])),
+    ],
+  };
 }

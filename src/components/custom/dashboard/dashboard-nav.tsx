@@ -19,7 +19,7 @@ const navItems = [
   },
   {
     href: '/dashboard/crea-musica',
-    label: 'Crea un brano',
+    label: 'Crea musica AI',
     icon: AudioLines,
   },
   {

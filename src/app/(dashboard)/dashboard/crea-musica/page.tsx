@@ -3,8 +3,9 @@ import type { Metadata } from 'next';
 import { SongCreator } from '@/components/custom/music/song-creator';
 
 export const metadata: Metadata = {
-  title: 'Crea un brano — Solco Pro',
-  description: 'Descrivi un brano originale e gestisci le tue creazioni musicali.',
+  title: 'Crea musica con l’AI',
+  description:
+    'Canzoni con voce, strumentali, beat, jingle, colonne sonore, loop ed effetti sonori in tutti i generi, inclusi nei piani Premium.',
 };
 
 export default function CreateMusicPage() {

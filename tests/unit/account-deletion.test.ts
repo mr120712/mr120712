@@ -154,6 +154,7 @@ describe('cancellazione dell’account Solco', () => {
       'https://blob.example/public-uploads/a.mp3',
       'https://blob.example/public-uploads/b.mp3',
     ];
+    const aiBlobUrl = 'https://blob.example/ai-music/user-19/c1.mp3';
     const transaction = new Proxy(
       {},
       {
@@ -175,6 +176,16 @@ describe('cancellazione dell’account Solco', () => {
               },
             };
           }
+          if (model === 'aiMusicCreation') {
+            return {
+              ...record(model),
+              findMany: async (args: unknown) => {
+                operations.push(`aiMusicCreation.findMany:${JSON.stringify(args)}`);
+                // Un brano pronto (file privato) e uno già eliminato (senza file).
+                return [{ blobUrl: aiBlobUrl }, { blobUrl: null }];
+              },
+            };
+          }
           return record(model);
         },
       },
@@ -183,7 +194,8 @@ describe('cancellazione dell’account Solco', () => {
     const result = await deleteAccountData(transaction, 'user-19', 'third@example.test');
 
     // I file su Blob tornano al chiamante: si tolgono dalla CDN solo dopo il commit.
-    expect(result).toEqual({ publicUploadBlobUrls: blobUrls });
+    expect(result).toEqual({ publicUploadBlobUrls: [...blobUrls, aiBlobUrl] });
+    expect(operations).toContain('aiMusicCreation.deleteMany:{"userId":"user-19"}');
     expect(operations).toEqual(
       expect.arrayContaining([
         'telegramAccountLink.deleteMany:{"userId":"user-19"}',

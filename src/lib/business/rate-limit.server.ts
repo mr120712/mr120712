@@ -152,6 +152,13 @@ export const ACTION_RATE_LIMITS = {
     { requests: 3, windowMs: 86_400_000 },
   ],
   'ai.organize.global': [{ requests: 30, windowMs: 86_400_000 }],
+  // «Crea musica con l'AI» (ElevenLabs): la quota mensile per piano è il vero limite; questo ferma
+  // le raffiche e mette un tetto giornaliero a tutta l'app.
+  'music.generate': [
+    { requests: 3, windowMs: 60_000 },
+    { requests: 30, windowMs: 86_400_000 },
+  ],
+  'music.generate.global': [{ requests: 600, windowMs: 86_400_000 }],
   // «Solco AI» (ai.solcomusic.online): chat Premium con Claude tramite il Claude bridge sul VPS.
   // Il bridge usa l'abbonamento Claude del proprietario, condiviso con ARTEX: pochi messaggi al
   // minuto per account e un tetto giornaliero per tutta l'app.
@@ -672,6 +679,8 @@ const actionLabels: Record<RateLimitAction, string> = {
   'music.ai_search.global': 'le ricerche con l’AI di oggi',
   'ai.organize': 'l’organizzazione con l’AI',
   'ai.organize.global': 'le organizzazioni con l’AI di oggi',
+  'music.generate': 'le creazioni musicali con l’AI',
+  'music.generate.global': 'le creazioni musicali con l’AI di oggi',
   'ai.bridge': 'i messaggi a Solco AI',
   'ai.bridge.global': 'i messaggi a Solco AI di oggi',
   'playlist.engine.suggest': 'le proposte di «Crea playlist»',

@@ -114,7 +114,11 @@ const it: LandingMessages = {
     },
     'premium-plus': {
       tagline: 'Per chi vuole di più',
-      perks: ['Tutto Premium', 'Statistiche avanzate e temi extra', 'Creazione di brani'],
+      perks: [
+        'Tutto Premium',
+        'Statistiche avanzate e temi extra',
+        'Crea musica con l’AI: 30 brani al mese',
+      ],
     },
     family: {
       tagline: 'Per tutta la famiglia',
@@ -171,7 +175,11 @@ const en: LandingMessages = {
     },
     'premium-plus': {
       tagline: 'For those who want more',
-      perks: ['Everything in Premium', 'Advanced stats and extra themes', 'Song creation'],
+      perks: [
+        'Everything in Premium',
+        'Advanced stats and extra themes',
+        'Create music with AI: 30 tracks a month',
+      ],
     },
     family: {
       tagline: 'For the whole family',
@@ -228,7 +236,11 @@ const es: LandingMessages = {
     },
     'premium-plus': {
       tagline: 'Para quien quiere más',
-      perks: ['Todo Premium', 'Estadísticas avanzadas y temas extra', 'Creación de canciones'],
+      perks: [
+        'Todo Premium',
+        'Estadísticas avanzadas y temas extra',
+        'Crea música con IA: 30 temas al mes',
+      ],
     },
     family: {
       tagline: 'Para toda la familia',
@@ -288,7 +300,11 @@ const fr: LandingMessages = {
     },
     'premium-plus': {
       tagline: 'Pour aller plus loin',
-      perks: ['Tout Premium', 'Statistiques avancées et thèmes en plus', 'Création de titres'],
+      perks: [
+        'Tout Premium',
+        'Statistiques avancées et thèmes en plus',
+        'Créez de la musique avec l’IA : 30 titres par mois',
+      ],
     },
     family: {
       tagline: 'Pour toute la famille',
@@ -349,7 +365,11 @@ const de: LandingMessages = {
     },
     'premium-plus': {
       tagline: 'Für alle, die mehr wollen',
-      perks: ['Alles aus Premium', 'Erweiterte Statistiken und Extra-Designs', 'Songs erstellen'],
+      perks: [
+        'Alles aus Premium',
+        'Erweiterte Statistiken und Extra-Designs',
+        'Musik mit KI erstellen: 30 Titel im Monat',
+      ],
     },
     family: {
       tagline: 'Für die ganze Familie',
@@ -406,7 +426,11 @@ const pt: LandingMessages = {
     },
     'premium-plus': {
       tagline: 'Para quem quer mais',
-      perks: ['Tudo do Premium', 'Estatísticas avançadas e temas extras', 'Criação de músicas'],
+      perks: [
+        'Tudo do Premium',
+        'Estatísticas avançadas e temas extras',
+        'Crie música com IA: 30 faixas por mês',
+      ],
     },
     family: {
       tagline: 'Para toda a família',
