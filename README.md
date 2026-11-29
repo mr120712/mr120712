@@ -224,6 +224,45 @@ Reusable app-specific UI belongs in `src/components/custom/**`.
 with a nonce and `strict-dynamic`; `style-src` allows inline styles so Radix and
 shadcn runtime positioning works in production.
 
+## Secondary domains
+
+The app is multi-domain-ready by design — serving it on an **additional** domain
+(e.g. a brand domain alongside the primary one) needs **no code change**. The
+origin/auth seams already read the extra domains from env:
+
+- `src/lib/same-origin.ts` (framework) — CSRF allow-list = `NEXT_PUBLIC_APP_URL`
+  (the primary, baked origin) **plus** the exact origins in
+  `BETTER_AUTH_TRUSTED_ORIGINS`.
+- `src/lib/security/own-site-request.ts` — also accepts the host the request
+  actually arrived on, so previews and secondary domains pass the own-site
+  check.
+- `src/lib/auth.ts` — better-auth `trustedOrigins` trusts the exact origins in
+  `BETTER_AUTH_TRUSTED_ORIGINS`, and derives a per-host base URL for OAuth
+  redirects and email links on those domains.
+
+To add a secondary domain (two deploy-time steps, not code):
+
+1. **Assign the domain to the same Vercel project** that serves the app
+   (apex and `www`, e.g. `example.app` and `www.example.app`). A domain still
+   pointing at a different project serves that other project, not this app.
+2. **Include it in `BETTER_AUTH_TRUSTED_ORIGINS`** as exact `https://` origins
+   (comma-separated), so CSRF, login and the origin checks accept it. On Polsia
+   this env var is injected per deploy from the project's active custom domains,
+   so adding the domain to the project usually populates it automatically.
+
+Notes:
+
+- The **SEO canonical** stays `NEXT_PUBLIC_APP_URL` (the primary origin): the
+  secondary domain is served but search engines are pointed at the primary. Set
+  `NEXT_PUBLIC_APP_URL` to whichever domain is meant to be canonical — don't
+  leave it pointing at a domain that only shows a placeholder.
+- Apex→`www` redirect (`src/lib/security/apex-redirect.ts`) applies only to the
+  canonical origin; a secondary domain's apex/`www` behaviour is a Vercel domain
+  setting.
+- Deep-link association files (`/.well-known/apple-app-site-association`,
+  `assetlinks.json`) are served on whatever host requests them; the Apple/Android
+  apps still declare a single verified host (`ANDROID_APP_HOST`).
+
 ## Day-1 Validators
 
 The bare scaffold validator floor is declared in
