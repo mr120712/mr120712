@@ -1138,8 +1138,8 @@ export function evaluateGoogleRedirect(
 }
 
 export async function checkGoogleSignIn(deps: MonitorDeps): Promise<CheckOutcome> {
-  const response = await postJson(deps, '/api/auth/sign-in/oauth2', {
-    providerId: 'google',
+  const response = await postJson(deps, '/api/auth/sign-in/social', {
+    provider: 'google',
     callbackURL: '/',
   });
   if (response.status !== 200) {

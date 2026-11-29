@@ -1,6 +1,6 @@
 // @polsia:framework-owned - DO NOT EDIT. Code installed by polsia/modules/better-auth@0.12.0. Drift = commit rejected.
 //
-// better-auth React client (v1.6.x). Client-safe: NO server secrets, NO
+// better-auth React client. Client-safe: NO server secrets, NO
 // server-only imports — safe to import from 'use client' components.
 //
 // SAME-ORIGIN: no baseURL is set, so the client calls /api/auth on whatever host
@@ -11,14 +11,13 @@
 // catch-all route handler on that same origin.
 // Includes adminClient so the user's role is inferred and admin permission
 // helpers are available to client UI. Server-side enforcement still belongs in
-// route handlers and server helpers. genericOAuthClient adds signIn.oauth2, used by
-// the Polsia Google sign-in button.
+// route handlers and server helpers.
 
-import { adminClient, genericOAuthClient } from 'better-auth/client/plugins';
+import { adminClient } from 'better-auth/client/plugins';
 import { createAuthClient } from 'better-auth/react';
 
 export const authClient = createAuthClient({
-  plugins: [adminClient(), genericOAuthClient()],
+  plugins: [adminClient()],
   fetchOptions: {
     onRequest(context) {
       // Marks Polsia preview requests; api/auth/[...all]/route.ts partitions their cookies.

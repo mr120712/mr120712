@@ -58,8 +58,7 @@ function returnedError(): string | undefined {
 }
 
 /**
- * Signs in with Google through `authClient.signIn.oauth2` (never `signIn.social`: the provider
- * is the generic one registered by `src/lib/auth.ts`). Place it in sign-in and sign-up forms.
+ * Starts the Google provider registered by `src/lib/auth.ts`.
  *
  *   <GoogleSignInButton callbackURL="/dashboard" />
  */
@@ -86,8 +85,8 @@ export function GoogleSignInButton({
   async function handleClick() {
     setPending(true);
     setError(undefined);
-    const { error: signInError } = await authClient.signIn.oauth2({
-      providerId: GOOGLE_PROVIDER_ID,
+    const { error: signInError } = await authClient.signIn.social({
+      provider: GOOGLE_PROVIDER_ID,
       callbackURL,
       errorCallbackURL: errorReturnURL(errorCallbackURL),
     });

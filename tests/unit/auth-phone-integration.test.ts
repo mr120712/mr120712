@@ -403,7 +403,7 @@ describe('token OAuth nel database (better-auth reale)', () => {
       idToken: { token: 'intestazione.contenuto.firma' },
     });
 
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(404);
     expect(db.session ?? []).toHaveLength(0);
     expect(db.user ?? []).toHaveLength(0);
     // Rifiutato prima di scaricare le chiavi di Apple: il percorso è proprio chiuso.

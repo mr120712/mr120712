@@ -75,7 +75,7 @@ function gatedSite(verify: (call: Call) => Promise<Response>) {
       });
     }
     if (call.method === 'POST' && url.pathname === '/api/uam/verify') return verify(call);
-    if (call.method === 'POST' && url.pathname === '/api/auth/sign-in/oauth2') {
+    if (call.method === 'POST' && url.pathname === '/api/auth/sign-in/social') {
       const target = new URL(GOOGLE_AUTH);
       target.searchParams.set('response_type', 'code');
       target.searchParams.set('client_id', '123.apps.googleusercontent.com');
@@ -185,6 +185,6 @@ describe('monitor e cancello anti-bot (UAM)', () => {
     expect(google.length).toBeGreaterThan(0);
     for (const call of google) expect(call.headers.get('cookie')).toBeNull();
     const own = calls.filter((c) => c.url.origin === BASE && c.method === 'POST');
-    expect(own.some((c) => c.url.pathname === '/api/auth/sign-in/oauth2')).toBe(true);
+    expect(own.some((c) => c.url.pathname === '/api/auth/sign-in/social')).toBe(true);
   });
 });

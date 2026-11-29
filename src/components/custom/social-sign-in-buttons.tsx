@@ -40,9 +40,7 @@ function startProvider(provider: SocialProvider, callbackURL: string) {
     callbackURL: safeAuthDestination(callbackURL),
     errorCallbackURL: socialAuthErrorCallbackURL(provider, callbackURL),
   };
-  return provider === 'google'
-    ? signIn.oauth2({ providerId: 'google', ...options })
-    : signIn.social({ provider: 'apple', ...options });
+  return signIn.social({ provider, ...options });
 }
 
 export function SocialSignInButtons({ callbackURL }: { callbackURL: string }) {

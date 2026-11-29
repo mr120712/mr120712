@@ -1,9 +1,9 @@
 // @polsia:user-owned — admin passthrough per leggere/modificare un agent di
 // ARTEX senza esporre il JWT: GET (default) legge /api/agents/<key>, POST
-// scrive via /api/agents/<key> con il body che passi. Auth col bearer riserva.
+// scrive via /api/agents/<key> con il body che passi. Auth col bearer amministrativo dedicato.
 import 'server-only';
 import { NextResponse } from 'next/server';
-import { authorizeReserve } from '@/lib/business/ai-reserve-connector.server';
+import { authorizeArtexAdmin } from '@/lib/business/ai-reserve-connector.server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,7 +31,7 @@ async function loginArtex(url: string, password: string, username = 'ARTEX'): Pr
 }
 
 async function handle(request: Request, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE') {
-  const auth = authorizeReserve(request);
+  const auth = authorizeArtexAdmin(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const artexUrl = clean(process.env.ARTEX_URL)?.replace(/\/+$/, '');
@@ -43,6 +43,11 @@ async function handle(request: Request, method: 'GET' | 'POST' | 'PUT' | 'PATCH'
   const key = url.searchParams.get('key') ?? 'auto';
   if (!/^[a-z][a-z0-9_-]{0,32}$/i.test(key)) {
     return NextResponse.json({ error: 'invalid_key' }, { status: 400 });
+  }
+
+  const suffix = url.searchParams.get('suffix') ?? '';
+  if (!['', '/prompt', '/template', '/versions'].includes(suffix)) {
+    return NextResponse.json({ error: 'invalid_suffix' }, { status: 400 });
   }
 
   let token = preauthToken;
@@ -60,8 +65,6 @@ async function handle(request: Request, method: 'GET' | 'POST' | 'PUT' | 'PATCH'
     }
   }
 
-  // Opzionale: suffix sul path upstream (es. `/prompt`, `/template`, `/versions`).
-  const suffix = url.searchParams.get('suffix') ?? '';
   const upstreamUrl = `${artexUrl}/api/agents/${encodeURIComponent(key)}${suffix}`;
   const init: RequestInit = {
     method,

@@ -126,7 +126,7 @@ function healthySite(overrides: Record<string, Handler> = {}): Record<string, Ha
     'GET /robots.txt': () => new Response('User-agent: *\nAllow: /'),
     'GET /sitemap.xml': () =>
       new Response('<urlset/>', { headers: { 'content-type': 'application/xml' } }),
-    'POST /api/auth/sign-in/oauth2': () => Response.json({ url: googleUrl(), redirect: true }),
+    'POST /api/auth/sign-in/social': () => Response.json({ url: googleUrl(), redirect: true }),
     [`GET ${GOOGLE_AUTH}`]: () =>
       redirect('https://accounts.google.com/v3/signin/identifier?opparams=%253F&client_id=123'),
     'POST /api/auth/sign-up/email': () =>
@@ -447,7 +447,7 @@ describe('site checks', () => {
 });
 
 describe('google_signin', () => {
-  it('posts to /api/auth/sign-in/oauth2 with Origin, then follows Google without redirects', async () => {
+  it('posts to /api/auth/sign-in/social with Origin, then follows Google without redirects', async () => {
     const { deps, calls } = setup();
     expect(await checkGoogleSignIn(deps)).toEqual({
       status: 'ok',
@@ -456,10 +456,10 @@ describe('google_signin', () => {
     expect(calls).toHaveLength(2);
     const [post, google] = calls;
     expect(post?.method).toBe('POST');
-    expect(post?.url.href).toBe(`${BASE}/api/auth/sign-in/oauth2`);
+    expect(post?.url.href).toBe(`${BASE}/api/auth/sign-in/social`);
     expect(post?.headers.get('origin')).toBe(BASE);
     expect(post?.headers.get('content-type')).toBe('application/json');
-    expect(JSON.parse(post?.body ?? 'null')).toEqual({ providerId: 'google', callbackURL: '/' });
+    expect(JSON.parse(post?.body ?? 'null')).toEqual({ provider: 'google', callbackURL: '/' });
     expect(google?.url.origin + (google?.url.pathname ?? '')).toBe(GOOGLE_AUTH);
     expect(google?.redirect).toBe('manual');
   });
@@ -497,7 +497,7 @@ describe('google_signin', () => {
       ],
     ];
     for (const [handler, detail] of cases) {
-      const { deps, calls } = setup(healthySite({ 'POST /api/auth/sign-in/oauth2': handler }));
+      const { deps, calls } = setup(healthySite({ 'POST /api/auth/sign-in/social': handler }));
       expect(await checkGoogleSignIn(deps)).toEqual(failWith(detail));
       expect(calls.some((call) => call.url.hostname !== 'solco.test')).toBe(false);
     }
@@ -1002,8 +1002,8 @@ describe('runAllChecks', () => {
       expect(call.redirect).toBe('manual');
       expect(call.signal).toBeInstanceOf(AbortSignal);
     }
-    // Never the unused social endpoint, never a real sign-up.
-    expect(calls.some((call) => call.url.pathname.includes('/sign-in/social'))).toBe(false);
+    // Only one Google sign-in start and no real sign-up.
+    expect(calls.filter((call) => call.url.pathname === '/api/auth/sign-in/social')).toHaveLength(1);
     expect(calls.filter((call) => call.method === 'POST').map((call) => call.body)).toEqual(
       expect.arrayContaining(['{}']),
     );

@@ -1,13 +1,10 @@
 // @polsia:user-owned — webhook delle Real-time Developer Notifications di Google (Pub/Sub push).
 //
-// Google invia, via Pub/Sub, una notifica a ogni evento dell'abbonamento. Come per Apple è solo un
-// INNESCO: estraiamo il purchaseToken e RILEGGIAMO lo stato autorevole dallo store. Un segreto
-// condiviso nella URL di push (confrontato a tempo costante) tiene fuori le richieste casuali, ma
-// la sicurezza vera è che la notifica non concede nulla: si rilegge sempre da Google.
+// Le notifiche Pub/Sub autenticate avviano una rilettura dello stato autorevole su Google Play.
 import 'server-only';
-import { timingSafeEqual } from 'node:crypto';
+import { OAuth2Client } from 'google-auth-library';
 import { NextResponse } from 'next/server';
-import { googlePlayConfig, googleRtdnSecret } from '@/lib/business/iap/config.server';
+import { googlePlayConfig } from '@/lib/business/iap/config.server';
 import { resyncIapSubscription } from '@/lib/business/iap/entitlement.server';
 import { readJsonLimited } from '@/lib/business/request-body.server';
 
@@ -15,12 +12,19 @@ export const dynamic = 'force-dynamic';
 
 const MAX_BODY_BYTES = 64 * 1024;
 
-function secretMatches(request: Request): boolean {
-  const expected = googleRtdnSecret();
-  if (!expected) return true; // Nessun segreto configurato: accetta (la rilettura resta autorevole).
-  const given = new URL(request.url).searchParams.get('secret') ?? '';
-  if (given.length !== expected.length) return false;
-  return timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+const pubsubIdentity = new OAuth2Client();
+
+async function isAuthenticatedPush(request: Request, audience: string, expectedEmail: string) {
+  const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
+  if (!token) return false;
+
+  try {
+    const ticket = await pubsubIdentity.verifyIdToken({ idToken: token, audience });
+    const identity = ticket.getPayload();
+    return identity?.email_verified === true && identity.email === expectedEmail;
+  } catch {
+    return false;
+  }
 }
 
 export async function POST(request: Request) {
@@ -28,7 +32,12 @@ export async function POST(request: Request) {
   if (!config) {
     return NextResponse.json({ ok: false, reason: 'not_configured' }, { status: 200 });
   }
-  if (!secretMatches(request)) {
+  const audience = process.env.GOOGLE_PLAY_RTDN_AUDIENCE?.trim();
+  const serviceAccount = process.env.GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT?.trim();
+  if (!audience || !serviceAccount) {
+    return NextResponse.json({ error: 'push_authentication_not_configured' }, { status: 503 });
+  }
+  if (!(await isAuthenticatedPush(request, audience, serviceAccount))) {
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   }
 
@@ -56,10 +65,7 @@ export async function POST(request: Request) {
   }
 
   // Il packageName deve essere il nostro.
-  if (
-    typeof notification.packageName === 'string' &&
-    notification.packageName !== config.packageName
-  ) {
+  if (notification.packageName !== config.packageName) {
     return NextResponse.json({ ok: true }, { status: 200 });
   }
 

@@ -94,8 +94,24 @@ export type AuthOutcome = { ok: true } | { ok: false; status: 401 | 503; error: 
  * mandano un header Origin e il Bearer È l'autenticazione. Fail-closed: senza segreto, 503.
  */
 export function authorizeReserve(request: Request, env: Env = process.env): AuthOutcome {
-  const secret = reserveSecret(env);
-  if (!secret) return { ok: false, status: 503, error: 'reserve_not_configured' };
+  return authorizeBearer(request, reserveSecret(env), 'reserve_not_configured');
+}
+
+export function authorizeArtexAdmin(request: Request, env: Env = process.env): AuthOutcome {
+  const secret = clean(env.ARTEX_ADMIN_API_KEY);
+  return authorizeBearer(
+    request,
+    secret && secret !== reserveSecret(env) ? secret : undefined,
+    'artex_admin_not_configured',
+  );
+}
+
+function authorizeBearer(
+  request: Request,
+  secret: string | undefined,
+  configurationError: string,
+): AuthOutcome {
+  if (!secret) return { ok: false, status: 503, error: configurationError };
   const header = (request.headers.get('authorization') ?? '').trim();
   const token = /^Bearer\s+(.+)$/i.exec(header)?.[1]?.trim();
   if (!token || !bearerMatches(token, secret)) {

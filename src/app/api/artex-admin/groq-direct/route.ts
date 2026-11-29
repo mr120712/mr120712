@@ -4,7 +4,7 @@
 // non serve compressione/retry.
 import 'server-only';
 import { NextResponse } from 'next/server';
-import { authorizeReserve } from '@/lib/business/ai-reserve-connector.server';
+import { authorizeArtexAdmin } from '@/lib/business/ai-reserve-connector.server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,7 +16,7 @@ function clean(v: string | undefined) {
 }
 
 export async function POST(request: Request) {
-  const auth = authorizeReserve(request);
+  const auth = authorizeArtexAdmin(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const artexUrl = clean(process.env.ARTEX_URL)?.replace(/\/+$/, '');
