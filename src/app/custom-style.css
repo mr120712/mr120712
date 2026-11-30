@@ -8,6 +8,9 @@
  * file: keep, restyle, or delete the folder and this line together. */
 @import "../components/custom/app-ui/app-ui.css" layer(components);
 
+/* Menu a tendina «mitici» della barra in alto (src/components/custom/site-nav.tsx). */
+@import "../components/custom/landing/mythic-dropdown.css";
+
 /* font:add Instrument Serif — start */
 @font-face {
   font-family: "Instrument Serif";

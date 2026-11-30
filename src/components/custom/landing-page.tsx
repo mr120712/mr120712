@@ -1,11 +1,14 @@
 // @polsia:user-owned — landing pubblica mostrata su "/" a chi NON è loggato (il muro di login
 // reindirizza le altre rotte). Compatta: titolo, accesso ben visibile e piani subito sotto, senza
-// video. In alto il menu "Lingua" (italiano, inglese, spagnolo, francese, tedesco, portoghese).
+// video. In alto il menu "Lingua" (italiano, inglese, spagnolo, francese, tedesco, portoghese), una
+// tendina animata (landing/language-menu.tsx); sul vinile animazioni «AI» solo decorative.
 'use client';
 
-import { ArrowUpRight, Disc3, Globe, Mic, Radio } from 'lucide-react';
+import { ArrowUpRight, Disc3, Mic, Radio } from 'lucide-react';
 import Link from 'next/link';
-import { type ChangeEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { AiNeuralField } from '@/components/custom/landing/ai-neural-field';
+import { LanguageMenu } from '@/components/custom/landing/language-menu';
 import { getSolcoProPricing } from '@/lib/business/solco-pro-pricing';
 import {
   DEFAULT_LANDING_LOCALE,
@@ -78,8 +81,7 @@ export function LandingPage() {
     };
   }, [locale]);
 
-  const changeLocale = (event: ChangeEvent<HTMLSelectElement>) => {
-    const next = event.target.value;
+  const changeLocale = (next: string) => {
     if (!isLandingLocale(next)) return;
     chosenThisVisit = next;
     setLocale(next);
@@ -110,22 +112,12 @@ export function LandingPage() {
               Solco
             </Link>
             <div className={styles.topActions}>
-              <label className={styles.language}>
-                <Globe aria-hidden="true" className={styles.languageIcon} />
-                <span className={styles.srOnly}>{t.languageLabel}</span>
-                <select
-                  className={styles.languageSelect}
-                  value={locale}
-                  onChange={changeLocale}
-                  aria-label={t.languageLabel}
-                >
-                  {LANDING_LOCALES.map((option) => (
-                    <option key={option.code} value={option.code} lang={option.code}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <LanguageMenu
+                value={locale}
+                options={LANDING_LOCALES}
+                label={t.languageLabel}
+                onChange={changeLocale}
+              />
               <Link className={styles.topLogin} href="/login">
                 {t.login}
               </Link>
@@ -160,7 +152,26 @@ export function LandingPage() {
                 </Link>
               </p>
             </div>
-            <div className={styles.heroArt} aria-hidden="true" />
+            {/* Vinile con effetti «AI»: rete neurale animata, riflesso che gira come il disco, onde
+                sonore ed equalizzatore. Solo decorativo; fermo con «riduci movimento». */}
+            <div className={styles.heroArt} aria-hidden="true">
+              <AiNeuralField className={styles.artNeural} />
+              <span className={styles.artSheen} />
+              <span className={styles.artRings}>
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className={styles.artEq}>
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+            </div>
           </div>
           <nav className={styles.listeningLinks} aria-label={t.kicker}>
             {listeningLinks.map(({ href, key, icon: Icon }) => (
