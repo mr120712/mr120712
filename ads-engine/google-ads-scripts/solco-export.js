@@ -34,14 +34,32 @@ var APPROVED_HEADER = ['proposal_id', 'tipo', 'account_id', 'campagna', 'gruppo'
 
 function main() {
   var ss = SpreadsheetApp.openByUrl(SHEET_URL);
+  // Diagnostica nel Foglio: si vede subito se lo script è partito e dove si ferma,
+  // senza dover copiare il log di Google Ads.
+  progress(ss, 'in esecuzione: avvio');
+  try {
+    run(ss);
+  } catch (e) {
+    progress(ss, 'ERRORE: ' + e + (e && e.stack ? ' | ' + e.stack : ''));
+    throw e;
+  }
+}
+
+function run(ss) {
   var out = { accounts: [], ad_groups: [], keywords: [], search_terms: [] };
   var errors = [];
   // Da leggere PRIMA del ciclo: dopo select() l'account corrente è un cliente.
   var managerId = AdsApp.currentAccount().getCustomerId();
+  if (typeof AdsManagerApp === 'undefined') {
+    throw new Error('Questo script va eseguito dall\'account MANAGER, non da un account cliente.');
+  }
 
+  var ids = [];
   var it = AdsManagerApp.accounts().get();
   while (it.hasNext()) {
     var account = it.next();
+    ids.push(account.getCustomerId());
+    progress(ss, 'in esecuzione: leggo ' + account.getCustomerId());
     try {
       AdsManagerApp.select(account);
       collectAccount(out);
@@ -56,7 +74,9 @@ function main() {
     ['periodo', PERIOD],
     ['manager_id', managerId],
     ['account_letti', out.accounts.length],
+    ['account_trovati', ids.join(', ')],
     ['errori', errors.join(' | ')],
+    ['stato', 'completato'],
   ]);
   ensureApprovedTab(ss);
   Logger.log('Account esportati: ' + out.accounts.length + (errors.length ? ' — errori: ' + errors.join(' | ') : ''));
@@ -98,6 +118,13 @@ function collectAccount(out) {
     out.search_terms.push([id, r.campaign.name, r.adGroup.name, r.searchTermView.searchTerm,
                            m[0], m[1], round2(m[2]), round2(m[3])]);
   });
+}
+
+/** Scrive lo stato in meta!A1:B2 senza toccare il resto (sovrascritto a fine esecuzione). */
+function progress(ss, text) {
+  var sheet = ss.getSheetByName('meta') || ss.insertSheet('meta');
+  sheet.getRange(1, 1, 2, 2).setValues([['chiave', 'valore'], ['stato', text + ' (' + new Date().toISOString() + ')']]);
+  SpreadsheetApp.flush();
 }
 
 function eachRow(query, fn) {
