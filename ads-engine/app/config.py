@@ -39,6 +39,8 @@ class Settings:
     # finché questo flag non è esplicitamente True.
     apply_enabled: bool
     data_dir: Path
+    # Versione dell'API Google Ads per le chiamate REST.
+    google_ads_api_version: str
 
     @property
     def target_url(self) -> str:
@@ -60,6 +62,7 @@ def load_settings() -> Settings:
         google_ads_yaml=os.getenv("GOOGLE_ADS_YAML", "google-ads.yaml").strip(),
         apply_enabled=_bool("GOOGLE_ADS_APPLY_ENABLED", False),
         data_dir=data_dir,
+        google_ads_api_version=os.getenv("GOOGLE_ADS_API_VERSION", "v26").strip(),
     )
 
 

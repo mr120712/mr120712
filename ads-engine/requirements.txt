@@ -3,6 +3,9 @@ uvicorn[standard]==0.32.1
 pydantic==2.10.3
 python-dotenv==1.0.1
 google-genai>=1.0,<4
-google-ads==25.1.0
+# Google Ads letto via REST (HTTPS), quindi niente libreria gRPC: basta PyYAML
+# per leggere google-ads.yaml. Per generare il refresh_token serve, a parte,
+# google-auth-oauthlib (vedi scripts/generate_refresh_token.py).
+PyYAML>=6,<7
 httpx==0.28.1
 pytest==8.3.4
