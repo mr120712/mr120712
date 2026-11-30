@@ -60,6 +60,7 @@ function stats(extra: Partial<AdminVisitors> = {}): AdminVisitors {
       { device: 'mobile', visitors: 6 },
       { device: 'desktop', visitors: 3 },
     ],
+    campaigns: [],
     ...extra,
   };
 }

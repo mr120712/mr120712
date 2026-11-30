@@ -205,6 +205,7 @@ export function VisitorsDashboard() {
         <>
           <VisitorTiles data={data} />
           <DailyChart daily={data.daily} />
+          <CampaignsPanel data={data} />
           <div className={styles.columns}>
             <PagesPanel data={data} />
             <CountriesPanel data={data} />
@@ -459,6 +460,62 @@ function CountriesPanel({ data }: { data: AdminVisitors }) {
             visitors: entry.visitors,
           }))}
         />
+      )}
+    </Panel>
+  );
+}
+
+/** Avvii di ascolto ogni 100 visitatori, con un decimale; «—» senza visitatori. */
+export function listenRate(visitors: number, listeners: number) {
+  if (visitors <= 0) return '—';
+  return (Math.round((listeners / visitors) * 1000) / 10).toLocaleString('it-IT');
+}
+
+function CampaignsPanel({ data }: { data: AdminVisitors }) {
+  const youtube = data.campaigns.filter((entry) => entry.source === 'youtube');
+  const visitors = youtube.reduce((sum, entry) => sum + entry.visitors, 0);
+  const listeners = youtube.reduce((sum, entry) => sum + entry.listeners, 0);
+  return (
+    <Panel
+      title="Campagne"
+      description="Visitatori arrivati da un link con utm_* (es. la descrizione di un video YouTube) e quanti di loro hanno avviato un ascolto, ultimi 30 giorni."
+    >
+      {data.campaigns.length === 0 ? (
+        <p className={styles.muted}>
+          Nessuna visita da un link di campagna negli ultimi 30 giorni.
+        </p>
+      ) : (
+        <>
+          {youtube.length > 0 ? (
+            <p className={styles.muted}>
+              Da YouTube: {formatCount(visitors)} visitatori, {formatCount(listeners)} ascolti
+              avviati ({listenRate(visitors, listeners)} ogni 100 visite).
+            </p>
+          ) : null}
+          <table className={styles.table}>
+            <caption className="sr-only">Campagne degli ultimi 30 giorni</caption>
+            <thead>
+              <tr>
+                <th scope="col">Sorgente e contenuto</th>
+                <th scope="col">Visitatori</th>
+                <th scope="col">Ascolti avviati</th>
+                <th scope="col">Ogni 100 visite</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.campaigns.map((entry) => (
+                <tr key={[entry.source, entry.medium, entry.campaign, entry.content].join('|')}>
+                  <th scope="row">
+                    {[entry.source, entry.campaign, entry.content].filter(Boolean).join(' · ')}
+                  </th>
+                  <td>{formatCount(entry.visitors)}</td>
+                  <td>{formatCount(entry.listeners)}</td>
+                  <td>{listenRate(entry.visitors, entry.listeners)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
     </Panel>
   );

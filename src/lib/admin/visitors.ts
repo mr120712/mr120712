@@ -7,11 +7,13 @@ import { romeDayKey, shiftDayKey, toCount } from '@/lib/admin/signups';
 import {
   type AdminVisitors,
   VISIT_DEVICES,
+  VISITORS_CAMPAIGN_LIMIT,
   VISITORS_DAYS,
   VISITORS_RETENTION_DAYS,
   VISITORS_TIME_ZONE,
   VISITORS_TOP_LIMIT,
   type VisitDevice,
+  type VisitorCampaign,
   type VisitorCountry,
   type VisitorDay,
   type VisitorDeviceCount,
@@ -28,9 +30,9 @@ const EXCLUDED_PREFIXES = ['/admin', '/api/', '/_next/'];
 /**
  * Percorsi con un segmento variabile dopo il primo (id di playlist, profili, quiz, brani in
  * evidenza, articoli): si contano come "/prefisso/*", così la statistica non elenca id o titoli.
- * I generi hanno un elenco chiuso e corto e restano per nome.
+ * I generi e le vetrine pubbliche /ascolta/… hanno un elenco chiuso e corto e restano per nome.
  */
-const KEEP_SECOND_SEGMENT = new Set(['generi']);
+const KEEP_SECOND_SEGMENT = new Set(['generi', 'ascolta']);
 
 /** Il monitor automatico del sito e i robot più comuni: non sono visitatori. */
 const AUTOMATED_USER_AGENT =
@@ -134,6 +136,14 @@ export type RawVisitorPage = { path: unknown; visitors: unknown; views: unknown 
 export type RawVisitorCountry = { country: unknown; visitors: unknown };
 export type RawVisitorReferrer = { host: unknown; visitors: unknown };
 export type RawVisitorDevice = { device: unknown; visitors: unknown };
+/** Visitatori (o ascoltatori) distinti di una campagna: le quattro etichette utm e il conteggio. */
+export type RawVisitorCampaign = {
+  source: unknown;
+  medium: unknown;
+  campaign: unknown;
+  content: unknown;
+  count: unknown;
+};
 
 export type RawVisitorStats = {
   daily: readonly RawVisitorDay[];
@@ -141,11 +151,49 @@ export type RawVisitorStats = {
   countries: readonly RawVisitorCountry[];
   referrers: readonly RawVisitorReferrer[];
   devices: readonly RawVisitorDevice[];
+  /** Visite con una campagna, per etichette. Assente = nessuna campagna. */
+  campaignVisits?: readonly RawVisitorCampaign[];
+  /** Primi ascolti attribuiti a una campagna, per le stesse etichette. */
+  campaignListens?: readonly RawVisitorCampaign[];
 };
 
 function text(value: unknown, max: number): string {
   if (typeof value !== 'string' || value.length > max) throw new TypeError('Testo non valido.');
   return value;
+}
+
+function label(value: unknown): string {
+  return value === null || value === undefined ? '' : text(value, 64);
+}
+
+function campaignKey(row: RawVisitorCampaign) {
+  return [row.source, row.medium, row.campaign, row.content].map(label).join('\n');
+}
+
+/**
+ * Una riga per campagna: visitatori arrivati con quelle etichette e quanti di loro hanno avviato un
+ * ascolto. Gli ascolti senza una visita con le stesse etichette nel periodo non compaiono.
+ */
+export function buildCampaigns(
+  visits: readonly RawVisitorCampaign[],
+  listens: readonly RawVisitorCampaign[],
+): VisitorCampaign[] {
+  const listeners = new Map(listens.map((row) => [campaignKey(row), toCount(row.count)]));
+  return visits
+    .map((row) => {
+      const visitors = toCount(row.count);
+      return {
+        source: text(row.source, 64),
+        medium: label(row.medium),
+        campaign: label(row.campaign),
+        content: label(row.content),
+        visitors,
+        // Mai più ascoltatori che visitatori: lo stesso visitatore conta una volta per giorno.
+        listeners: Math.min(visitors, listeners.get(campaignKey(row)) ?? 0),
+      };
+    })
+    .sort((a, b) => b.visitors - a.visitors || a.content.localeCompare(b.content))
+    .slice(0, VISITORS_CAMPAIGN_LIMIT);
 }
 
 function sumWindow(days: readonly VisitorDay[], from: number) {
@@ -205,5 +253,6 @@ export function buildVisitorStats(
     countries,
     referrers,
     devices,
+    campaigns: buildCampaigns(raw.campaignVisits ?? [], raw.campaignListens ?? []),
   };
 }

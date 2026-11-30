@@ -33,6 +33,7 @@ export async function POST(request: Request) {
     await recordVisit({
       path: parsed.data.path,
       referrer: parsed.data.referrer,
+      utm: parsed.data.utm,
       headers: request.headers,
     });
   } catch (error) {

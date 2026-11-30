@@ -13,6 +13,9 @@ export const VISITORS_RETENTION_DAYS = 90;
 /** Quante voci al massimo nelle classifiche (pagine, Paesi, provenienze). */
 export const VISITORS_TOP_LIMIT = 12;
 
+/** Quante campagne (link con utm_*) al massimo nella tabella. */
+export const VISITORS_CAMPAIGN_LIMIT = 40;
+
 export const VISIT_DEVICES = ['desktop', 'mobile', 'tablet'] as const;
 export type VisitDevice = (typeof VISIT_DEVICES)[number];
 
@@ -67,6 +70,25 @@ export const VisitorDeviceSchema = z
   })
   .strict();
 
+const CampaignLabelSchema = z.string().regex(/^[A-Za-z0-9._-]{0,64}$/);
+
+/**
+ * Una campagna (link con utm_*, es. un video YouTube di Solco): visitatori arrivati con quel link e
+ * quanti di loro hanno avviato un ascolto. `listeners` non supera mai `visitors`.
+ */
+export const VisitorCampaignSchema = z
+  .object({
+    source: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/),
+    /** "" quando il link non porta l'etichetta. */
+    medium: CampaignLabelSchema,
+    campaign: CampaignLabelSchema,
+    /** Id del contenuto (per YouTube: l'id del video). */
+    content: CampaignLabelSchema,
+    visitors: CountSchema,
+    listeners: CountSchema,
+  })
+  .strict();
+
 export const AdminVisitorsSchema = z
   .object({
     /** Istante del calcolo (ISO 8601, UTC). */
@@ -89,6 +111,8 @@ export const AdminVisitorsSchema = z
     referrers: z.array(VisitorReferrerSchema).max(VISITORS_TOP_LIMIT),
     /** Visitatori per tipo di dispositivo negli ultimi 30 giorni. */
     devices: z.array(VisitorDeviceSchema).max(VISIT_DEVICES.length),
+    /** Campagne degli ultimi 30 giorni, dalla più visitata. */
+    campaigns: z.array(VisitorCampaignSchema).max(VISITORS_CAMPAIGN_LIMIT),
   })
   .strict();
 
@@ -98,4 +122,5 @@ export type VisitorPage = z.infer<typeof VisitorPageSchema>;
 export type VisitorCountry = z.infer<typeof VisitorCountrySchema>;
 export type VisitorReferrer = z.infer<typeof VisitorReferrerSchema>;
 export type VisitorDeviceCount = z.infer<typeof VisitorDeviceSchema>;
+export type VisitorCampaign = z.infer<typeof VisitorCampaignSchema>;
 export type AdminVisitors = z.infer<typeof AdminVisitorsSchema>;

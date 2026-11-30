@@ -70,6 +70,7 @@ import {
   spareReadyFor,
   wantsSparePreload,
 } from '@/lib/music/audio-decks';
+import { reportListenStart } from '@/lib/listen-beacon';
 import {
   declarePlaybackSession,
   primeMediaElement,
@@ -845,6 +846,8 @@ export async function requestPlayPermit(requestedId: string): Promise<PlayPermit
  * Mai per un file dell'ascoltatore: titolo e artista non lasciano il dispositivo.
  */
 export function recordPlay(track: MusicPlayerTrack) {
+  // Primo ascolto della pagina (qualunque sorgente): serve solo a misurare le campagne.
+  reportListenStart(track.playbackMode);
   // I file locali e i brani della libreria pubblica non vanno nella cronologia: la cronologia non
   // porta lo streamUrl, quindi un upload ricostruito da lì non sarebbe riproducibile (voce morta).
   // Gli upload restano ascoltabili dalla pagina /pubblica (che ha lo streamUrl). Lo stesso per i

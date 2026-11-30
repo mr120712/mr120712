@@ -17,9 +17,36 @@ model SiteVisit {
   country      String?
   /// desktop | mobile | tablet
   device       String
+  /// Campagna con cui è arrivata la visita (parametri utm_* del link, es. dai video YouTube di
+  /// Solco): solo etichette scelte da Solco, mai dati della persona. Assenti per le altre visite.
+  utmSource    String?
+  utmMedium    String?
+  utmCampaign  String?
+  utmContent   String?
   createdAt    DateTime @default(now())
 
   @@index([day, visitorHash])
   @@index([day, path])
+  @@index([day, utmSource])
+  @@index([createdAt])
+}
+
+/// Primo ascolto del giorno di un visitatore arrivato da una campagna (stessa impronta giornaliera
+/// di SiteVisit, nessun utente né brano): serve a contare quante visite di una campagna diventano
+/// un ascolto. Una riga per impronta e giorno. Righe oltre 90 giorni: /api/cron/cleanup.
+model SiteListenStart {
+  id          String   @id @default(cuid())
+  day         String
+  visitorHash String
+  /// Tipo di sorgente del brano avviato (audius, radio, podcast, upload, youtube…).
+  source      String
+  utmSource   String
+  utmMedium   String?
+  utmCampaign String?
+  utmContent  String?
+  createdAt   DateTime @default(now())
+
+  @@unique([day, visitorHash])
+  @@index([day, utmSource])
   @@index([createdAt])
 }

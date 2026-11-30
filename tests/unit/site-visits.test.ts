@@ -359,6 +359,15 @@ describe('buildVisitorStats e getVisitorStats', () => {
       const text = strings.join('?');
       queries.push(text);
       params.push(values);
+      if (text.includes('"utmSource" AS "source"')) {
+        const row = { source: 'youtube', medium: 'organic_video', campaign: 'musica-sottofondo' };
+        return text.includes('"SiteListenStart"')
+          ? [{ ...row, content: 'abcDEF12345', count: 2n }]
+          : [
+              { ...row, content: 'abcDEF12345', count: 8n },
+              { ...row, content: null, count: 1n },
+            ];
+      }
       if (text.includes('"referrerHost" AS "host"'))
         return [{ host: 'www.google.com', visitors: 2n }];
       if (text.includes('"device"')) return [{ device: 'desktop', visitors: 3n }];
@@ -370,8 +379,13 @@ describe('buildVisitorStats e getVisitorStats', () => {
     expect(AdminVisitorsSchema.parse(stats)).toEqual(stats);
     expect(stats.today).toEqual({ visitors: 3, views: 5 });
     expect(stats.pages).toEqual([{ path: '/', visitors: 3, views: 5 }]);
+    const campaign = { source: 'youtube', medium: 'organic_video', campaign: 'musica-sottofondo' };
+    expect(stats.campaigns).toEqual([
+      { ...campaign, content: 'abcDEF12345', visitors: 8, listeners: 2 },
+      { ...campaign, content: '', visitors: 1, listeners: 0 },
+    ]);
     expect(stats.referrers).toEqual([{ host: 'www.google.com', visitors: 2 }]);
-    expect(queries).toHaveLength(5);
+    expect(queries).toHaveLength(7);
     for (const text of queries) {
       expect(text).toContain('FROM "SiteVisit"');
       expect(text).toContain('COUNT(DISTINCT "visitorHash")');

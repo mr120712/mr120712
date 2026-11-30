@@ -2,12 +2,14 @@
 // pagina aperta manda a POST /api/visits il solo percorso (e, alla prima pagina, l'indirizzo di
 // provenienza, di cui il server tiene l'host). Niente cookie, niente identificativi nel browser,
 // niente dati personali; il server conta i visitatori con un'impronta che cambia ogni giorno.
+// Se il link di arrivo porta una campagna (utm_*), ne manda le etichette con la prima pagina.
 // Non manda nulla se il browser chiede di non essere tracciato (Do Not Track o Global Privacy
 // Control), se è un'automazione (webdriver) o nell'area di amministrazione.
 'use client';
 
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
+import { readCampaign, rememberCampaign } from '@/lib/campaign';
 import { type SiteVisitBeacon, VISIT_REFERRER_MAX_LENGTH } from '@/lib/contracts/site-visit';
 
 export const VISIT_ENDPOINT = '/api/visits';
@@ -47,6 +49,13 @@ export function VisitBeacon() {
     if (firstRef.current) {
       firstRef.current = false;
       if (document.referrer) body.referrer = document.referrer.slice(0, VISIT_REFERRER_MAX_LENGTH);
+      // Link di una campagna (utm_* nei video YouTube di Solco): le etichette vanno col segnale e
+      // restano in questa scheda, per attribuire il primo ascolto anche dopo l'accesso.
+      const campaign = readCampaign(window.location.search);
+      if (campaign) {
+        body.utm = campaign;
+        rememberCampaign(campaign);
+      }
     }
     // keepalive: il segnale parte anche se la pagina viene chiusa subito dopo.
     fetch(VISIT_ENDPOINT, {

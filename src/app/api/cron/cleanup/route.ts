@@ -122,6 +122,14 @@ export async function GET(request: Request) {
     // Classifica «Piace alla community» (conteggi aggregati) letta dai consigli: mai throw.
     refreshRecommendationCommunity(now),
   ]);
+  // Primi ascolti attribuiti alle campagne, stessa conservazione delle visite: mai throw.
+  try {
+    await prisma.siteListenStart.deleteMany({
+      where: { createdAt: { lt: new Date(now.getTime() - SITE_VISIT_MAX_AGE_MS) } },
+    });
+  } catch {
+    // Il resto della pulizia è già fatto: si riprova alla prossima esecuzione.
+  }
   const removed = {
     youtubeCollectionItems: collections.count,
     songResolutions: resolutions.count,

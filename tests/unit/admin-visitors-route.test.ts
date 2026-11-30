@@ -24,6 +24,7 @@ const admin = { id: 'admin-1', role: 'admin', email: 'bestmr12@icloud.com', emai
 function rawRows() {
   mocks.queryRaw.mockImplementation(async (strings: TemplateStringsArray) => {
     const text = strings.join('?');
+    if (text.includes('"utmSource" AS "source"')) return [];
     if (text.includes('"referrerHost" AS "host"')) {
       return [{ host: 'www.google.com', visitors: 4n, visitorHash: 'abc' }];
     }
@@ -86,7 +87,8 @@ describe('GET /api/admin/visitors', () => {
     expect(body.daily).toHaveLength(30);
     expect(text).not.toContain('203.0.113.7');
     expect(text).not.toContain('visitorHash');
-    expect(mocks.queryRaw).toHaveBeenCalledTimes(5);
+    expect(body.campaigns).toEqual([]);
+    expect(mocks.queryRaw).toHaveBeenCalledTimes(7);
   });
 
   it('500 con messaggio generico se il database non risponde; nei log solo il nome dell’errore', async () => {

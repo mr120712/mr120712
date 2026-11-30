@@ -15,6 +15,7 @@ import {
   deviceFrom,
   isAutomatedUserAgent,
   normalizeVisitPath,
+  type RawVisitorCampaign,
   type RawVisitorCountry,
   type RawVisitorDay,
   type RawVisitorDevice,
@@ -25,11 +26,16 @@ import {
   visitRetentionCutoff,
 } from '@/lib/admin/visitors';
 import { getRateLimitIdentity } from '@/lib/business/rate-limit.server';
-import { type AdminVisitors, VISITORS_TOP_LIMIT } from '@/lib/contracts/admin-visitors';
+import {
+  type AdminVisitors,
+  VISITORS_CAMPAIGN_LIMIT,
+  VISITORS_TOP_LIMIT,
+} from '@/lib/contracts/admin-visitors';
+import type { ListenStartBeacon, VisitCampaign } from '@/lib/contracts/site-visit';
 import { prisma } from '@/lib/db';
 import { siteUrl } from '@/lib/site';
 
-export type VisitorsDb = Pick<PrismaClient, '$queryRaw' | 'siteVisit'>;
+export type VisitorsDb = Pick<PrismaClient, '$queryRaw' | 'siteVisit' | 'siteListenStart'>;
 
 /** Caratteri esadecimali dell'impronta salvata (96 bit: bastano a distinguere i visitatori di un giorno). */
 const VISITOR_HASH_LENGTH = 24;
@@ -77,9 +83,20 @@ export type VisitInput = {
   path: string;
   /** `document.referrer` della prima pagina; se ne tiene solo l'host. */
   referrer?: string | undefined;
+  /** Campagna del link di arrivo (utm_*), già validata dal contratto. */
+  utm?: VisitCampaign | undefined;
   headers: Headers;
   now?: Date;
 };
+
+function campaignColumns(utm: VisitCampaign) {
+  return {
+    utmSource: utm.source,
+    utmMedium: utm.medium ?? null,
+    utmCampaign: utm.campaign ?? null,
+    utmContent: utm.content ?? null,
+  };
+}
 
 export type VisitOutcome = 'recorded' | 'ignored';
 
@@ -106,11 +123,53 @@ export async function recordVisit(
       referrerHost: referrerHostFrom(input.referrer, ownHosts(input.headers)),
       country: countryFrom(input.headers.get('x-vercel-ip-country')),
       device: deviceFrom(userAgent),
+      ...(input.utm ? campaignColumns(input.utm) : {}),
       createdAt: now,
     },
     select: { id: true },
   });
   return 'recorded';
+}
+
+export type ListenStartInput = {
+  source: ListenStartBeacon['source'];
+  /** Campagna ricordata dalla scheda del browser, se c'è. */
+  utm?: VisitCampaign | undefined;
+  headers: Headers;
+  now?: Date;
+};
+
+/**
+ * Registra il primo ascolto del giorno di un visitatore arrivato da una campagna, oppure non scrive
+ * nulla: robot, browser che chiedono di non essere tracciati, e chi non è arrivato da una campagna.
+ * La campagna è quella ricordata dalla scheda; se manca (altra scheda dopo l'accesso) si cerca una
+ * visita di oggi con la stessa impronta e una campagna. Una riga per impronta e giorno.
+ */
+export async function recordListenStart(
+  input: ListenStartInput,
+  db: VisitorsDb = prisma,
+): Promise<VisitOutcome> {
+  const userAgent = input.headers.get('user-agent');
+  if (isAutomatedUserAgent(userAgent)) return 'ignored';
+  if (input.headers.get('dnt') === '1' || input.headers.get('sec-gpc') === '1') return 'ignored';
+  const now = input.now ?? new Date();
+  const day = romeDayKey(now);
+  const visitorHash = visitorHashFor(day, getRateLimitIdentity(null, input.headers), userAgent);
+  let columns = input.utm ? campaignColumns(input.utm) : null;
+  if (!columns) {
+    const visit = await db.siteVisit.findFirst({
+      where: { day, visitorHash, utmSource: { not: null } },
+      orderBy: { createdAt: 'desc' },
+      select: { utmSource: true, utmMedium: true, utmCampaign: true, utmContent: true },
+    });
+    if (!visit?.utmSource) return 'ignored';
+    columns = { ...visit, utmSource: visit.utmSource };
+  }
+  const written = await db.siteListenStart.createMany({
+    data: [{ day, visitorHash, source: input.source, ...columns, createdAt: now }],
+    skipDuplicates: true,
+  });
+  return written.count > 0 ? 'recorded' : 'ignored';
 }
 
 /** Statistiche aggregate degli ultimi 30 giorni: un solo giro di query parallele, solo conteggi. */
@@ -120,8 +179,9 @@ export async function getVisitorStats(
 ): Promise<AdminVisitors> {
   const keys = visitorDayKeys(now);
   const firstDay = keys[0] ?? romeDayKey(now);
-  const [daily, pages, countries, referrers, devices] = await Promise.all([
-    db.$queryRaw<RawVisitorDay[]>`
+  const [daily, pages, countries, referrers, devices, campaignVisits, campaignListens] =
+    await Promise.all([
+      db.$queryRaw<RawVisitorDay[]>`
       SELECT "day",
         COUNT(DISTINCT "visitorHash")::bigint AS "visitors",
         COUNT(*)::bigint AS "views"
@@ -129,7 +189,7 @@ export async function getVisitorStats(
       WHERE "day" >= ${firstDay}
       GROUP BY 1
     `,
-    db.$queryRaw<RawVisitorPage[]>`
+      db.$queryRaw<RawVisitorPage[]>`
       SELECT "path",
         COUNT(DISTINCT "visitorHash")::bigint AS "visitors",
         COUNT(*)::bigint AS "views"
@@ -139,7 +199,7 @@ export async function getVisitorStats(
       ORDER BY 3 DESC, 1 ASC
       LIMIT ${VISITORS_TOP_LIMIT}
     `,
-    db.$queryRaw<RawVisitorCountry[]>`
+      db.$queryRaw<RawVisitorCountry[]>`
       SELECT "country",
         COUNT(DISTINCT "visitorHash")::bigint AS "visitors"
       FROM "SiteVisit"
@@ -148,7 +208,7 @@ export async function getVisitorStats(
       ORDER BY 2 DESC, 1 ASC
       LIMIT ${VISITORS_TOP_LIMIT}
     `,
-    db.$queryRaw<RawVisitorReferrer[]>`
+      db.$queryRaw<RawVisitorReferrer[]>`
       SELECT "referrerHost" AS "host",
         COUNT(DISTINCT "visitorHash")::bigint AS "visitors"
       FROM "SiteVisit"
@@ -157,7 +217,7 @@ export async function getVisitorStats(
       ORDER BY 2 DESC, 1 ASC
       LIMIT ${VISITORS_TOP_LIMIT}
     `,
-    db.$queryRaw<RawVisitorDevice[]>`
+      db.$queryRaw<RawVisitorDevice[]>`
       SELECT "device",
         COUNT(DISTINCT "visitorHash")::bigint AS "visitors"
       FROM "SiteVisit"
@@ -165,11 +225,43 @@ export async function getVisitorStats(
       GROUP BY 1
       ORDER BY 2 DESC, 1 ASC
     `,
-  ]);
-  return buildVisitorStats(now, keys, { daily, pages, countries, referrers, devices });
+      // Campagne (link con utm_*): visitatori distinti per etichette, poi i loro primi ascolti.
+      db.$queryRaw<RawVisitorCampaign[]>`
+      SELECT "utmSource" AS "source", "utmMedium" AS "medium",
+        "utmCampaign" AS "campaign", "utmContent" AS "content",
+        COUNT(DISTINCT ("day", "visitorHash"))::bigint AS "count"
+      FROM "SiteVisit"
+      WHERE "day" >= ${firstDay} AND "utmSource" IS NOT NULL
+      GROUP BY 1, 2, 3, 4
+      ORDER BY 5 DESC
+      LIMIT ${VISITORS_CAMPAIGN_LIMIT}
+    `,
+      db.$queryRaw<RawVisitorCampaign[]>`
+      SELECT "utmSource" AS "source", "utmMedium" AS "medium",
+        "utmCampaign" AS "campaign", "utmContent" AS "content",
+        COUNT(*)::bigint AS "count"
+      FROM "SiteListenStart"
+      WHERE "day" >= ${firstDay}
+      GROUP BY 1, 2, 3, 4
+    `,
+    ]);
+  return buildVisitorStats(now, keys, {
+    daily,
+    pages,
+    countries,
+    referrers,
+    devices,
+    campaignVisits,
+    campaignListens,
+  });
 }
 
 /** Cancella le righe oltre il periodo di conservazione (90 giorni); idempotente. */
 export async function pruneOldVisits(now: Date = new Date(), db: VisitorsDb = prisma) {
   return db.siteVisit.deleteMany({ where: { createdAt: { lt: visitRetentionCutoff(now) } } });
+}
+
+/** Come pruneOldVisits, per i primi ascolti attribuiti alle campagne. */
+export async function pruneOldListenStarts(now: Date = new Date(), db: VisitorsDb = prisma) {
+  return db.siteListenStart.deleteMany({ where: { createdAt: { lt: visitRetentionCutoff(now) } } });
 }
