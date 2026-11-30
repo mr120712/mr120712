@@ -11,7 +11,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), playTrack: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  apiFetch: vi.fn(),
+  playTrack: vi.fn(),
+  // «In evidenza» è Premium-only: il player espone `premium` (true Premium, false Free, null in
+  // verifica). La sezione si mostra e scarica solo con true; i test la impostano true salvo quelli
+  // che verificano Free/ospite/verifica.
+  premium: true as boolean | null,
+}));
 vi.mock('@/lib/api-client', () => ({ apiFetch: mocks.apiFetch }));
 vi.mock('@/components/custom/music/music-player', () => ({
   useMusicPlayer: () => ({
@@ -19,6 +26,7 @@ vi.mock('@/components/custom/music/music-player', () => ({
     status: 'idle',
     playTrack: mocks.playTrack,
     togglePlayback: vi.fn(),
+    premium: mocks.premium,
   }),
 }));
 
@@ -110,6 +118,7 @@ function setVisibility(value: 'visible' | 'hidden') {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.premium = true;
   vi.useFakeTimers();
   setVisibility('visible');
 });
@@ -536,5 +545,49 @@ describe('HomeTracksSection: sezioni e copertine', () => {
     expect([...container.querySelectorAll('h2')].map((h) => h.textContent)).toEqual([
       'Ascolta ora',
     ]);
+  });
+});
+
+describe('HomeTracksSection: riservata al Premium', () => {
+  it('Free (premium false): non mostra nulla e NON scarica né fa polling', async () => {
+    mocks.premium = false;
+    serve(versioned([item('a.mp3', 'Primo'), item('b.mp3', 'Secondo')]));
+    render();
+    await flush();
+    // Nessuna sezione, nessun brano.
+    expect(container.querySelector('section')).toBeNull();
+    expect(container.textContent).not.toContain('Primo');
+    // Nessuna richiesta: né la versione né l'elenco, nemmeno dopo un ciclo di polling.
+    expect(calls()).toEqual([]);
+    await advance(60_000);
+    expect(calls()).toEqual([]);
+  });
+
+  it('ospite (premium false, nessun account): non mostra nulla e NON scarica', async () => {
+    mocks.premium = false;
+    serve(versioned([item('a.mp3', 'Primo')]));
+    render();
+    await flush();
+    expect(container.querySelector('section')).toBeNull();
+    expect(calls()).toEqual([]);
+  });
+
+  it('Premium in verifica (premium null): non mostra nulla e NON scarica finché non è confermato', async () => {
+    mocks.premium = null;
+    serve(versioned([item('a.mp3', 'Primo')]));
+    render();
+    await flush();
+    expect(container.querySelector('section')).toBeNull();
+    expect(calls()).toEqual([]);
+  });
+
+  it('Premium (premium true): mostra la sezione e scarica l’elenco', async () => {
+    mocks.premium = true;
+    serve(versioned([item('a.mp3', 'Primo'), item('b.mp3', 'Secondo')]));
+    render();
+    await flush();
+    expect(calls()).toEqual([VERSION_URL, `/api/music/home-tracks?v=${V1}`]);
+    expect(container.textContent).toContain('Primo');
+    expect(container.querySelector('section')).not.toBeNull();
   });
 });

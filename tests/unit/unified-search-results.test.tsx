@@ -34,6 +34,8 @@ vi.mock('@/components/custom/music/music-player', () => ({
     status: 'idle',
     playTrack: mocks.playTrack,
     togglePlayback: mocks.togglePlayback,
+    // Premium: la HomeTracksSection montata nel test di «parità con la Home» è Premium-only.
+    premium: true,
   }),
   trackStreamPath: (track: { qualifiedId: string }) => `/stream/${track.qualifiedId}`,
 }));

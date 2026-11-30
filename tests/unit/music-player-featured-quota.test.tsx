@@ -66,6 +66,8 @@ const queues: Record<string, MusicPlayerTrack[]> = {
   'Avvia in evidenza': [featured],
   'Avvia upload': [upload],
   'Avvia podcast': [episode],
+  // Coda continua: un podcast, poi un brano in evidenza (il secondo nella coda).
+  'Avvia coda mista': [episode, featured],
 };
 
 function Probe() {
@@ -84,6 +86,9 @@ function Probe() {
           </button>
         );
       })}
+      <button type="button" onClick={() => void player.nextTrack()}>
+        Successivo
+      </button>
       <output data-testid="status">{player.status}</output>
       <output data-testid="current">{player.currentTrack?.qualifiedId ?? ''}</output>
       <output data-testid="error">{player.errorMessage ?? ''}</output>
@@ -287,6 +292,53 @@ describe('brano in evidenza: il permesso prima dell’audio, con il suo conteggi
     // Il conteggio del catalogo resta quello di /api/music/access.
     expect(text(container, 'featured-plays')).toBe('30');
     expect(text(container, 'plays')).toBe('3');
+  });
+
+  it('non Premium: il permesso risponde 402 premium_required, nessun audio, messaggio con link a /piani', async () => {
+    playsResponse = async () =>
+      json({ allowed: false, reason: 'premium_required', used: 0, limit: 0 }, 402);
+    const { container, first } = await mountPlayer();
+    play().mockClear();
+
+    await start(container, 'Avvia in evidenza');
+    await settle();
+    expect(permits).toEqual([FEATURED_ID]);
+    // Nessun byte dal proxy: né sorgente né play().
+    expect(first.getAttribute('src')).toBeNull();
+    expect(play()).not.toHaveBeenCalled();
+    expect(text(container, 'status')).toBe('idle');
+    expect(text(container, 'block')).toBe('premium_required');
+    // Il messaggio Premium richiesto, con il link a /piani (non quello del conteggio Free).
+    expect(container.textContent).toContain('I brani in evidenza sono riservati al piano Premium.');
+    expect(container.querySelector('a[href="/piani"]')).not.toBeNull();
+    expect(container.textContent).not.toContain('Ascolti gratuiti dei brani in evidenza');
+  });
+
+  it('coda continua non Premium: al passaggio automatico un brano in evidenza si blocca (premium_required), nessuno stream', async () => {
+    // Il podcast parte (permesso del catalogo concesso), poi «Successivo» porta al brano in
+    // evidenza: senza Premium non si tenta lo stream (402 premium_required), si mostra il blocco.
+    playsResponse = async (qualifiedId) =>
+      qualifiedId === FEATURED_ID
+        ? json({ allowed: false, reason: 'premium_required', used: 0, limit: 0 }, 402)
+        : json({ allowed: true, used: 4, limit: 40 });
+    const { container, first } = await mountPlayer();
+
+    await start(container, 'Avvia coda mista');
+    await settle();
+    expect(text(container, 'current')).toBe('podcast:123~ep1');
+    expect(first.getAttribute('src')).toBe(trackStreamPath(episode));
+
+    play().mockClear();
+    await start(container, 'Successivo');
+    await settle();
+    // Passato al brano in evidenza, ma bloccato: nessuna sorgente del proxy, nessun play().
+    expect(text(container, 'current')).toBe(FEATURED_ID);
+    expect(text(container, 'block')).toBe('premium_required');
+    expect(first.getAttribute('src')).not.toBe(STREAM_PATH);
+    expect(play()).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('I brani in evidenza sono riservati al piano Premium.');
+    // Il passaggio automatico non chiede nemmeno il permesso del brano in evidenza (blocco a monte).
+    expect(permits).not.toContain(FEATURED_ID);
   });
 
   it('ospite: invito ad accedere e nessun audio', async () => {

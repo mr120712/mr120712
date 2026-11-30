@@ -138,9 +138,9 @@ function listedTime(iso: string | undefined): number | null {
 
 export function HomeTracksSection() {
   const player = useMusicPlayer();
-  // «Mostra tutti» porta alla cartella con TUTTI i brani dichiarati: lo mostriamo solo ai Premium.
-  // Gli account Free restano ai brani già visibili nella sezione (al massimo 30), senza il link
-  // alla cartella intera.
+  // «In evidenza» è ora riservata ai Premium: l'intera sezione si mostra solo quando il player ha
+  // confermato Premium (true). Free, ospiti e Premium in verifica (null) non la vedono e non
+  // scaricano l'elenco. «Mostra tutti» resta un dettaglio in più dei soli Premium.
   const premium = player.premium === true;
   const { signedIn } = useLibrary();
   const [sections, setSections] = useState<HomeTrackSection[]>([]);
@@ -251,6 +251,10 @@ export function HomeTracksSection() {
   // sulla pagina, la versione cambia e l'elenco si aggiorna da solo. Trigger: ritorno di focus /
   // scheda di nuovo visibile, più un controllo ogni 30 secondi SOLO a scheda visibile.
   useEffect(() => {
+    // «In evidenza» è una sezione Premium: senza Premium (Free, ospite) o mentre il Premium è in
+    // verifica (premium null) non si carica né si fa polling di /api/music/home-tracks(/version) —
+    // nessuna richiesta sprecata. L'effetto riparte quando premium diventa true.
+    if (!premium) return;
     mountedRef.current = true;
     void check();
     const refresh = () => {
@@ -271,14 +275,16 @@ export function HomeTracksSection() {
       document.removeEventListener('visibilitychange', onVisible);
       clearInterval(interval);
     };
-  }, [check]);
+  }, [check, premium]);
 
   // Stesso avvio della ricerca globale (playHomeTrack). La coda è la sezione: si ascolta la
   // cartella, dal brano toccato in poi.
   const play = (item: HomeTrack, section: HomeTrackSection) =>
     playHomeTrack(player, item, section.items);
 
-  // Si nasconde finché carica, in errore o se vuota: nessun ingombro in Home.
+  // Sezione Premium: non si mostra nulla a chi non è Premium (Free, ospite) né mentre il Premium è
+  // in verifica (premium null). Si nasconde anche finché carica, in errore o se vuota.
+  if (!premium) return null;
   if (state !== 'ready' || (sections.length === 0 && genres.length === 0)) return null;
 
   return (

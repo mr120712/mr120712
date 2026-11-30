@@ -576,7 +576,7 @@ function formattedTime(seconds: number) {
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
 }
 
-export type PlayBlock = 'login_required' | 'monthly_limit';
+export type PlayBlock = 'login_required' | 'monthly_limit' | 'premium_required';
 
 type PlayPermit = {
   allowed: boolean;
@@ -674,7 +674,9 @@ export async function requestPlayPermit(qualifiedId: string): Promise<PlayPermit
     };
     if (
       body.allowed === false &&
-      (body.reason === 'login_required' || body.reason === 'monthly_limit')
+      (body.reason === 'login_required' ||
+        body.reason === 'monthly_limit' ||
+        body.reason === 'premium_required')
     ) {
       return {
         allowed: false,
@@ -2173,6 +2175,22 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       }
       releaseSpare();
       return startSynchronously(index, next, audio);
+    }
+    // I brani in evidenza sono riservati al Premium: nel passaggio automatico non si tenta lo stream
+    // (che risponderebbe 402 premium_required), si mostra il blocco e la coda si ferma su questo
+    // elemento, come per il limite mensile. Vale anche mentre il Premium è in verifica (premium null):
+    // un brano in evidenza già in una coda ripristinata o nella cronologia non parte senza Premium.
+    if (isFeaturedPlayId(next.qualifiedId) && premium !== true) {
+      playRequestRef.current += 1;
+      releaseAudio();
+      recordedRef.current = null;
+      setQueueIndex(index);
+      setCurrentTrack(next);
+      setErrorMessage(null);
+      setPlayBlock('premium_required');
+      setStatus('idle');
+      setElapsedSeconds(0);
+      return true;
     }
     const rights =
       prepared && prepared.index === index && prepared.qualifiedId === next.qualifiedId
@@ -3772,6 +3790,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const showCounter =
     counterLimit !== null &&
     counterUsed !== null &&
+    // I brani in evidenza riservati al Premium non hanno un conteggio Free: nessun «X di Y».
+    playBlock !== 'premium_required' &&
     showsFreePlayCounter(currentTrack?.playbackMode, currentTrack?.qualifiedId);
 
   // Both decks get the same attributes; only the active one drives the player (see onActiveDeck).
@@ -4012,6 +4032,12 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
                     {/* Link client-side: una navigazione completa smonterebbe il player. */}
                     Per ascoltare serve un account gratuito. <Link href="/signup">Registrati</Link>{' '}
                     o <Link href="/login">accedi</Link>.
+                  </>
+                ) : playBlock === 'premium_required' ? (
+                  // Brani in evidenza riservati al Premium: link client-side a /piani.
+                  <>
+                    I brani in evidenza sono riservati al piano Premium.{' '}
+                    <Link href="/piani">Passa a Premium</Link>.
                   </>
                 ) : featuredCurrent ? (
                   <>
