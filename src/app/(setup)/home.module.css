@@ -533,6 +533,14 @@
   color: #ffb17c;
 }
 
+/* Una sola riga: mentre si scrive l'esempio la pagina non salta (riga troppo lunga → «…»). */
+.typewriter > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .typewriter q {
   color: #ffb17c;
   quotes: "«" "»";
@@ -725,5 +733,15 @@
 
   .listeningRoutes a:hover {
     transform: none;
+  }
+}
+
+/* Telefono: il testo del riquadro iniziale sta sopra le righe chiare del vinile; un'ombra morbida
+   lo tiene leggibile senza cambiare colori. */
+@media (max-width: 480px) {
+  .heroLabel,
+  .hero h1,
+  .heroDescription {
+    text-shadow: 0 2px 18px rgb(16 12 10 / 85%);
   }
 }
