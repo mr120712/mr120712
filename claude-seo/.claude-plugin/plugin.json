@@ -1,0 +1,19 @@
+{
+  "name": "seo",
+  "version": "1.0.0",
+  "description": "Plain-English SEO audits for Claude Code: technical SEO, content, Schema.org, images, local, e-commerce, international, sitemaps and AI search readiness — with scores, prioritised fixes, evidence and re-tests.",
+  "author": { "name": "Open SEO contributors" },
+  "license": "MIT",
+  "keywords": [
+    "seo",
+    "audit",
+    "schema",
+    "structured-data",
+    "geo",
+    "ai-search",
+    "sitemap",
+    "hreflang",
+    "local-seo",
+    "ecommerce"
+  ]
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>{BASE}/</loc><lastmod>2026-11-01</lastmod></url>
+  <url><loc>{BASE}/about</loc><lastmod>2026-11-01</lastmod></url>
+  <url><loc>{BASE}/blog/sourdough-guide</loc><lastmod>2031-01-01</lastmod></url>
+  <url><loc>{BASE}/products/sourdough-loaf</loc><lastmod>2026-11-01</lastmod></url>
+  <url><loc>{BASE}/missing</loc><lastmod>2026-11-01</lastmod></url>
+  <url><loc>{BASE}/old-page</loc><lastmod>2026-11-01</lastmod></url>
+  <url><loc>{BASE}/noindex-page</loc></url>
+</urlset>

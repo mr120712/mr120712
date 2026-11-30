@@ -1,0 +1,15 @@
+{
+  "name": "open-seo",
+  "owner": { "name": "Open SEO contributors" },
+  "metadata": { "description": "Open source SEO tools for Claude Code" },
+  "plugins": [
+    {
+      "name": "seo",
+      "source": "./",
+      "description": "Plain-English SEO audits: /seo:audit, /seo:page, /seo:technical, /seo:content, /seo:schema, /seo:geo, /seo:sitemap and more.",
+      "version": "1.0.0",
+      "license": "MIT",
+      "keywords": ["seo", "audit", "geo"]
+    }
+  ]
+}
