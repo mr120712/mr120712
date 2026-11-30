@@ -1,6 +1,6 @@
 // @polsia:user-owned — «La richiesta nasce dentro Solco?» per le route che accettano solo richieste
 // del sito stesso: lo stream dei brani in evidenza (anti-hotlink, featured-stream-access.ts) e gli
-// avvii OAuth (Spotify, audio.com, TikTok).
+// avvii OAuth (Spotify, TikTok).
 //
 // Regola: decide `Sec-Fetch-Site` quando dice same-origin, same-site o none. Quando dice cross-site
 // (o same-site dove non basta) la richiesta passa SOLO se `Origin` o `Referer` portano un'origine di

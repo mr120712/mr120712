@@ -10,10 +10,7 @@
 //
 // Mai consumare un ascolto in anticipo: niente POST /api/music/plays prima che il brano parta. Il
 // precaricamento chiede allo /stream solo un Range da 0, servito come primo blocco che non conta.
-// audio.com (`audiocom:<id>`) non ha una route di stream di Solco: il suo permesso REGISTRA
-// l'ascolto (permitRecordsPlay), quindi parte solo quando parte il brano (nel cambio sincrono
-// insieme all'audio), mai nella preparazione, e la riserva non ne precarica mai l'audio.
-import { permitRecordsPlay, playQuotaClass, REPLAY_WINDOW_MS } from '@/lib/business/play-quota';
+import { playQuotaClass, REPLAY_WINDOW_MS } from '@/lib/business/play-quota';
 
 /** Quanti secondi prima della fine si prepara il brano successivo. */
 export const PREFETCH_LEAD_SECONDS = 20;
@@ -77,7 +74,7 @@ export function pickNextIndex(input: {
 export type AccessSnapshot = {
   signedIn: boolean;
   premium: boolean;
-  /** Ascolti del mese del catalogo (Audius, podcast, audio.com) e il loro tetto (null: illimitati). */
+  /** Ascolti del mese del catalogo (Audius, podcast) e il loro tetto (null: illimitati). */
   playsUsed: number | null;
   playsLimit: number | null;
   /** Avvii del mese dei brani in evidenza della Home e il loro tetto (null: illimitati o ignoto). */
@@ -170,11 +167,6 @@ export function decideAdvance(input: {
   if (!playsWhileHidden(input.mode)) return { kind: 'async' };
   if (input.rights === 'denied') return { kind: 'denied' };
   if (needsRightsCheck(input.mode) && input.rights !== 'allowed') return { kind: 'async' };
-  // audio.com: nessuna route di Solco davanti allo stream, l'unico controllo è il permesso, che
-  // nel cambio sincrono parte insieme all'audio. Senza i dati di /api/music/access non si può
-  // prevedere un ospite o un limite raggiunto: percorso normale, che aspetta il permesso prima
-  // dell'audio (così un ospite non ne sente nemmeno un istante).
-  if (permitRecordsPlay(input.qualifiedId) && !input.access) return { kind: 'async' };
   const blocked = predictPlayBlock(input.access, {
     qualifiedId: input.qualifiedId,
     replay: input.replay,

@@ -4,7 +4,6 @@
 import {
   Activity,
   AudioLines,
-  AudioWaveform,
   BarChart3,
   Bot,
   BrainCircuit,
@@ -34,7 +33,6 @@ const navItems = [
   { href: '/admin/music-rights', label: 'Diritti musicali', icon: AudioLines },
   { href: '/admin/diritti-testi', label: 'Diritti e testi', icon: FileCheck2 },
   { href: '/admin/tiktok', label: 'Video TikTok', icon: Clapperboard },
-  { href: '/admin/audiocom', label: 'audio.com', icon: AudioWaveform },
   { href: '/admin/app-ios', label: 'App iOS', icon: Smartphone },
   { href: '/admin/monitoraggio', label: 'Monitoraggio', icon: Activity },
 ];

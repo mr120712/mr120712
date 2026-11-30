@@ -66,7 +66,6 @@ export const SOLCO_PATHS: readonly string[] = [
   '/admin/account',
   '/admin/app-ios',
   '/admin/assistente',
-  '/admin/audiocom',
   '/admin/deepseek',
   '/admin/diritti-testi',
   '/admin/instagram-finder',

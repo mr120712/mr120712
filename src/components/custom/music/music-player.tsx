@@ -38,7 +38,7 @@ import {
 import { ShareMenu } from '@/components/custom/share-menu';
 import { apiFetch } from '@/lib/api-client';
 import { useSession } from '@/lib/auth-client';
-import { FEATURED_FREE_MONTHLY_PLAYS, permitRecordsPlay } from '@/lib/business/play-quota';
+import { FEATURED_FREE_MONTHLY_PLAYS } from '@/lib/business/play-quota';
 import {
   audiusTrackIdFromQualifiedId,
   songShareImagePath,
@@ -75,11 +75,6 @@ import {
   primeMediaElement,
   releasePlaybackSession,
 } from '@/lib/music/audio-session';
-import {
-  audioComIdFromQualifiedId,
-  currentAudioComQualifiedId,
-  isAudioComStreamFresh,
-} from '@/lib/music/audiocom-license';
 import {
   AUTOPLAY_BATCH,
   selectAutoplayCandidates,
@@ -128,11 +123,9 @@ import {
   usePlaybackSpeed,
 } from '@/lib/music/playback-speed';
 import {
-  AUDIOCOM_STREAM_EXPIRED_MESSAGE,
   failureLink,
   failureMessage,
   OFFLINE_RESUME_MESSAGE,
-  PLAY_PERMIT_UNCONFIRMED_MESSAGE,
   showsFreePlayCounter,
   UNAVAILABLE_SKIP_MESSAGE,
   YOUTUBE_QUEUE_UNPLAYABLE_MESSAGE,
@@ -188,9 +181,6 @@ export type MusicPlaybackMode =
   // featured-track-id.ts): stream dal proxy /api/music/home-tracks/stream, che richiede l'account e
   // conta gli avvii nel limite Free dei brani in evidenza (30 al mese); il player chiede prima il
   // permesso di /api/music/plays (solo verifica), come per Audius.
-  // Anche i brani di audio.com (qualifiedId audiocom:<id>, solo licenze CC ammesse, mai cover):
-  // stesso stream https diretto, ma con il permesso di /api/music/plays prima dell'audio (accesso
-  // obbligatorio, conteggio nel limite Free: vedi permitRecordsPlay e audiocom-tracks.ts).
   | 'upload';
 
 export type MusicPlayerTrack = {
@@ -208,7 +198,7 @@ export type MusicPlayerTrack = {
   albumId?: string | null;
   /** For a YouTube video found from an imported song: the song's qualifiedId (song:…). */
   importedFrom?: string | null;
-  /** Direct public stream URL (playbackMode 'upload': the Vercel Blob CDN URL, or audio.com's). */
+  /** Direct public stream URL (playbackMode 'upload': the Vercel Blob CDN URL). */
   streamUrl?: string | null;
   playbackMode?: MusicPlaybackMode;
   credits?: string[];
@@ -309,7 +299,7 @@ type MusicPlayerValue = {
   previewEnded: boolean;
   /** Motivo del blocco dell'ultimo avvio (account free / ospite), null se nessuno. */
   playBlock: PlayBlock | null;
-  /** Ascolti usati questo mese e limite (null = illimitati): Audius, podcast e audio.com. */
+  /** Ascolti usati questo mese e limite (null = illimitati): Audius e podcast. */
   playsUsed: number | null;
   playsLimit: number | null;
   /** Avvii dei brani in evidenza della Home usati questo mese e il loro limite (null = illimitati). */
@@ -371,23 +361,8 @@ export function isOpenStream(track: Pick<MusicPlayerTrack, 'playbackMode'>) {
     track.playbackMode === 'jamendo' ||
     track.playbackMode === 'youtube' ||
     // Brano pubblico caricato dagli utenti: file pubblico su Blob, stream diretto, niente diritti.
-    // Anche audio.com (licenza già filtrata dal server): niente /playback, ma il suo audio parte
-    // solo dopo il permesso, che è l'unico controllo (vedi permitRecordsPlay in playCurrentTrack).
     track.playbackMode === 'upload'
   );
-}
-
-/**
- * Un brano di audio.com con l'id storico `upload:audiocom~<id>` (coda salvata nel browser prima che
- * audio.com contasse nel limite Free) prende l'id di oggi, `audiocom:<id>`: continua a suonare dallo
- * stesso stream, ma con accesso obbligatorio e conteggio come ogni brano di audio.com. Ogni altro
- * elemento resta identico (vedi currentAudioComQualifiedId).
- */
-function withCurrentPlayId<T extends MusicPlayerTrack>(track: T): T {
-  // Coda letta dal browser: un elemento rovinato (id non testuale) resta com'è, senza eccezioni.
-  if (typeof track.qualifiedId !== 'string') return track;
-  const qualifiedId = currentAudioComQualifiedId(track.qualifiedId);
-  return qualifiedId === track.qualifiedId ? track : { ...track, qualifiedId };
 }
 
 const STORAGE_KEY = PLAYER_STORAGE_KEY;
@@ -545,10 +520,9 @@ function safeStreamPath(path: string, track: MusicPlayerTrack) {
   const expected = trackStreamPath(track);
   if (!expected) return null;
   // Un brano della libreria pubblica suona da un URL pubblico su Vercel Blob (cross-origin, https,
-  // *.blob.vercel-storage.com), ricavato dal suo streamUrl già validato dal contratto API; un brano
-  // di audio.com dal suo stream https su audio.com (contratto AudioComTrackSchema). Il valore
-  // autorevole è `expected` stesso: lo si accetta direttamente invece di pretendere un percorso
-  // same-origin.
+  // *.blob.vercel-storage.com), ricavato dal suo streamUrl già validato dal contratto API. Il
+  // valore autorevole è `expected` stesso: lo si accetta direttamente invece di pretendere un
+  // percorso same-origin.
   if (track.playbackMode === 'upload') return expected;
   try {
     const url = new URL(path, window.location.origin);
@@ -561,6 +535,9 @@ function safeStreamPath(path: string, track: MusicPlayerTrack) {
 
 /** Percorso same-origin dello stream di un elemento riproducibile, oppure null. */
 export function trackStreamPath(track: MusicPlayerTrack) {
+  // Fonte rimossa: una coda o una raccolta salvata può ancora contenere i suoi brani (id
+  // `audiocom:<id>` o `upload:audiocom~<id>`). Nessun percorso: non sono più riproducibili.
+  if (/^(audiocom:|upload:audiocom~)/.test(track.qualifiedId)) return null;
   if (track.playbackMode === 'radio') {
     const station = /^radio:([A-Za-z0-9_-]{1,128})$/.exec(track.qualifiedId)?.[1];
     return station ? `/api/music/radio/${encodeURIComponent(station)}/stream` : null;
@@ -591,9 +568,6 @@ export function trackStreamPath(track: MusicPlayerTrack) {
   }
   if (track.playbackMode === 'upload') {
     const stream = track.streamUrl ?? '';
-    // audio.com: lo stream è un link firmato del CDN che scade (X-Amz-Expires). Scaduto o quasi →
-    // nessun percorso, così una coda salvata o una pagina rimasta aperta non prova un link morto.
-    if (isAudioComTrack(track) && !isAudioComStreamFresh(stream)) return null;
     // Due casi: brano pubblico (upload utente o file in evidenza reso pubblico) → URL CDN https
     // diretto; brano in evidenza PRIVATO → percorso same-origin del proxy che lo serve dal server.
     if (/^https:\/\//.test(stream)) return stream;
@@ -607,14 +581,6 @@ export function trackStreamPath(track: MusicPlayerTrack) {
   }
   if (track.playbackMode !== 'solco' || !track.albumId || !safeId.test(track.albumId)) return null;
   return `/api/music/albums/${encodeURIComponent(track.albumId)}/tracks/${encodeURIComponent(match[1])}/stream`;
-}
-
-/** Brano di audio.com (id `audiocom:<id>` o quello storico `upload:audiocom~<id>`). */
-function isAudioComTrack(track: Pick<MusicPlayerTrack, 'qualifiedId'>) {
-  return (
-    typeof track.qualifiedId === 'string' &&
-    audioComIdFromQualifiedId(currentAudioComQualifiedId(track.qualifiedId)) !== null
-  );
 }
 
 /** Brano Audius (dal trending) → traccia del player, per l'autoplay continuo. */
@@ -712,11 +678,6 @@ type PlayPermit = {
   reason?: PlayBlock;
   used?: number;
   limit?: number | null;
-  /**
-   * audio.com: il server non ha confermato il permesso (rete assente, errore, registro degli
-   * ascolti non disponibile). Nessuna route di stream ricontrolla quell'audio, quindi non parte.
-   */
-  unconfirmed?: true;
 };
 
 /** Chiede al server il permesso di avviare un brano (limite di 40 ascolti al mese per i free). */
@@ -784,10 +745,7 @@ function isDeviceOnly(track: Pick<MusicPlayerTrack, 'playbackMode' | 'qualifiedI
   return track.playbackMode === 'local' || track.qualifiedId.startsWith('local:');
 }
 
-export async function requestPlayPermit(requestedId: string): Promise<PlayPermit> {
-  // Un id storico di audio.com (`upload:audiocom~<id>`) vale come `audiocom:<id>`: chiede il
-  // permesso come oggi, non passa per la via dei file pubblici (vedi withCurrentPlayId).
-  const qualifiedId = currentAudioComQualifiedId(requestedId);
+export async function requestPlayPermit(qualifiedId: string): Promise<PlayPermit> {
   // A local file needs no permit and counts for nothing (its id never leaves the device); same for
   // a public upload (`upload:<cuid>`). Un brano in evidenza (`upload:<pathname>`) invece chiede il
   // permesso come Audius: solo una verifica, l'ascolto lo registra la sua route di stream.
@@ -795,9 +753,6 @@ export async function requestPlayPermit(requestedId: string): Promise<PlayPermit
   if (qualifiedId.startsWith('upload:') && !isFeaturedPlayId(qualifiedId)) {
     return { allowed: true };
   }
-  // audio.com: nessuna route di stream di Solco vedrà quell'audio, quindi questo permesso è l'unico
-  // controllo (accesso e limite Free) e REGISTRA l'ascolto. Senza un sì esplicito: niente audio.
-  const failClosed = permitRecordsPlay(qualifiedId);
   try {
     const response = await fetch('/api/music/plays', {
       method: 'POST',
@@ -823,11 +778,6 @@ export async function requestPlayPermit(requestedId: string): Promise<PlayPermit
         limit: typeof body.limit === 'number' ? body.limit : null,
       };
     }
-    // audio.com: vale solo un 200 con allowed true (un 503 del registro degli ascolti, un errore o
-    // una risposta strana non confermano nulla, e nessuna route di stream deciderà dopo).
-    if (failClosed && (!response.ok || body.allowed !== true)) {
-      return { allowed: false, unconfirmed: true };
-    }
     return {
       allowed: true,
       used: typeof body.used === 'number' ? body.used : undefined,
@@ -835,8 +785,7 @@ export async function requestPlayPermit(requestedId: string): Promise<PlayPermit
     };
   } catch {
     // Network failure: let the server-side stream check decide (it enforces the same limit).
-    // audio.com non ha quel controllo: senza rete verso Solco l'audio non parte.
-    return failClosed ? { allowed: false, unconfirmed: true } : { allowed: true };
+    return { allowed: true };
   }
 }
 
@@ -847,9 +796,7 @@ export async function requestPlayPermit(requestedId: string): Promise<PlayPermit
 export function recordPlay(track: MusicPlayerTrack) {
   // I file locali e i brani della libreria pubblica non vanno nella cronologia: la cronologia non
   // porta lo streamUrl, quindi un upload ricostruito da lì non sarebbe riproducibile (voce morta).
-  // Gli upload restano ascoltabili dalla pagina /pubblica (che ha lo streamUrl). Lo stesso per i
-  // brani di audio.com (playbackMode 'upload', id audiocom:<id>): si ritrovano con la Cerca; il
-  // conteggio del limite Free non dipende dalla cronologia (lo registra il permesso).
+  // Gli upload restano ascoltabili dalla pagina /pubblica (che ha lo streamUrl).
   if (isDeviceOnly(track) || track.playbackMode === 'upload') return;
   void apiFetch('/api/music/library', {
     method: 'POST',
@@ -1238,7 +1185,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   /**
    * Aggiorna il conteggio del brano a cui si riferisce il permesso: quello dei brani in evidenza
-   * (30 al mese) o quello del catalogo (40: Audius, podcast, audio.com; le fonti esenti ricevono
+   * (30 al mese) o quello del catalogo (40: Audius, podcast; le fonti esenti ricevono
    * comunque i numeri del catalogo). I due conteggi restano separati anche nell'istantanea usata
    * per prevedere il brano successivo (predictPlayBlock).
    */
@@ -1482,18 +1429,12 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         // Open streams start synchronously inside the tap: iOS Safari blocks play() after an await.
         // The permit request runs alongside: open streams must start inside the tap (iOS).
         const permitRequest = requestPlayPermit(track.qualifiedId);
-        // audio.com è uno stream aperto, ma nessuna route di Solco lo vede: l'audio parte solo
-        // dopo il sì del permesso (che registra l'ascolto), così un ospite o un account Free oltre
-        // il limite non ne sentono nemmeno un istante. Come per Audius, il load() di releaseAudio
-        // dentro il tocco ha già sbloccato l'elemento su iOS: play() dopo l'attesa funziona.
         // Anche i brani in evidenza aspettano il permesso (solo verifica: la loro route di stream
         // rifiuterebbe comunque oltre i 30 avvii Free del mese), così il blocco si mostra subito,
-        // senza una richiesta di stream destinata al 402.
-        if (
-          !isOpenStream(track) ||
-          permitRecordsPlay(track.qualifiedId) ||
-          isFeaturedPlayId(track.qualifiedId)
-        ) {
+        // senza una richiesta di stream destinata al 402. Come per Audius, il load() di
+        // releaseAudio dentro il tocco ha già sbloccato l'elemento su iOS: play() dopo l'attesa
+        // funziona.
+        if (!isOpenStream(track) || isFeaturedPlayId(track.qualifiedId)) {
           // Permesso e verifica dei diritti partono insieme (non dipendono l'uno dall'altra): un
           // giro di rete in meno prima del primo byte. Il rifiuto della verifica si legge dopo.
           const rightsCheck = verifyPlayback(track).then(
@@ -1505,17 +1446,10 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
           applyPermit(early, track.qualifiedId);
           if (!early.allowed) {
             releaseAudio();
-            if (early.unconfirmed) {
-              // Permesso di audio.com non confermato (rete, registro degli ascolti): il motivo,
-              // senza saltare al successivo (fallirebbe allo stesso modo).
-              setStatus('error');
-              setErrorMessage(PLAY_PERMIT_UNCONFIRMED_MESSAGE);
-            } else {
-              setStatus('idle');
-            }
+            setStatus('idle');
             return false;
           }
-          // Nessuna verifica /playback per gli stream aperti (audio.com compreso): ritorna subito.
+          // Nessuna verifica /playback per gli stream aperti: ritorna subito.
           const rightsError = await rightsCheck;
           if (request !== playRequestRef.current) return false;
           if (rightsError) throw rightsError;
@@ -1567,13 +1501,10 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   const playTrack = useCallback(
     async (
-      requested: MusicPlayerTrack,
+      track: MusicPlayerTrack,
       streamPath: string,
-      requestedQueue: MusicPlayerTrack[] = [requested],
+      nextQueue: MusicPlayerTrack[] = [track],
     ): Promise<boolean> => {
-      // Brani di audio.com con l'id storico: entrano in coda con l'id di oggi (withCurrentPlayId).
-      const track = withCurrentPlayId(requested);
-      const nextQueue = requestedQueue.map(withCurrentPlayId);
       // A local file has no stream path: the caller passes '' (see local-tracks.ts).
       const safePath = isLocalTrack(track)
         ? trackStreamPath(track)
@@ -1581,11 +1512,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       if (!safePath || !trackStreamPath(track)) {
         releaseAudio();
         setStatus('error');
-        setErrorMessage(
-          isAudioComTrack(track)
-            ? AUDIOCOM_STREAM_EXPIRED_MESSAGE
-            : 'Il brano non ha un percorso Audius verificabile.',
-        );
+        setErrorMessage('Il brano non ha un percorso Audius verificabile.');
         return false;
       }
       // Local files: the player makes (and revokes) their covers itself, and they link nowhere.
@@ -1826,8 +1753,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   );
 
   const replaceCurrentTrack = useCallback(
-    (requested: MusicPlayerTrack, streamPath: string) => {
-      const track = withCurrentPlayId(requested);
+    (track: MusicPlayerTrack, streamPath: string) => {
       const items = queueRef.current;
       const index = queueIndexRef.current;
       // Il brano trovato prende il posto di quello corrente; altre sue copie nella coda (rare)
@@ -2299,36 +2225,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  /**
-   * audio.com in un passaggio sincrono (fine brano, «successivo» dalla schermata di blocco, brano
-   * che non parte): suona nello stesso evento, senza attese di rete (iOS sospende una pagina
-   * bloccata che tace), solo se i dati di /api/music/access non prevedono un blocco (decideAdvance).
-   * Il permesso, che registra l'ascolto, parte insieme all'audio: se il server rifiuta (ospite,
-   * limite raggiunto nel frattempo) o non conferma, l'audio si ferma con lo stesso invito o
-   * messaggio del percorso normale. Le altre fonti non chiedono nulla qui: l'ascolto lo registra la
-   * loro route di stream. (audio.com non passa mai dal deck di riserva: preloadsOnSpare.)
-   */
-  const confirmPermitAlongside = (track: ActiveTrack, src: string) => {
-    if (!permitRecordsPlay(track.qualifiedId)) return;
-    void requestPlayPermit(track.qualifiedId).then((permit) => {
-      // Vale finché il deck attivo ha questo stream (anche in pausa): un altro brano o la chiusura
-      // del player nel frattempo l'hanno sostituito o liberato, e la risposta non li riguarda.
-      if (decks.current?.getAttribute('src') !== src) return;
-      applyPermit(permit, track.qualifiedId);
-      if (permit.allowed) return;
-      // Annulla l'avvio in corso (i suoi esiti non cambiano più lo stato) e libera l'audio.
-      playRequestRef.current += 1;
-      releaseAudio();
-      setSessionPlaybackState('paused');
-      if (permit.unconfirmed) {
-        setStatus('error');
-        setErrorMessage(PLAY_PERMIT_UNCONFIRMED_MESSAGE);
-      } else {
-        setStatus('idle');
-      }
-    });
-  };
-
   /** Same element, same event: new src + play() with no network wait before it. */
   const startSynchronously = (
     index: number,
@@ -2350,15 +2246,13 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     reconnectsRef.current = 0;
     pendingSeekRef.current = null;
     // The stream request itself counts the play on the server: refresh the counter once it plays
-    // (never for a local file: nothing is counted and nothing is asked of the server). Per
-    // audio.com lo conta il permesso inviato qui sotto insieme all'audio.
+    // (never for a local file: nothing is counted and nothing is asked of the server).
     refreshOnPlayingRef.current = !isLocalTrack(next);
     restartListeningSample(listeningRef.current);
     declarePlaybackSession();
     audio.src = src;
     audio.load();
     const playing = audio.play();
-    confirmPermitAlongside(next, src);
     showNowPlaying(next);
     setSessionPlaybackState('playing');
     setQueueIndex(index);
@@ -2463,8 +2357,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
    * verified ahead (Audius/Solco) or an open stream (Jamendo, podcast, radio), with no Free-plan
    * block predicted. iOS suspends a locked page soon after its audio stops, so a network wait
    * here would stop the queue until the phone is unlocked. Returns false when the normal path
-   * (with its network checks) has to run instead. Un brano di audio.com passa di qui solo con i
-   * dati di accesso noti, e il suo permesso parte insieme all'audio (confirmPermitAlongside).
+   * (with its network checks) has to run instead.
    */
   const advanceTo = (index: number): boolean => {
     const next = queue[index];
@@ -3874,12 +3767,10 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       // Solo in un player vuoto: se l'ascoltatore ha già avviato qualcosa (sessione arrivata in
       // ritardo), la coda salvata non sostituisce coda, titolo e schermata di blocco di ciò che suona.
       if (request !== playRequestRef.current || currentTrackRef.current) return;
-      // Un brano di audio.com salvato con l'id storico `upload:audiocom~<id>` torna in coda come
-      // `audiocom:<id>`: suona ancora, ma con accesso e conteggio Free (withCurrentPlayId).
       const restored = items
         .map((item) => {
           const path = item ? trackStreamPath(item) : null;
-          return path ? { ...withCurrentPlayId(item), streamPath: path } : null;
+          return path ? { ...item, streamPath: path } : null;
         })
         .filter((item): item is ActiveTrack => item !== null);
       const track = restored[index];
