@@ -92,6 +92,26 @@ Niente chiavi nel codice o in chat. Tutto da variabili d'ambiente / file ignorat
 `.env`, `.env.*` (tranne `.env.example`), `google-ads.yaml` e `data/` sono in
 `.gitignore`: non finiscono mai nel repo.
 
+## Collegare Google Ads (refresh token)
+
+Per leggere le metriche reali dall'account serve `google-ads.yaml` con:
+`developer_token`, `client_id`, `client_secret`, `refresh_token`.
+
+- **developer_token**: Google Ads → Strumenti → **API Center**.
+- **client_id / client_secret**: Google Cloud Console → Credenziali → **ID client
+  OAuth → App desktop** (scarica `client_secret.json`).
+- **refresh_token**: generalo **sul tuo computer** (serve il browser):
+
+  ```bash
+  pip install google-auth-oauthlib
+  python scripts/generate_refresh_token.py --client-secrets client_secret.json
+  ```
+
+  Accedi con l'account che gestisce Google Ads, concedi l'accesso, poi incolla i
+  valori stampati in `google-ads.yaml` (aggiungendo il `developer_token`).
+
+`google-ads.yaml` è in `.gitignore`: non finisce mai nel repo.
+
 ## Test
 
 ```bash
