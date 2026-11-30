@@ -261,6 +261,49 @@ prefix the command with `SKIP_ENV_VALIDATION=1`.
 `/` serves the configured landing immediately. Update its copy, assets,
 sections and actions for the business before publishing.
 
+## Sign in with Apple
+
+The login and sign-up pages show a **Continua con Apple** button
+(`src/components/custom/social-sign-in-buttons.tsx`), wired to Better Auth's
+`apple` social provider in `src/lib/auth-config.ts`. It is OFF until the deploy
+configures it, and it fails closed (no button, no crash) when anything is
+missing. Code is in place and unit-tested; a sign-in with a real Apple Account
+only works once the steps below are done.
+
+### 1. Apple Developer
+
+- **Services ID** — Certificates, IDs & Profiles → Identifiers → create a
+  *Services ID* (e.g. `app.solcomusic.signin`). This value is `APPLE_CLIENT_ID`
+  (it is NOT the app bundle id).
+- Enable **Sign in with Apple** on that Services ID and, under *Configure*, add
+  the website domain and the **Return URL**:
+  `https://<dominio>/api/auth/callback/apple` (add each preview domain too if
+  you test on them).
+- **Sign in with Apple key** — Keys → create a key with *Sign in with Apple*
+  enabled. Note its **Key ID** (`APPLE_KEY_ID`) and download the `.p8` once
+  (`APPLE_PRIVATE_KEY`). This is a different key from the App Store Connect API
+  key used for iOS app signing.
+- **Team ID** (`APPLE_TEAM_ID`) — top-right of the Apple Developer account.
+
+### 2. Environment variables (Vercel → the Solco project)
+
+- `APPLE_CLIENT_ID` — the Services ID.
+- Then EITHER `APPLE_CLIENT_SECRET` (a ready-made ES256 client-secret JWT) OR
+  the trio `APPLE_TEAM_ID` + `APPLE_KEY_ID` + `APPLE_PRIVATE_KEY` (the `.p8`
+  contents; literal `\n` is accepted). With the trio, the server signs a fresh
+  client secret at startup, so it never hits Apple's 6-month cap.
+- `NEXT_PUBLIC_APPLE_SIGNIN=1` — makes the button appear. Both this public flag
+  and the server credentials above must be set: the flag alone shows a button
+  that fails, the credentials alone keep the button hidden.
+- `BETTER_AUTH_TRUSTED_ORIGINS` — **must include `https://appleid.apple.com`**.
+  Apple returns the login with a cross-origin `form_post` POST to the callback;
+  without this origin Better Auth rejects it. Add the app's own domain(s) here
+  too.
+
+After setting these, redeploy. The button appears on `/login` and `/signup`,
+and after sign-in the user returns to the page they were trying to open
+(`callbackURL`). Sign-in uses the redirect flow only (`disableIdTokenSignIn`).
+
 ## CI/CD
 
 `.github/workflows/ci.yml` runs on every push and PR to `main`: `npm run lint`,
