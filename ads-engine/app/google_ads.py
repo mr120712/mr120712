@@ -28,7 +28,9 @@ _REQUIRED = ("developer_token", "client_id", "client_secret", "refresh_token")
 
 
 class GoogleAdsConnector:
-    def __init__(self) -> None:
+    def __init__(self, transport: httpx.BaseTransport | None = None) -> None:
+        # `transport` serve ai test (httpx.MockTransport); in produzione è None.
+        self._transport = transport
         self.customer_id = (settings.google_ads_customer_id or "").replace("-", "").strip()
         self.creds: dict[str, str] = {}
         self.connect_error: str | None = None
@@ -95,54 +97,109 @@ class GoogleAdsConnector:
         return headers
 
     # -- lettura metriche (REST) -------------------------------------------
+    _METRICS_QUERY = (
+        "SELECT metrics.impressions, metrics.clicks, metrics.conversions, "
+        "metrics.cost_micros FROM campaign "
+        "WHERE segments.date DURING LAST_7_DAYS AND campaign.status = 'ENABLED'"
+    )
+    _CLIENTS_QUERY = (
+        "SELECT customer_client.id, customer_client.descriptive_name "
+        "FROM customer_client "
+        "WHERE customer_client.manager = FALSE AND customer_client.status = 'ENABLED'"
+    )
+
+    def _client(self) -> httpx.Client:
+        return httpx.Client(timeout=20.0, transport=self._transport)
+
+    def _search(
+        self, client: httpx.Client, headers: dict[str, str], customer_id: str, query: str
+    ) -> list[dict[str, Any]]:
+        """Esegue una query GAQL e restituisce tutte le righe (pagine comprese)."""
+        version = settings.google_ads_api_version
+        url = f"{_ADS_HOST}/{version}/customers/{customer_id}/googleAds:search"
+        rows: list[dict[str, Any]] = []
+        page_token: str | None = None
+        while True:
+            body: dict[str, Any] = {"query": query}
+            if page_token:
+                body["pageToken"] = page_token
+            resp = client.post(url, headers=headers, json=body)
+            resp.raise_for_status()
+            payload = resp.json()
+            rows.extend(payload.get("results", []))
+            page_token = payload.get("nextPageToken")
+            if not page_token:
+                return rows
+
+    def _is_manager(self, client: httpx.Client, headers: dict[str, str]) -> bool:
+        rows = self._search(client, headers, self.customer_id, "SELECT customer.manager FROM customer")
+        return bool(rows and rows[0].get("customer", {}).get("manager"))
+
+    @staticmethod
+    def _sum_metrics(rows: list[dict[str, Any]]) -> dict[str, float]:
+        totals = {"impressions": 0, "clicks": 0, "conversions": 0.0, "cost": 0.0}
+        for row in rows:
+            m = row.get("metrics", {})
+            totals["impressions"] += int(m.get("impressions", 0) or 0)
+            totals["clicks"] += int(m.get("clicks", 0) or 0)
+            totals["conversions"] += float(m.get("conversions", 0) or 0)
+            totals["cost"] += int(m.get("costMicros", 0) or 0) / 1_000_000
+        return totals
+
     def fetch_metrics(self) -> AccountMetrics:
-        """Metriche REALI degli ultimi 7 giorni via REST. Mai numeri inventati."""
+        """Metriche REALI degli ultimi 7 giorni via REST. Mai numeri inventati.
+
+        Se l'account configurato è un manager (MCC), che non ha campagne proprie,
+        somma le metriche di tutti gli account cliente attivi che gestisce e
+        riporta il dettaglio per account.
+        """
         if not self.connected:
             return AccountMetrics(
                 connected=False,
                 note=self.connect_error or "Account Google Ads non connesso.",
             )
-        version = settings.google_ads_api_version
-        url = f"{_ADS_HOST}/{version}/customers/{self.customer_id}/googleAds:search"
-        query = (
-            "SELECT metrics.impressions, metrics.clicks, metrics.conversions, "
-            "metrics.cost_micros FROM campaign "
-            "WHERE segments.date DURING LAST_7_DAYS AND campaign.status = 'ENABLED'"
-        )
         try:
-            with httpx.Client(timeout=20.0) as client:
+            with self._client() as client:
                 token = self._access_token(client)
                 headers = self._headers(token)
-                impressions = clicks = 0
-                conversions = cost = 0.0
-                page_token: str | None = None
-                while True:
-                    body: dict[str, Any] = {"query": query}
-                    if page_token:
-                        body["pageToken"] = page_token
-                    resp = client.post(url, headers=headers, json=body)
-                    resp.raise_for_status()
-                    payload = resp.json()
-                    for row in payload.get("results", []):
-                        m = row.get("metrics", {})
-                        impressions += int(m.get("impressions", 0) or 0)
-                        clicks += int(m.get("clicks", 0) or 0)
-                        conversions += float(m.get("conversions", 0) or 0)
-                        cost += int(m.get("costMicros", 0) or 0) / 1_000_000
-                    page_token = payload.get("nextPageToken")
-                    if not page_token:
-                        break
-            ctr = round((clicks / impressions) * 100, 2) if impressions else 0.0
-            cpa = round(cost / conversions, 2) if conversions else None
-            return AccountMetrics(
-                connected=True,
-                impressions=impressions,
-                clicks=clicks,
-                conversions=round(conversions, 2),
-                cost_eur=round(cost, 2),
-                ctr_pct=ctr,
-                cpa_eur=cpa,
-            )
+                if not self._is_manager(client, headers):
+                    totals = self._sum_metrics(
+                        self._search(client, headers, self.customer_id, self._METRICS_QUERY)
+                    )
+                    return self._metrics(totals, accounts=None)
+
+                # Manager: le chiamate verso i clienti passano dal manager.
+                headers = {**headers, "login-customer-id": self.customer_id}
+                clients = self._search(client, headers, self.customer_id, self._CLIENTS_QUERY)
+                if not clients:
+                    return AccountMetrics(
+                        connected=True,
+                        note="Account manager senza account cliente attivi collegati: nessuna metrica.",
+                        accounts=[],
+                    )
+                grand = {"impressions": 0, "clicks": 0, "conversions": 0.0, "cost": 0.0}
+                accounts: list[dict[str, Any]] = []
+                for row in clients:
+                    info = row.get("customerClient", {})
+                    cid = str(info.get("id", "")).strip()
+                    if not cid:
+                        continue
+                    entry: dict[str, Any] = {"customer_id": cid, "name": info.get("descriptiveName")}
+                    try:
+                        t = self._sum_metrics(self._search(client, headers, cid, self._METRICS_QUERY))
+                        for k in grand:
+                            grand[k] += t[k]
+                        entry.update(
+                            impressions=t["impressions"],
+                            clicks=t["clicks"],
+                            conversions=round(t["conversions"], 2),
+                            cost_eur=round(t["cost"], 2),
+                        )
+                    except httpx.HTTPStatusError as exc:
+                        # Un account illeggibile non annulla gli altri: si segnala.
+                        entry["error"] = f"HTTP {exc.response.status_code}"
+                    accounts.append(entry)
+                return self._metrics(grand, accounts=accounts)
         except httpx.HTTPStatusError as exc:
             detail = exc.response.text[:300] if exc.response is not None else str(exc)
             return AccountMetrics(
@@ -150,6 +207,23 @@ class GoogleAdsConnector:
             )
         except Exception as exc:  # pragma: no cover - rete
             return AccountMetrics(connected=False, note=f"Lettura metriche fallita: {exc}")
+
+    @staticmethod
+    def _metrics(totals: dict[str, float], accounts: list[dict[str, Any]] | None) -> AccountMetrics:
+        impressions = int(totals["impressions"])
+        clicks = int(totals["clicks"])
+        conversions = totals["conversions"]
+        cost = totals["cost"]
+        return AccountMetrics(
+            connected=True,
+            impressions=impressions,
+            clicks=clicks,
+            conversions=round(conversions, 2),
+            cost_eur=round(cost, 2),
+            ctr_pct=round((clicks / impressions) * 100, 2) if impressions else 0.0,
+            cpa_eur=round(cost / conversions, 2) if conversions else None,
+            accounts=accounts,
+        )
 
     # -- applicazione (solo elementi approvati, doppia guardia) -------------
     def apply_approved(self, proposal: Proposal) -> dict[str, Any]:
@@ -174,7 +248,7 @@ class GoogleAdsConnector:
         token = None
         if live:
             try:
-                with httpx.Client(timeout=20.0) as client:
+                with self._client() as client:
                     token = self._access_token(client)
             except Exception as exc:
                 results["mode"] = "error"
@@ -202,7 +276,7 @@ class GoogleAdsConnector:
     def _mutate(self, token: str, resource: str, operations: list[dict[str, Any]]) -> dict[str, Any]:
         version = settings.google_ads_api_version
         url = f"{_ADS_HOST}/{version}/customers/{self.customer_id}/{resource}:mutate"
-        with httpx.Client(timeout=20.0) as client:
+        with self._client() as client:
             resp = client.post(url, headers=self._headers(token), json={"operations": operations})
             resp.raise_for_status()
             return resp.json()

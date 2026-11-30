@@ -73,6 +73,8 @@ class AccountMetrics(BaseModel):
     cost_eur: float | None = None
     ctr_pct: float | None = None
     cpa_eur: float | None = None
+    # Solo per un account manager: dettaglio per account cliente (None altrimenti).
+    accounts: list[dict[str, Any]] | None = None
 
 
 class ProposalStatus(str, Enum):

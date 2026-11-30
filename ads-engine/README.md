@@ -112,6 +112,12 @@ Per leggere le metriche reali dall'account serve `google-ads.yaml` con:
 
 `google-ads.yaml` è in `.gitignore`: non finisce mai nel repo.
 
+**Account manager (MCC).** Se `GOOGLE_ADS_CUSTOMER_ID` è un manager, il motore
+legge gli account cliente attivi collegati, somma le metriche e mostra il
+dettaglio per account (un account illeggibile viene segnalato, non blocca gli
+altri). Un manager non ha campagne proprie: le campagne stanno negli account
+cliente.
+
 ## Test
 
 ```bash

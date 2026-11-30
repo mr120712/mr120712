@@ -141,6 +141,14 @@
             ${metric("Costo €", m.cost_eur)}${metric("CPA €", m.cpa_eur ?? "—")}</div>`
         : `<p class="note">⚠︎ Metriche non disponibili: ${esc(m.note || "account non connesso")} — nessun dato inventato.</p>`;
 
+      const accountsHtml = (m.accounts && m.accounts.length)
+        ? `<h2>Account gestiti dal manager <span class="muted">(${m.accounts.length})</span></h2>
+           <table><thead><tr><th>Account</th><th>Impression</th><th>Click</th><th>Conv.</th><th>Costo €</th></tr></thead><tbody>
+           ${m.accounts.map(a => `<tr><td>${esc(a.name || "")} <span class="muted">${esc(a.customer_id)}</span></td>` +
+             (a.error ? `<td colspan="4" class="issues">${esc(a.error)}</td>`
+                      : `<td>${esc(a.impressions)}</td><td>${esc(a.clicks)}</td><td>${esc(a.conversions)}</td><td>${esc(a.cost_eur)}</td>`) +
+             `</tr>`).join("")}</tbody></table>`
+        : (m.note && m.connected ? `<p class="note">${esc(m.note)}</p>` : "");
       const notes = (p.strategy_notes || []).map(n => `<p class="note">• ${esc(n)}</p>`).join("");
       const failed = (p.reports || []).filter(r => !r.ok);
       const failedHtml = failed.length
@@ -180,7 +188,7 @@
           <button id="do-approve">Approva selezionati</button>
           <button class="ghost" id="do-apply" ${p.status !== "approved" ? "disabled" : ""}>Applica approvati</button>
         </div>
-        ${metricsHtml}${failedHtml}
+        ${metricsHtml}${accountsHtml}${failedHtml}
         ${notes ? `<h2>Strategia</h2>${notes}` : ""}
         ${kw}${neg}${ads}${bids}
         ${applied}
