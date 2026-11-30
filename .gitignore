@@ -76,3 +76,4 @@ __pycache__/
 
 # Python bytecode from tools/ (e.g. tools/tiktok-ad/render.py)
 __pycache__/
+/warden/
