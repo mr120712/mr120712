@@ -37,8 +37,12 @@ import argparse
 import json
 import sys
 
-# L'unico scope necessario per l'API Google Ads.
-SCOPES = ["https://www.googleapis.com/auth/adwords"]
+# adwords: API Google Ads. spreadsheets: il Foglio scritto dallo script Google Ads
+# (ADS_DATA_SOURCE=sheet), che l'ads-engine legge e in cui mette le modifiche approvate.
+SCOPES = [
+    "https://www.googleapis.com/auth/adwords",
+    "https://www.googleapis.com/auth/spreadsheets",
+]
 
 
 def _load_flow(args):

@@ -29,6 +29,10 @@ class KeywordItem(BaseModel):
     rationale: str | None = None
     # Dove andrebbe inserita, se l'agente lo sa dedurre.
     ad_group_id: str | None = None
+    # Destinazione nell'account (nomi come nel Foglio dello script Google Ads).
+    account_id: str | None = None
+    campaign: str | None = None
+    ad_group: str | None = None
 
 
 class NegativeKeywordItem(BaseModel):
@@ -36,6 +40,10 @@ class NegativeKeywordItem(BaseModel):
     match_type: MatchType = MatchType.PHRASE
     rationale: str | None = None
     ad_group_id: str | None = None
+    # Le escluse si aggiungono a livello di campagna.
+    # Destinazione nell'account (nomi come nel Foglio dello script Google Ads).
+    account_id: str | None = None
+    campaign: str | None = None
 
 
 class RsaAd(BaseModel):
@@ -43,6 +51,10 @@ class RsaAd(BaseModel):
     descriptions: list[str] = Field(default_factory=list)
     final_url: str | None = None
     ad_group_id: str | None = None
+    # Destinazione nell'account (nomi come nel Foglio dello script Google Ads).
+    account_id: str | None = None
+    campaign: str | None = None
+    ad_group: str | None = None
     # Riempito in fase di validazione: elenco dei problemi (titoli/descrizioni
     # oltre il limite di caratteri, troppo pochi titoli, ecc.).
     issues: list[str] = Field(default_factory=list)
@@ -80,6 +92,8 @@ class AccountMetrics(BaseModel):
 class ProposalStatus(str, Enum):
     PENDING = "pending"
     APPROVED = "approved"
+    # Modifiche scritte nel Foglio, in attesa dello script solco-apply.
+    QUEUED = "queued"
     APPLIED = "applied"
     DISCARDED = "discarded"
 
@@ -127,3 +141,5 @@ class HealthResponse(BaseModel):
     llm_configured: bool
     ads_connected: bool
     apply_enabled: bool
+    data_source: str = "api"
+    sheet_configured: bool = False

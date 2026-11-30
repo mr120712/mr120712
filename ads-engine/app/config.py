@@ -41,6 +41,10 @@ class Settings:
     data_dir: Path
     # Versione dell'API Google Ads per le chiamate REST.
     google_ads_api_version: str
+    # Fonte dei dati Google Ads: "api" (serve accesso Basic) o "sheet" (Foglio
+    # scritto dallo script Google Ads, nessuna approvazione necessaria).
+    ads_data_source: str
+    google_ads_sheet_id: str | None
 
     @property
     def target_url(self) -> str:
@@ -63,6 +67,8 @@ def load_settings() -> Settings:
         apply_enabled=_bool("GOOGLE_ADS_APPLY_ENABLED", False),
         data_dir=data_dir,
         google_ads_api_version=os.getenv("GOOGLE_ADS_API_VERSION", "v26").strip(),
+        ads_data_source=os.getenv("ADS_DATA_SOURCE", "api").strip().lower(),
+        google_ads_sheet_id=(os.getenv("GOOGLE_ADS_SHEET_ID") or "").strip() or None,
     )
 
 

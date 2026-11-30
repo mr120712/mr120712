@@ -118,6 +118,13 @@ dettaglio per account (un account illeggibile viene segnalato, non blocca gli
 altri). Un manager non ha campagne proprie: le campagne stanno negli account
 cliente.
 
+## Senza accesso all'API: script Google Ads + Foglio
+
+Se Google non approva l'accesso Basic/Explorer al progetto Cloud, imposta
+`ADS_DATA_SOURCE=sheet`: i dati arrivano da un Foglio Google scritto da uno
+script che gira dentro Google Ads, e le modifiche approvate le applica un
+secondo script (prima in Anteprima). Istruzioni: [google-ads-scripts/README.md](google-ads-scripts/README.md).
+
 ## Test
 
 ```bash

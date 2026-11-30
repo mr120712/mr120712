@@ -82,6 +82,31 @@ AGENT_SPECS: dict[str, str] = {
 }
 
 
+# Aggiunto ai soli agenti le cui proposte si possono applicare nell'account.
+TARGET_HINT = (
+    " Se il contesto contiene la sezione 'Struttura account', aggiungi a ogni voce i campi "
+    "\"account_id\", \"campaign\"{ad_group} copiandoli ESATTAMENTE da quella sezione: "
+    "non inventare nomi. Se la sezione manca, ometti questi campi."
+)
+TARGETED_AGENTS = {
+    "keyword_miner": ' e "ad_group"',
+    "competitor_analyst": ' e "ad_group"',
+    "copywriter_rsa": ' e "ad_group"',
+    "negative_guardian": " (le escluse vanno a livello di campagna)",
+}
+
+
+def _target(item: dict[str, Any], with_ad_group: bool = True) -> dict[str, str | None]:
+    def clean(key: str) -> str | None:
+        v = item.get(key)
+        return str(v).strip() or None if v is not None else None
+
+    out = {"account_id": clean("account_id"), "campaign": clean("campaign")}
+    if with_ad_group:
+        out["ad_group"] = clean("ad_group")
+    return out
+
+
 def _match(value: Any, default: MatchType = MatchType.PHRASE) -> MatchType:
     try:
         return MatchType(str(value).strip().lower())
@@ -138,8 +163,32 @@ def validate_rsa(ad: RsaAd) -> RsaAd:
     return ad
 
 
+def _check_targets(items: list[Any], structure: list[dict[str, Any]] | None) -> None:
+    """Scarta destinazioni che non esistono davvero nell'account (nomi inventati)."""
+    if structure is None:
+        return
+    groups = {(str(r.get("account_id")), r.get("campagna"), r.get("gruppo")) for r in structure}
+    campaigns = {(a, c) for a, c, _ in groups}
+    for item in items:
+        if not (item.account_id or item.campaign or getattr(item, "ad_group", None)):
+            continue
+        acc = (item.account_id or "").replace("-", "")
+        ok = (acc, item.campaign) in campaigns
+        if ok and hasattr(item, "ad_group") and item.ad_group:
+            ok = (acc, item.campaign, item.ad_group) in groups
+        if ok:
+            item.account_id = acc
+        else:
+            item.account_id = item.campaign = None
+            if hasattr(item, "ad_group"):
+                item.ad_group = None
+
+
 def _build_proposal(
-    domain: str, metrics: AccountMetrics, reports: list[AgentReport]
+    domain: str,
+    metrics: AccountMetrics,
+    reports: list[AgentReport],
+    structure: list[dict[str, Any]] | None = None,
 ) -> Proposal:
     by_name = {r.agent: r for r in reports}
 
@@ -153,24 +202,17 @@ def _build_proposal(
         r = by_name.get(name)
         return r.raw if r and r.ok else {}
 
-    for item in raw("keyword_miner").get("keywords", []) or []:
-        if isinstance(item, dict) and item.get("text"):
-            keywords.append(
-                KeywordItem(
-                    text=str(item["text"]).strip(),
-                    match_type=_match(item.get("match_type")),
-                    rationale=item.get("rationale"),
+    for source in ("keyword_miner", "competitor_analyst"):
+        for item in raw(source).get("keywords", []) or []:
+            if isinstance(item, dict) and item.get("text"):
+                keywords.append(
+                    KeywordItem(
+                        text=str(item["text"]).strip(),
+                        match_type=_match(item.get("match_type")),
+                        rationale=item.get("rationale"),
+                        **_target(item),
+                    )
                 )
-            )
-    for item in raw("competitor_analyst").get("keywords", []) or []:
-        if isinstance(item, dict) and item.get("text"):
-            keywords.append(
-                KeywordItem(
-                    text=str(item["text"]).strip(),
-                    match_type=_match(item.get("match_type")),
-                    rationale=item.get("rationale"),
-                )
-            )
     # Dedup keyword (text+match_type), preservando l'ordine.
     seen: set[tuple[str, str]] = set()
     deduped: list[KeywordItem] = []
@@ -188,6 +230,7 @@ def _build_proposal(
                     text=str(item["text"]).strip(),
                     match_type=_match(item.get("match_type")),
                     rationale=item.get("rationale"),
+                    **_target(item, with_ad_group=False),
                 )
             )
 
@@ -199,6 +242,7 @@ def _build_proposal(
                     str(d).strip() for d in item.get("descriptions", []) if str(d).strip()
                 ],
                 final_url=item.get("final_url"),
+                **_target(item),
             )
             ads.append(validate_rsa(ad))
 
@@ -222,6 +266,9 @@ def _build_proposal(
         if isinstance(summary, str) and summary.strip():
             notes.append(f"[{name}] {summary.strip()}")
 
+    for collection in (keywords, negatives, ads):
+        _check_targets(collection, structure)
+
     return Proposal(
         id=new_id(),
         target_domain=domain,
@@ -236,8 +283,45 @@ def _build_proposal(
     )
 
 
+def _top(rows: list[dict[str, Any]], n: int) -> list[dict[str, Any]]:
+    def imp(r: dict[str, Any]) -> float:
+        try:
+            return float(r.get("impressioni") or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    return sorted(rows, key=imp, reverse=True)[:n]
+
+
+def account_context(data: dict[str, Any] | None) -> str:
+    """Sezione di contesto con i dati reali del Foglio (struttura, keyword, termini)."""
+    if not data or not data.get("ad_groups"):
+        return ""
+    lines = ["Struttura account (account_id | campagna | gruppo):"]
+    for r in data["ad_groups"]:
+        lines.append(f"- {r.get('account_id')} | {r.get('campagna')} | {r.get('gruppo')}")
+    if data.get("keywords"):
+        lines.append("Keyword attive con metriche 7gg (testo | corrispondenza | impr | clic | conv | costo):")
+        for r in _top(data["keywords"], 40):
+            lines.append(
+                f"- {r.get('keyword')} | {r.get('corrispondenza')} | {r.get('impressioni')} | "
+                f"{r.get('clic')} | {r.get('conversioni')} | {r.get('costo')}"
+            )
+    if data.get("search_terms"):
+        lines.append("Termini di ricerca reali 7gg (termine | campagna | impr | clic | conv | costo):")
+        for r in _top(data["search_terms"], 60):
+            lines.append(
+                f"- {r.get('termine')} | {r.get('campagna')} | {r.get('impressioni')} | "
+                f"{r.get('clic')} | {r.get('conversioni')} | {r.get('costo')}"
+            )
+    return "\n".join(lines) + "\n"
+
+
 async def analyze(
-    domain: str, metrics: AccountMetrics, operator_notes: str | None = None
+    domain: str,
+    metrics: AccountMetrics,
+    operator_notes: str | None = None,
+    account_data: dict[str, Any] | None = None,
 ) -> Proposal:
     """Esegue lo swarm consulente e costruisce una proposta (non applica nulla)."""
     site_text = await _fetch_site_text(f"https://{domain}")
@@ -245,11 +329,18 @@ async def analyze(
         f"Dominio target: {domain}\n"
         f"Metriche reali (7 giorni): {metrics.model_dump_json()}\n"
         f"Note operatore: {operator_notes or '-'}\n"
+        f"{account_context(account_data)}"
         f"Testo del sito (estratto): {site_text or '[non disponibile]'}\n\n"
         "Esegui il tuo compito e restituisci SOLO l'oggetto JSON richiesto dal tuo ruolo."
     )
     agents = [
-        Agent(name, spec.format(domain=domain)) for name, spec in AGENT_SPECS.items()
+        Agent(
+            name,
+            spec.format(domain=domain)
+            + (TARGET_HINT.format(ad_group=TARGETED_AGENTS[name]) if name in TARGETED_AGENTS else ""),
+        )
+        for name, spec in AGENT_SPECS.items()
     ]
     reports = await asyncio.gather(*(a.run(context) for a in agents))
-    return _build_proposal(domain, metrics, list(reports))
+    structure = account_data.get("ad_groups") if account_data else None
+    return _build_proposal(domain, metrics, list(reports), structure=structure)
