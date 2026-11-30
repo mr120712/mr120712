@@ -159,6 +159,10 @@ export function LandingPage() {
                 <Link href="/guida" hrefLang="it" className={styles.guideLink}>
                   {t.guideLink}
                 </Link>
+                {' · '}
+                <Link href="/ascolta/sottofondo" hrefLang="it" className={styles.guideLink}>
+                  {t.backgroundLink}
+                </Link>
               </p>
             </div>
             <div className={styles.heroArt} aria-hidden="true" />

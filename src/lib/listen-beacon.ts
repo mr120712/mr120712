@@ -17,9 +17,11 @@ export function resetListenBeaconForTests() {
 
 export function reportListenStart(playbackMode: string | null | undefined): void {
   if (reported || typeof window === 'undefined') return;
+  // Un file dell'ascoltatore non manda nulla: resta sul dispositivo.
+  if (playbackMode === 'local') return;
   const source = (LISTEN_SOURCES as readonly string[]).includes(playbackMode ?? '')
     ? (playbackMode as ListenStartBeacon['source'])
-    : 'audius';
+    : 'other';
   if (!visitTrackingAllowed(navigator)) return;
   reported = true;
   const utm = recallCampaign();

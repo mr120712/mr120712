@@ -304,7 +304,7 @@ describe('sitemap: solo le pagine che Google può leggere senza account', () => 
 
   it('le rotte programmatiche della sitemap sono tutte pubbliche (generi esclusi: dietro il login)', async () => {
     const routes = await seoRoutes();
-    expect(routes.map((route) => route.path)).toEqual(['/ascolta/radio']);
+    expect(routes.map((route) => route.path)).toEqual(['/ascolta/radio', '/ascolta/sottofondo']);
     for (const route of routes) expect(isPublicRoute(route.path), route.path).toBe(true);
   });
 });

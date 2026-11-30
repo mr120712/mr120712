@@ -22,7 +22,7 @@ import styles from './public-radio-directory.module.css';
 
 type LoadState = 'ready' | 'loading' | 'unavailable';
 
-function StationLogo({ station }: { station: RadioStation }) {
+export function StationLogo({ station }: { station: RadioStation }) {
   const [broken, setBroken] = useState(false);
   if (!station.artworkUrl || broken) {
     return (
@@ -222,6 +222,7 @@ export function PublicRadioDirectory({ initialStations }: { initialStations: Rad
           emittente.
         </p>
         <p>
+          <Link href="/ascolta/sottofondo">Musica di sottofondo</Link> ·{' '}
           <Link href="/guida">Guida per iniziare</Link> · <Link href="/">Solco</Link>
         </p>
       </footer>

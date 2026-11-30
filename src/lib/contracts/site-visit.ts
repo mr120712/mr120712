@@ -36,14 +36,13 @@ export type SiteVisitBeacon = z.infer<typeof SiteVisitBeaconSchema>;
 
 /** Tipi di sorgente che il player può avviare (playbackMode). */
 export const LISTEN_SOURCES = [
-  'audius',
   'radio',
   'podcast',
   'jamendo',
   'upload',
   'youtube',
   'song',
-  'local',
+  'other',
 ] as const;
 
 /**

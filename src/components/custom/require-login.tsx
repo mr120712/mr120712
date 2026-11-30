@@ -79,6 +79,8 @@ const PUBLIC_EXACT = new Set([
   // Vetrina pubblica delle radio italiane: elenco leggibile senza account (ricerca e annunci);
   // l'ascolto resta dietro l'accesso.
   '/ascolta/radio',
+  // Musica di sottofondo (destinazione dei link sotto i video YouTube): come la vetrina radio.
+  '/ascolta/sottofondo',
 ]);
 const PUBLIC_PREFIXES = [
   '/login/',

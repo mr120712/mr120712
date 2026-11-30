@@ -690,7 +690,11 @@ describe('player: brani locali e servizi di Solco', () => {
     recordPlay(streamed);
     await requestPlayPermit(streamed.qualifiedId);
     expect(mocks.apiFetch).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['/api/music/plays']);
+    // Il brano in streaming manda anche il segnale «ascolto avviato» (solo il tipo di sorgente).
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      '/api/visits/listen',
+      '/api/music/plays',
+    ]);
   });
 
   /** One second of media per second of wall clock, so listening time really accrues. */

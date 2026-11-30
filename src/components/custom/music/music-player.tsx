@@ -41,6 +41,7 @@ import { FEATURED_FREE_MONTHLY_PLAYS } from '@/lib/business/play-quota';
 import { songShareImagePath, songShareText, songShareUrl } from '@/lib/business/social-share';
 import { QUIZ_SHARE_TITLE, songQuizShare } from '@/lib/business/song-quiz';
 import { HOME_TRACK_COVER_PREFIX } from '@/lib/contracts/home-tracks';
+import { reportListenStart } from '@/lib/listen-beacon';
 import {
   createObjectUrlForArtwork,
   createObjectUrlForTrack,
@@ -58,7 +59,6 @@ import {
   sameSpareLoad,
   spareReadyFor,
 } from '@/lib/music/audio-decks';
-import { reportListenStart } from '@/lib/listen-beacon';
 import {
   declarePlaybackSession,
   primeMediaElement,
@@ -699,8 +699,8 @@ export async function requestPlayPermit(qualifiedId: string): Promise<PlayPermit
  * Mai per un file dell'ascoltatore: titolo e artista non lasciano il dispositivo.
  */
 export function recordPlay(track: MusicPlayerTrack) {
-  // Primo ascolto della pagina (qualunque sorgente): serve solo a misurare le campagne.
-  reportListenStart(track.playbackMode);
+  // Primo ascolto della pagina: serve solo a misurare le campagne. Mai per un file del dispositivo.
+  if (!isDeviceOnly(track)) reportListenStart(track.playbackMode);
   // I file locali e i brani della libreria pubblica non vanno nella cronologia: la cronologia non
   // porta lo streamUrl, quindi un upload ricostruito da lì non sarebbe riproducibile (voce morta).
   // Gli upload restano ascoltabili dalla pagina /pubblica (che ha lo streamUrl).
