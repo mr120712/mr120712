@@ -51,9 +51,40 @@ const audiusTrack = {
   playbackReason: 'ready',
 };
 
-function respond(url: string, audiusTracks: unknown[]) {
+// Brani di prova (non brani reali): servono solo a verificare la scelta della fonte.
+const featuredTrack = {
+  id: 'evidenza/Artista Uno - Notte Chiara.mp3',
+  title: 'Notte Chiara',
+  artist: 'Artista Uno',
+  streamUrl: 'https://store.public.blob.vercel-storage.com/evidenza/notte-chiara.mp3',
+  durationSeconds: 200,
+  artworkUrl: null,
+};
+const audiocomTrack = {
+  id: '1234567890123456',
+  title: 'Notte Chiara',
+  authorName: 'Artista Uno',
+  pageUrl: 'https://audio.com/artista-uno/audio/notte-chiara',
+  imageUrl: null,
+  streamUrl: 'https://audio.com/stream/notte-chiara.mp3',
+  durationSeconds: 200,
+  category: 'music',
+  license: 'cc-by',
+};
+
+type SolcoSources = { featured?: unknown[]; audiocom?: unknown[] };
+
+function respond(url: string, audiusTracks: unknown[], solco: SolcoSources = {}) {
   if (url.includes('source-status')) return { sources: [{ id: 'audius', active: true }] };
   if (url.includes('/api/music/jamendo')) return { outcome: 'not_configured', tracks: [] };
+  if (url.includes('/api/music/background-sources')) {
+    const featured = solco.featured ?? [];
+    const audiocom = solco.audiocom ?? [];
+    return {
+      featured: { status: featured.length ? 'results' : 'empty', tracks: featured },
+      audiocom: { status: audiocom.length ? 'results' : 'empty', tracks: audiocom },
+    };
+  }
   return {
     source: 'audius',
     outcome: audiusTracks.length ? 'results' : 'no_results',
@@ -75,7 +106,7 @@ function respond(url: string, audiusTracks: unknown[]) {
 
 const roots: ReturnType<typeof createRoot>[] = [];
 
-async function mount(audiusTracks: unknown[], searchFails = false) {
+async function mount(audiusTracks: unknown[], searchFails = false, solco: SolcoSources = {}) {
   vi.resetModules();
   vi.stubGlobal(
     'fetch',
@@ -83,7 +114,7 @@ async function mount(audiusTracks: unknown[], searchFails = false) {
       if (searchFails && String(url).includes('/api/music/search')) {
         throw new TypeError('Failed to fetch');
       }
-      return new Response(JSON.stringify(respond(String(url), audiusTracks)));
+      return new Response(JSON.stringify(respond(String(url), audiusTracks, solco)));
     }),
   );
   const { BackgroundListenButton } = await import(
@@ -131,6 +162,48 @@ describe('pulsante Ascolta in background', () => {
       '/api/music/audius/tracks/a1/stream',
     );
     expect(mocks.playTrack).not.toHaveBeenCalled();
+  });
+
+  it('il catalogo in evidenza di Solco viene prima di Audius', async () => {
+    const container = await mount([audiusTrack], false, { featured: [featuredTrack] });
+    await click(container);
+    expect(mocks.replaceCurrentTrack).toHaveBeenCalledWith(
+      expect.objectContaining({
+        qualifiedId: `upload:${featuredTrack.id}`,
+        playbackMode: 'upload',
+      }),
+      featuredTrack.streamUrl,
+    );
+  });
+
+  it('se Audius non ha il brano lo prende da audio.com, con la licenza nella fonte', async () => {
+    const container = await mount([], false, { audiocom: [audiocomTrack] });
+    await click(container);
+    expect(mocks.replaceCurrentTrack).toHaveBeenCalledWith(
+      expect.objectContaining({ qualifiedId: `audiocom:${audiocomTrack.id}` }),
+      audiocomTrack.streamUrl,
+    );
+    expect(mocks.success).toHaveBeenCalledWith(expect.stringContaining('audio.com'));
+  });
+
+  it('un brano di audio.com con licenza non riproducibile in Solco non viene usato', async () => {
+    const container = await mount([], false, {
+      audiocom: [{ ...audiocomTrack, license: 'cc-by-nc', streamUrl: null }],
+    });
+    await click(container);
+    expect(mocks.replaceCurrentTrack).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'Questo brano non è disponibile per l’ascolto in background.',
+      expect.anything(),
+    );
+  });
+
+  it('un brano in evidenza con un altro artista non viene scambiato per quello del video', async () => {
+    const container = await mount([], false, {
+      featured: [{ ...featuredTrack, artist: 'Altro Nome' }],
+    });
+    await click(container);
+    expect(mocks.replaceCurrentTrack).not.toHaveBeenCalled();
   });
 
   it('avvisa quando il brano non esiste in una versione ascoltabile in background', async () => {

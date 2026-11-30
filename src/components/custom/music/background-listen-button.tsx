@@ -1,5 +1,6 @@
-// @polsia:user-owned — "Ascolta in background": cerca lo stesso brano di un video YouTube su
-// Audius o Jamendo (licenze che consentono l'ascolto in background) e lo avvia nel player audio.
+// @polsia:user-owned — "Ascolta in background": cerca lo stesso brano di un video YouTube nel
+// catalogo in evidenza di Solco, su Audius, su Jamendo e su audio.com (fonti che consentono
+// l'ascolto in background) e lo avvia nel player audio. In quest'ordine: vince la prima che lo ha.
 // Il video YouTube resta nel suo player ufficiale e si ferma in background, come vuole YouTube.
 // useBackgroundListen è l'unico flusso: lo usano il pulsante qui sotto e l'avviso al ritorno.
 'use client';
@@ -7,14 +8,19 @@
 import { Headphones, Loader2 } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
+import { audioComToPlayerTrack } from '@/components/custom/music/audiocom-tracks';
 import { audiusToTrack } from '@/components/custom/music/audius-section';
-import { jamendoToTrack } from '@/components/custom/music/live-tracks';
+import { homeTrackToTrack, jamendoToTrack } from '@/components/custom/music/live-tracks';
 import {
   type MusicPlayerTrack,
   trackStreamPath,
   useMusicPlayer,
 } from '@/components/custom/music/music-player';
 import { apiFetch } from '@/lib/api-client';
+import {
+  type BackgroundSourcesResponse,
+  BackgroundSourcesResponseSchema,
+} from '@/lib/contracts/background-sources';
 import { type JamendoListResponse, JamendoListResponseSchema } from '@/lib/contracts/library';
 import { type MusicSearchResponse, MusicSearchResponseSchema } from '@/lib/contracts/music';
 import { backgroundSearchQuery, bestMatch } from '@/lib/music/background-match';
@@ -80,6 +86,50 @@ async function findJamendo(video: BackgroundVideo, query: string): Promise<Searc
   const track = jamendoToTrack(match);
   const path = trackStreamPath(track);
   return path ? { track, path } : null;
+}
+
+/**
+ * Le due fonti in più, con una sola richiesta: i brani in evidenza di Solco (diritti dichiarati) e
+ * i brani di audio.com con una licenza che ne permette la riproduzione in Solco. Parte insieme alla
+ * ricerca su Audius, così non allunga l'attesa.
+ */
+async function findSolcoSources(
+  video: BackgroundVideo,
+  query: string,
+): Promise<{ featured: SearchResult; audiocom: SearchResult }> {
+  let response: BackgroundSourcesResponse;
+  try {
+    response = await apiFetch(`/api/music/background-sources?q=${encodeURIComponent(query)}`, {
+      schema: BackgroundSourcesResponseSchema,
+    });
+  } catch {
+    return { featured: 'error', audiocom: 'error' };
+  }
+  const featuredMatch = bestMatch(
+    video,
+    response.featured.tracks.map((item) => ({ item, title: item.title, artistName: item.artist })),
+  );
+  const featuredTrack = featuredMatch ? homeTrackToTrack(featuredMatch.item) : null;
+  // Solo i brani che il player di Solco può riprodurre (licenza CC ammessa, stream valido).
+  const audiocomMatch = bestMatch(
+    video,
+    response.audiocom.tracks.flatMap((item) => {
+      const track = audioComToPlayerTrack(item);
+      return track ? [{ track, title: item.title, artistName: item.authorName }] : [];
+    }),
+  );
+  return {
+    featured: featuredTrack?.streamUrl
+      ? { track: featuredTrack, path: featuredTrack.streamUrl }
+      : response.featured.status === 'unavailable'
+        ? 'error'
+        : null,
+    audiocom: audiocomMatch?.track.streamUrl
+      ? { track: audiocomMatch.track, path: audiocomMatch.track.streamUrl }
+      : response.audiocom.status === 'unavailable'
+        ? 'error'
+        : null,
+  };
 }
 
 type Availability = 'yes' | 'no' | 'unknown';
@@ -180,13 +230,20 @@ export function useBackgroundListen(video: BackgroundVideo) {
     player.primeAudio();
     const run = async (): Promise<BackgroundListenOutcome> => {
       const query = backgroundSearchQuery(video.title, video.channelTitle);
-      const audius = await findAudius(video, query);
-      const found = audius && audius !== 'error' ? audius : await findJamendo(video, query);
+      const [solco, audius] = await Promise.all([
+        findSolcoSources(video, query),
+        findAudius(video, query),
+      ]);
+      // Prima il catalogo di Solco, poi Audius, Jamendo e audio.com: vince la prima che ha il brano.
+      const hit = (result: SearchResult) => (result && result !== 'error' ? result : null);
+      const early = hit(solco.featured) ?? hit(audius);
+      const jamendo = early ? null : await findJamendo(video, query);
+      const found = early ?? hit(jamendo) ?? hit(solco.audiocom);
       // Read now, not from the tap's render: the listener may have moved on while we searched.
       if (player.isCurrentTrack && !player.isCurrentTrack(`youtube:${videoId}`)) {
         return { status: 'stale' };
       }
-      if (found && found !== 'error') {
+      if (found) {
         // Al posto del video, nello stesso punto della coda: il resto della coda resta.
         const started = player.replaceCurrentTrack
           ? await player.replaceCurrentTrack(found.track, found.path)
@@ -197,7 +254,7 @@ export function useBackgroundListen(video: BackgroundVideo) {
           : { status: 'playing', track: found.track };
       }
       // "Not found" only when every search answered: a failed one may still have the song.
-      return audius === 'error' || found === 'error'
+      return [solco.featured, audius, jamendo, solco.audiocom].includes('error')
         ? { status: 'error' }
         : { status: 'not_found' };
     };
