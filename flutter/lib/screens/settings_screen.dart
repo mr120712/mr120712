@@ -12,7 +12,7 @@ class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   // Versione mostrata all'utente (deve combaciare con pubspec: version).
-  static const _appVersion = '0.7.3 (12)';
+  static const _appVersion = '0.7.6 (15)';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
