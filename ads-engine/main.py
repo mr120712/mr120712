@@ -12,7 +12,10 @@ Nessun loop autonomo, nessuna spesa automatica, nessun codice auto-generato.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 
 from app.agents import analyze
 from app.config import settings
@@ -31,6 +34,15 @@ app = FastAPI(
     version="1.0.0",
     description="Analizza e propone ottimizzazioni Google Ads. Applica solo ciò che approvi.",
 )
+
+
+_WEB_DIR = Path(__file__).resolve().parent / "web"
+
+
+@app.get("/", include_in_schema=False)
+async def ui() -> FileResponse:
+    """Console operatore: sfoglia, approva e applica le proposte."""
+    return FileResponse(_WEB_DIR / "index.html")
 
 
 @app.get("/health", response_model=HealthResponse)

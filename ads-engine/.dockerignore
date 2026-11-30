@@ -1,0 +1,12 @@
+.venv/
+venv/
+data/
+.env
+.env.*
+!.env.example
+google-ads.yaml
+__pycache__/
+*.py[cod]
+.pytest_cache/
+tests/
+*.log

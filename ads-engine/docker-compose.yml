@@ -1,0 +1,22 @@
+# Avvio con un comando:  docker compose up --build
+# Prima crea il tuo .env (da .env.example) e, se usi Google Ads, google-ads.yaml.
+services:
+  ads-engine:
+    build: .
+    ports:
+      - "8000:8000"
+    # Le chiavi arrivano SOLO dal .env locale (mai nell'immagine, mai nel repo).
+    env_file:
+      - .env
+    environment:
+      # Dentro al container il file credenziali è montato qui sotto.
+      GOOGLE_ADS_YAML: /run/secrets/google-ads.yaml
+    volumes:
+      # Proposte persistenti fra i riavvii.
+      - ads_data:/data
+      # Credenziali Google Ads in sola lettura (facoltative: commenta se non le usi).
+      - ./google-ads.yaml:/run/secrets/google-ads.yaml:ro
+    restart: unless-stopped
+
+volumes:
+  ads_data:

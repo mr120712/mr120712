@@ -53,20 +53,33 @@ POST /proposals/{id}/discard     → scarta
 GET  /health                     → stato (LLM/Ads/apply configurati?)
 ```
 
-## Installazione
+## Avvio con un comando (Docker)
 
 ```bash
 cd ads-engine
-python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
-
-cp .env.example .env            # poi riempi i valori (NON committarli)
-cp google-ads.yaml.example google-ads.yaml   # credenziali OAuth Google Ads
-
-uvicorn main:app --reload --port 8000
+cp .env.example .env                          # poi riempi GEMINI_API_KEY ecc. (mai committarli)
+cp google-ads.yaml.example google-ads.yaml    # serve a compose; per sola analisi LLM puoi
+                                              # commentare la riga del volume nel compose
+docker compose up --build                     # oppure: make up
 ```
 
-Apri http://localhost:8000/docs per la UI interattiva.
+Poi apri **http://localhost:8000** — la console operatore.
+
+## Avvio locale (senza Docker)
+
+```bash
+cd ads-engine
+make setup            # crea .venv e installa requirements
+cp .env.example .env  # riempi i valori
+make dev              # uvicorn con reload su :8000
+```
+
+## Console web
+
+- **http://localhost:8000** — console: crea un'analisi, sfoglia le proposte,
+  spunta gli elementi, **approva**, poi **applica** (dry-run finché non abiliti
+  l'apply). In alto vedi se LLM/Google Ads/apply sono configurati.
+- **http://localhost:8000/docs** — API interattiva (OpenAPI).
 
 ## Chiavi e segreti
 

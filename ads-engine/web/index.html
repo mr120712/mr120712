@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ads-engine — console</title>
+  <style>
+    :root {
+      --bg: #0d1117; --panel: #161b22; --border: #30363d; --fg: #e6edf3;
+      --muted: #8b949e; --accent: #2f81f7; --ok: #3fb950; --warn: #d29922;
+      --danger: #f85149; --chip: #21262d;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg);
+      font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+    header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+      padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--panel); }
+    header h1 { font-size: 16px; margin: 0; letter-spacing: .5px; }
+    .badge { padding: 2px 8px; border-radius: 999px; background: var(--chip);
+      border: 1px solid var(--border); font-size: 12px; }
+    .badge.on { color: var(--ok); border-color: var(--ok); }
+    .badge.off { color: var(--muted); }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+    main { display: grid; grid-template-columns: 300px 1fr; gap: 0; min-height: calc(100vh - 56px); }
+    @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+    aside { border-right: 1px solid var(--border); padding: 16px; background: var(--panel); }
+    section { padding: 20px; overflow: auto; }
+    button { font: inherit; cursor: pointer; background: var(--accent); color: #fff;
+      border: none; border-radius: 6px; padding: 8px 14px; }
+    button.ghost { background: transparent; color: var(--fg); border: 1px solid var(--border); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    textarea, input { width: 100%; background: var(--bg); color: var(--fg);
+      border: 1px solid var(--border); border-radius: 6px; padding: 8px; font: inherit; }
+    .list { list-style: none; margin: 12px 0 0; padding: 0; }
+    .list li { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+      margin-bottom: 6px; cursor: pointer; }
+    .list li:hover { border-color: var(--accent); }
+    .list .st { font-size: 11px; color: var(--muted); }
+    .metrics { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0 20px; }
+    .metric { background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 14px; min-width: 110px; }
+    .metric b { display: block; font-size: 18px; } .metric span { color: var(--muted); font-size: 12px; }
+    h2 { font-size: 14px; border-bottom: 1px solid var(--border); padding-bottom: 6px; margin-top: 26px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border);
+      vertical-align: top; font-size: 13px; }
+    th { color: var(--muted); font-weight: normal; }
+    .pill { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--chip); }
+    .issues { color: var(--danger); font-size: 12px; }
+    .note { color: var(--muted); font-size: 13px; margin: 4px 0; }
+    .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
+    .result { white-space: pre-wrap; background: #010409; border: 1px solid var(--border);
+      border-radius: 6px; padding: 12px; margin-top: 12px; font-size: 12px; }
+    .muted { color: var(--muted); }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⬢ ads-engine</h1>
+    <span class="badge" id="h-domain">—</span>
+    <span class="badge off" id="h-llm">LLM</span>
+    <span class="badge off" id="h-ads">Google Ads</span>
+    <span class="badge off" id="h-apply">apply</span>
+  </header>
+  <main>
+    <aside>
+      <label class="muted">Note per gli agenti (facoltative)</label>
+      <textarea id="notes" rows="3" placeholder="es. budget, offerta in corso…"></textarea>
+      <div style="margin-top:10px; display:flex; gap:8px;">
+        <button id="btn-analyze">Nuova analisi</button>
+        <button class="ghost" id="btn-refresh">Aggiorna</button>
+      </div>
+      <ul class="list" id="proposals"></ul>
+    </aside>
+    <section id="detail">
+      <p class="muted">Seleziona o crea una proposta. Nessuna modifica raggiunge
+        l'account finché non approvi e, solo allora, applichi.</p>
+    </section>
+  </main>
+
+  <script>
+    const $ = (s, r = document) => r.querySelector(s);
+    const esc = (v) => String(v ?? "").replace(/[&<>"]/g, c => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+    async function api(path, opts) {
+      const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.detail || ("Errore " + r.status));
+      return body;
+    }
+
+    async function loadHealth() {
+      try {
+        const h = await api("/health");
+        $("#h-domain").textContent = h.target_domain;
+        setBadge("#h-llm", h.llm_configured, "LLM");
+        setBadge("#h-ads", h.ads_connected, "Google Ads");
+        const a = $("#h-apply");
+        a.textContent = h.apply_enabled ? "apply LIVE" : "apply dry-run";
+        a.className = "badge " + (h.apply_enabled ? "warn" : "off");
+      } catch (e) { /* noop */ }
+    }
+    function setBadge(sel, on, label) {
+      const el = $(sel); el.textContent = label + (on ? " ✓" : " ✕");
+      el.className = "badge " + (on ? "on" : "off");
+    }
+
+    async function loadProposals() {
+      const { proposals } = await api("/proposals");
+      const ul = $("#proposals");
+      ul.innerHTML = proposals.length ? "" : '<li class="muted">Nessuna proposta.</li>';
+      for (const p of proposals) {
+        const li = document.createElement("li");
+        li.innerHTML = `<div>${esc(p.id)}</div><div class="st">${esc(p.status)} · ${esc((p.created_at||"").slice(0,19).replace("T"," "))}</div>`;
+        li.onclick = () => openProposal(p.id);
+        ul.appendChild(li);
+      }
+    }
+
+    function section(title, rows, cols, cat) {
+      if (!rows.length) return "";
+      const head = cols.map(c => `<th>${esc(c.label)}</th>`).join("");
+      const body = rows.map((row, i) => {
+        const cells = cols.map(c => `<td>${c.render(row, i)}</td>`).join("");
+        const cb = `<td><input type="checkbox" data-cat="${cat}" value="${i}"></td>`;
+        return `<tr>${cb}${cells}</tr>`;
+      }).join("");
+      return `<h2>${esc(title)} <span class="muted">(${rows.length})</span></h2>
+        <table><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table>`;
+    }
+
+    async function openProposal(id) {
+      const p = await api("/proposals/" + id);
+      const m = p.metrics;
+      const metricsHtml = m.connected
+        ? `<div class="metrics">
+            ${metric("Impression", m.impressions)}${metric("Click", m.clicks)}
+            ${metric("Conversioni", m.conversions)}${metric("CTR %", m.ctr_pct)}
+            ${metric("Costo €", m.cost_eur)}${metric("CPA €", m.cpa_eur ?? "—")}</div>`
+        : `<p class="note">⚠︎ Metriche non disponibili: ${esc(m.note || "account non connesso")} — nessun dato inventato.</p>`;
+
+      const notes = (p.strategy_notes || []).map(n => `<p class="note">• ${esc(n)}</p>`).join("");
+      const failed = (p.reports || []).filter(r => !r.ok);
+      const failedHtml = failed.length
+        ? `<p class="note">Agenti non riusciti: ${failed.map(r => esc(r.agent) + " (" + esc(r.error) + ")").join(", ")}</p>` : "";
+
+      const kw = section("Keyword", p.keywords, [
+        { label: "Testo", render: r => esc(r.text) },
+        { label: "Match", render: r => `<span class="pill">${esc(r.match_type)}</span>` },
+        { label: "Perché", render: r => `<span class="muted">${esc(r.rationale || "")}</span>` },
+      ], "keywords");
+      const neg = section("Negative keyword", p.negative_keywords, [
+        { label: "Testo", render: r => esc(r.text) },
+        { label: "Match", render: r => `<span class="pill">${esc(r.match_type)}</span>` },
+        { label: "Perché", render: r => `<span class="muted">${esc(r.rationale || "")}</span>` },
+      ], "negative_keywords");
+      const ads = section("Annunci RSA", p.ads, [
+        { label: "Titoli", render: r => r.headlines.map(esc).join(" · ") },
+        { label: "Descrizioni", render: r => r.descriptions.map(esc).join(" · ") },
+        { label: "Validità", render: r => r.issues.length ? `<span class="issues">${r.issues.map(esc).join("; ")}</span>` : "✓" },
+      ], "ads");
+      const bids = section("Offerte (consigli, mai automatiche)", p.bids, [
+        { label: "Ambito", render: r => esc(r.scope) },
+        { label: "Consigliata", render: r => esc(r.recommended) + " (" + esc(r.metric) + ")" },
+        { label: "Perché", render: r => `<span class="muted">${esc(r.rationale || "")}</span>` },
+      ], "bids");
+
+      const applied = p.apply_result
+        ? `<div class="result">apply: ${esc(p.apply_result.mode)}${p.apply_result.reason ? " — " + esc(p.apply_result.reason) : ""}\n` +
+          (p.apply_result.items || []).map(i => `  [${esc(i.category)}#${i.index}] ${esc(i.status)}${i.detail ? " — " + esc(i.detail) : ""}${i.text ? " — " + esc(i.text) : ""}`).join("\n") + "</div>"
+        : "";
+
+      $("#detail").innerHTML = `
+        <div class="bar">
+          <strong>${esc(p.id)}</strong>
+          <span class="badge">${esc(p.status)}</span>
+          <span style="flex:1"></span>
+          <button id="do-approve">Approva selezionati</button>
+          <button class="ghost" id="do-apply" ${p.status !== "approved" ? "disabled" : ""}>Applica approvati</button>
+        </div>
+        ${metricsHtml}${failedHtml}
+        ${notes ? `<h2>Strategia</h2>${notes}` : ""}
+        ${kw}${neg}${ads}${bids}
+        ${applied}
+        <p class="muted" style="margin-top:20px">Spunta gli elementi, poi «Approva». L'apply resta
+          <em>dry-run</em> finché non attivi <code>GOOGLE_ADS_APPLY_ENABLED</code>.</p>`;
+
+      $("#do-approve").onclick = async () => {
+        const payload = { keywords: [], negative_keywords: [], ads: [], bids: [] };
+        document.querySelectorAll('#detail input[type=checkbox]:checked').forEach(c => {
+          payload[c.dataset.cat].push(Number(c.value));
+        });
+        await api(`/proposals/${id}/approve`, { method: "POST", body: JSON.stringify(payload) });
+        await loadProposals(); openProposal(id);
+      };
+      const applyBtn = $("#do-apply");
+      if (applyBtn) applyBtn.onclick = async () => {
+        if (!confirm("Applicare gli elementi approvati? (dry-run se apply non abilitato)")) return;
+        await api(`/proposals/${id}/apply`, { method: "POST" });
+        await loadProposals(); openProposal(id);
+      };
+    }
+    function metric(label, v) {
+      return `<div class="metric"><b>${esc(v ?? "—")}</b><span>${esc(label)}</span></div>`;
+    }
+
+    $("#btn-analyze").onclick = async () => {
+      const btn = $("#btn-analyze"); btn.disabled = true; btn.textContent = "Analisi in corso…";
+      try {
+        const p = await api("/analyze", { method: "POST", body: JSON.stringify({ operator_notes: $("#notes").value || null }) });
+        await loadProposals(); openProposal(p.id);
+      } catch (e) { alert("Analisi fallita: " + e.message); }
+      finally { btn.disabled = false; btn.textContent = "Nuova analisi"; }
+    };
+    $("#btn-refresh").onclick = () => { loadHealth(); loadProposals(); };
+
+    loadHealth(); loadProposals();
+  </script>
+</body>
+</html>
