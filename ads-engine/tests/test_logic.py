@@ -193,3 +193,23 @@ def test_agent_retries_once_on_malformed_json(monkeypatch):
     monkeypatch.setattr(agents, "generate_json", always_bad)
     report = asyncio.run(agents.Agent("site_analyst", "x").run("ctx"))
     assert report.ok is False and "bad" in report.error
+
+
+def test_forbidden_claims_block_ads_and_drop_keywords():
+    from app.agents import validate_rsa
+
+    ad = RsaAd(
+        headlines=["Solco Musica Online", "Piano Free: 40 Brani al Mese", "Ascolto Illimitato"],
+        descriptions=["Prova Premium 10 giorni. Senza vincoli.", "Musica indipendente su Solco."],
+    )
+    validate_rsa(ad)
+    joined = " ".join(ad.issues)
+    assert "brani al mese" in joined and "illimitat" in joined and "senza vincoli" in joined
+
+    reports = [AgentReport(agent="keyword_miner", raw={"keywords": [
+        {"text": "streaming musica prova gratuita senza carta"},
+        {"text": "musica indipendente italiana"},
+    ]})]
+    p = _build_proposal("solcomusic.online", _metrics_disconnected(), reports)
+    assert [k.text for k in p.keywords] == ["musica indipendente italiana"]
+    assert any("senza carta" in n for n in p.strategy_notes)

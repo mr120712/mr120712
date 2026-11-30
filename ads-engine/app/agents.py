@@ -155,8 +155,18 @@ class Agent:
         return AgentReport(agent=self.name, ok=False, error=last_error)
 
 
+def forbidden_claim(text: str) -> str | None:
+    """La prima frase vietata presente nel testo (promessa non verificata), se c'è."""
+    low = text.lower()
+    return next((c for c in settings.forbidden_claims if c in low), None)
+
+
 def validate_rsa(ad: RsaAd) -> RsaAd:
     issues: list[str] = []
+    for text in [*ad.headlines, *ad.descriptions]:
+        claim = forbidden_claim(text)
+        if claim:
+            issues.append(f"Promessa non verificata ({claim!r}): {text!r}")
     for h in ad.headlines:
         if len(h) > RSA_HEADLINE_MAX:
             issues.append(f"Titolo oltre {RSA_HEADLINE_MAX} caratteri: {h!r}")
@@ -230,6 +240,11 @@ def _build_proposal(
             seen.add(key)
             deduped.append(kw)
     keywords = deduped
+    # Keyword che promettono ciò che Solco non offre: scartate, con una nota.
+    dropped = [k.text for k in keywords if forbidden_claim(k.text)]
+    keywords = [k for k in keywords if not forbidden_claim(k.text)]
+    if dropped:
+        notes.append("[controllo] Keyword scartate per promesse non verificate: " + ", ".join(dropped))
 
     for item in raw("negative_guardian").get("negative_keywords", []) or []:
         if isinstance(item, dict) and item.get("text"):
@@ -337,6 +352,8 @@ async def analyze(
         f"Dominio target: {domain}\n"
         f"Metriche reali (7 giorni): {metrics.model_dump_json()}\n"
         f"Note operatore: {operator_notes or '-'}\n"
+        f"Frasi da NON usare in annunci e keyword (promesse non verificate): "
+        f"{', '.join(settings.forbidden_claims)}\n"
         f"{account_context(account_data)}"
         f"Testo del sito (estratto): {site_text or '[non disponibile]'}\n\n"
         "Esegui il tuo compito e restituisci SOLO l'oggetto JSON richiesto dal tuo ruolo."

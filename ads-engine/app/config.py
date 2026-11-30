@@ -50,6 +50,8 @@ class Settings:
     llm_provider: str
     vertex_project: str | None
     vertex_location: str
+    # Frasi vietate negli annunci e nelle keyword (promesse non verificate).
+    forbidden_claims: tuple[str, ...]
 
     @property
     def target_url(self) -> str:
@@ -80,6 +82,14 @@ def load_settings() -> Settings:
         llm_provider=os.getenv("LLM_PROVIDER", "aistudio").strip().lower(),
         vertex_project=(os.getenv("VERTEX_PROJECT") or "").strip() or None,
         vertex_location=os.getenv("VERTEX_LOCATION", "global").strip(),
+        forbidden_claims=tuple(
+            c.strip().lower()
+            for c in os.getenv(
+                "ADS_FORBIDDEN_CLAIMS",
+                "illimitat,senza limiti,senza vincoli,senza impegno,senza carta,brani al mese,gratis per sempre",
+            ).split(",")
+            if c.strip()
+        ),
     )
 
 
