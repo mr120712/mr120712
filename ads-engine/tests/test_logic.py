@@ -151,3 +151,19 @@ def test_apply_bids_are_advisory_only():
     result = GoogleAdsConnector().apply_approved(p)
     bid_items = [i for i in result["items"] if i["category"] == "bids"]
     assert bid_items and bid_items[0]["status"] == "advisory_only"
+
+
+def test_yaml_with_empty_fields_is_not_connected(tmp_path, monkeypatch):
+    import dataclasses
+
+    from app import google_ads
+
+    yaml_file = tmp_path / "google-ads.yaml"
+    yaml_file.write_text("developer_token: abc\nclient_id:\nclient_secret:\nrefresh_token:\n")
+    fake = dataclasses.replace(
+        google_ads.settings, google_ads_yaml=str(yaml_file), google_ads_customer_id="1234567890"
+    )
+    monkeypatch.setattr(google_ads, "settings", fake)
+    conn = google_ads.GoogleAdsConnector()
+    assert conn.connected is False
+    assert "client_id" in (conn.connect_error or "")

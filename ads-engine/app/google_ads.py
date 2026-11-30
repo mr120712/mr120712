@@ -51,12 +51,17 @@ class GoogleAdsConnector:
         except Exception as exc:  # pragma: no cover - file malformato
             self.connect_error = f"Lettura '{path}' fallita: {exc}"
             return
-        missing = [k for k in _REQUIRED if not str(data.get(k, "")).strip()]
+        def _val(key: str) -> str:
+            # Un campo YAML vuoto vale None: non deve diventare la stringa "None".
+            raw = data.get(key)
+            return "" if raw is None else str(raw).strip()
+
+        missing = [k for k in _REQUIRED if not _val(k)]
         if missing:
             self.connect_error = f"Credenziali incomplete in '{path}': manca {', '.join(missing)}."
             return
-        self.creds = {k: str(data[k]).strip() for k in _REQUIRED}
-        login = str(data.get("login_customer_id", "")).replace("-", "").strip()
+        self.creds = {k: _val(k) for k in _REQUIRED}
+        login = _val("login_customer_id").replace("-", "")
         if login:
             self.creds["login_customer_id"] = login
         self.connect_error = None
