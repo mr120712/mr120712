@@ -386,7 +386,10 @@ describe('buildVisitorStats e getVisitorStats', () => {
     ]);
     expect(stats.referrers).toEqual([{ host: 'www.google.com', visitors: 2 }]);
     expect(queries).toHaveLength(7);
-    for (const text of queries) {
+    // Le due query delle campagne contano per etichette utm (visite e primi ascolti).
+    const base = queries.filter((text) => !text.includes('"utmSource" AS "source"'));
+    expect(base).toHaveLength(5);
+    for (const text of base) {
       expect(text).toContain('FROM "SiteVisit"');
       expect(text).toContain('COUNT(DISTINCT "visitorHash")');
     }
