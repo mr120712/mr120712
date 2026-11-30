@@ -29,51 +29,31 @@ vi.mock('@/lib/business/rate-limit.server', () => ({
 }));
 
 import { GET } from '@/app/api/music/search-all/route';
+import type { HomeTrack } from '@/lib/contracts/home-tracks';
 import type { Podcast, RadioStation } from '@/lib/contracts/library';
-import type { AudiusTrackSearchResult, YouTubeVideoSearchResult } from '@/lib/contracts/music';
+import type { YouTubeVideoSearchResult } from '@/lib/contracts/music';
 import { UnifiedSearchResponseSchema } from '@/lib/contracts/unified-search';
 import type { YouTubeSearchNotice } from '@/lib/contracts/youtube-search';
 
 const ip = '192.0.2.55';
 
-function request(query: string, youtubeConsent = false) {
+function request(query: string, youtubeConsent = false, featured = false) {
   const url = new URL('https://solco.test/api/music/search-all');
   url.searchParams.set('q', query);
   if (youtubeConsent) url.searchParams.set('youtubeConsent', 'accepted');
+  if (featured) url.searchParams.set('featured', '1');
   return GET(new Request(url, { headers: { 'x-real-ip': ip } }));
 }
 
-function audiusTrack(
-  id: string,
-  title = `Brano ${id}`,
-  artistName = 'Artista',
-): AudiusTrackSearchResult {
+function featuredTrack(id: string, title: string, artist: string | null): HomeTrack {
   return {
-    provider: 'audius',
     id,
-    qualifiedId: `audius:${id}`,
     title,
-    artistName,
-    artistHandle: 'artista',
-    artistId: `artist-${id}`,
-    artistQualifiedId: `audius:artist-${id}`,
-    artistUrl: 'https://audius.co/artista',
-    trackUrl: `https://audius.co/artista/${id}`,
-    artworkUrl: 'https://audius.co/images/cover.jpg',
-    durationSeconds: 200,
-    genre: null,
-    mood: null,
-    tags: null,
-    releaseDate: null,
-    license: null,
-    licensorName: null,
-    copyrightNotice: null,
-    producerCopyrightNotice: null,
-    attributionRemovalRequested: false,
-    attributionComplete: true,
-    playbackEligible: true,
-    playbackReason: 'ready',
-  } as AudiusTrackSearchResult;
+    artist,
+    streamUrl: `/api/music/home-tracks/stream?p=${encodeURIComponent(id)}`,
+    durationSeconds: 0,
+    artworkUrl: null,
+  };
 }
 
 function youtubeVideo(
@@ -119,19 +99,6 @@ const notice: YouTubeSearchNotice = {
   resetsAt: '2026-11-13T08:00:00.000Z',
 };
 
-function audiusResult(tracks: AudiusTrackSearchResult[]) {
-  return {
-    source: 'audius' as const,
-    outcome: tracks.length ? ('results' as const) : ('no_results' as const),
-    tracks,
-    artists: [],
-    playlists: [],
-    albums: [],
-    videos: [],
-    sourceStatus: { id: 'audius' },
-  };
-}
-
 function youtubeResult(
   videos: YouTubeVideoSearchResult[],
   overrides: { outcome?: string; youtube?: YouTubeSearchNotice } = {},
@@ -139,10 +106,6 @@ function youtubeResult(
   return {
     source: 'youtube' as const,
     outcome: overrides.outcome ?? (videos.length ? 'results' : 'no_results'),
-    tracks: [],
-    artists: [],
-    playlists: [],
-    albums: [],
     videos,
     sourceStatus: { id: 'youtube' },
     youtube: overrides.youtube ?? notice,
@@ -153,13 +116,7 @@ beforeEach(() => {
   mocks.getSession.mockReset().mockResolvedValue(null);
   mocks.getRateLimitIdentity.mockReset().mockReturnValue(`ip:${ip}`);
   mocks.enforceRateLimit.mockReset().mockResolvedValue(null);
-  mocks.searchMusic
-    .mockReset()
-    .mockImplementation(async (source: string) =>
-      source === 'audius'
-        ? audiusResult([audiusTrack('a1'), audiusTrack('a2')])
-        : youtubeResult([youtubeVideo('vvvvvvvvvvv')]),
-    );
+  mocks.searchMusic.mockReset().mockResolvedValue(youtubeResult([youtubeVideo('vvvvvvvvvvv')]));
   mocks.listStations
     .mockReset()
     .mockResolvedValue({ outcome: 'results', stations: [station('s1'), station('s2')] });
@@ -185,19 +142,19 @@ describe('GET /api/music/search-all', () => {
 
     expect(response.status).toBe(200);
     expect(body.youtubeRequested).toBe(true);
-    expect(mocks.searchMusic).toHaveBeenCalledWith('audius', 'ambient');
+    // La fonte rimossa non viene mai interrogata: una sola ricerca, quella YouTube.
+    expect(mocks.searchMusic).toHaveBeenCalledTimes(1);
     expect(mocks.searchMusic).toHaveBeenCalledWith('youtube', 'ambient', {
       youtubeIdentity: `ip:${ip}`,
     });
     expect(mocks.enforceRateLimit).toHaveBeenCalledWith('music.search', `ip:${ip}`);
     // Ogni fonte ha il suo stato.
-    expect(body.sources.audius.status).toBe('results');
     expect(body.sources.youtube.status).toBe('results');
     expect(body.sources.radio.status).toBe('results');
     expect(body.sources.podcasts.status).toBe('results');
     // L'elenco misto contiene voci di tutte le fonti.
     expect(new Set(body.results.map((item) => item.kind))).toEqual(
-      new Set(['audius', 'youtube', 'radio', 'podcast']),
+      new Set(['youtube', 'radio', 'podcast']),
     );
     expect(body.youtube).toEqual(notice);
     expect(response.headers.get('cache-control')).toContain('no-store');
@@ -209,9 +166,8 @@ describe('GET /api/music/search-all', () => {
 
     expect(body.youtubeRequested).toBe(false);
     expect(body.sources.youtube).toEqual({ status: 'skipped', videos: [] });
-    // searchMusic solo per Audius, mai per YouTube.
-    const sources = mocks.searchMusic.mock.calls.map(([source]) => source);
-    expect(sources).toEqual(['audius']);
+    // Mentre si digita searchMusic non parte affatto (YouTube è la sua unica fonte).
+    expect(mocks.searchMusic).not.toHaveBeenCalled();
     expect(body.results.some((item) => item.kind === 'youtube')).toBe(false);
     // Senza YouTube i dati sono pubblici: cache condivisa breve, non privata.
     expect(response.headers.get('cache-control')).toContain('s-maxage');
@@ -224,17 +180,14 @@ describe('GET /api/music/search-all', () => {
       limit: 'everyone',
       resetsAt: '2026-11-13T08:00:00.000Z',
     };
-    mocks.searchMusic.mockImplementation(async (source: string) =>
-      source === 'audius'
-        ? audiusResult([audiusTrack('a1')])
-        : youtubeResult([], { outcome: 'unavailable', youtube: quotaNotice }),
+    mocks.searchMusic.mockResolvedValue(
+      youtubeResult([], { outcome: 'unavailable', youtube: quotaNotice }),
     );
     const response = await request('ambient', true);
     const body = UnifiedSearchResponseSchema.parse(await response.json());
 
     expect(body.sources.youtube.status).toBe('unavailable');
     expect(body.youtube).toEqual(quotaNotice);
-    expect(body.sources.audius.status).toBe('results');
     expect(body.sources.radio.status).toBe('results');
     expect(body.sources.podcasts.status).toBe('results');
     // Mai in cache un "unavailable" YouTube.
@@ -250,13 +203,8 @@ describe('GET /api/music/search-all', () => {
       limit: 'everyone',
       resetsAt: '2026-11-13T08:00:00.000Z',
     };
-    mocks.searchMusic.mockImplementation(async (source: string) =>
-      source === 'audius'
-        ? audiusResult([])
-        : youtubeResult([youtubeVideo('sssssssssss')], {
-            outcome: 'results',
-            youtube: savedNotice,
-          }),
+    mocks.searchMusic.mockResolvedValue(
+      youtubeResult([youtubeVideo('sssssssssss')], { outcome: 'results', youtube: savedNotice }),
     );
     const body = UnifiedSearchResponseSchema.parse(await (await request('ambient', true)).json());
 
@@ -265,23 +213,28 @@ describe('GET /api/music/search-all', () => {
     expect(body.youtube).toEqual(savedNotice);
   });
 
-  it('deduplica lo stesso brano fra Audius e YouTube', async () => {
-    mocks.searchMusic.mockImplementation(async (source: string) =>
-      source === 'audius'
-        ? audiusResult([audiusTrack('a1', 'August 10', 'Khruangbin')])
-        : youtubeResult([
-            youtubeVideo('vvvvvvvvvvv', 'Khruangbin - August 10 (Official Audio)', 'Khruangbin'),
-          ]),
+  it('deduplica lo stesso brano fra catalogo Solco e YouTube', async () => {
+    mocks.searchFeaturedTracks.mockResolvedValue({
+      outcome: 'results',
+      tracks: [featuredTrack('Khruangbin - August 10.mp3', 'August 10', 'Khruangbin')],
+    });
+    mocks.searchMusic.mockResolvedValue(
+      youtubeResult([
+        youtubeVideo('vvvvvvvvvvv', 'Khruangbin - August 10 (Official Audio)', 'Khruangbin'),
+      ]),
     );
     mocks.listStations.mockResolvedValue({ outcome: 'no_results', stations: [] });
     mocks.searchPodcasts.mockResolvedValue({ outcome: 'no_results', podcasts: [] });
-    const body = UnifiedSearchResponseSchema.parse(await (await request('august 10', true)).json());
+    const body = UnifiedSearchResponseSchema.parse(
+      await (await request('august 10', true, true)).json(),
+    );
 
-    // Nell'elenco misto il brano appare una volta sola, come voce Audius con l'alternativa YouTube.
+    // Nell'elenco misto il brano appare una volta sola, come voce in evidenza con l'alternativa
+    // YouTube.
     expect(body.results).toHaveLength(1);
     const entry = body.results[0];
-    expect(entry?.kind).toBe('audius');
-    if (entry?.kind === 'audius') {
+    expect(entry?.kind).toBe('featured');
+    if (entry?.kind === 'featured') {
       expect(entry.youtubeAlternative?.videoId).toBe('vvvvvvvvvvv');
     }
     // La sezione YouTube elenca comunque il video (vista non mista).
@@ -289,20 +242,24 @@ describe('GET /api/music/search-all', () => {
   });
 
   it('ordina per rilevanza, con la priorità della fonte come spareggio', async () => {
-    mocks.searchMusic.mockImplementation(async (source: string) =>
-      source === 'audius'
-        ? audiusResult([audiusTrack('a1', 'Luna', 'Artista')])
-        : youtubeResult([youtubeVideo('yyyyyyyyyyy', 'Mezza luna', 'Canale')]),
+    mocks.searchFeaturedTracks.mockResolvedValue({
+      outcome: 'results',
+      tracks: [featuredTrack('Luna.mp3', 'Luna', null)],
+    });
+    mocks.searchMusic.mockResolvedValue(
+      youtubeResult([youtubeVideo('yyyyyyyyyyy', 'Mezza luna', 'Canale')]),
     );
     mocks.listStations.mockResolvedValue({ outcome: 'results', stations: [station('s1', 'Luna')] });
     mocks.searchPodcasts.mockResolvedValue({
       outcome: 'results',
       podcasts: [podcast('101', 'Luna park')],
     });
-    const body = UnifiedSearchResponseSchema.parse(await (await request('luna', true)).json());
+    const body = UnifiedSearchResponseSchema.parse(
+      await (await request('luna', true, true)).json(),
+    );
 
     expect(body.results.map((item) => item.key)).toEqual([
-      'audius:a1', // 100, priorità alta
+      'featured:Luna.mp3', // 100, priorità alta
       'radio:s1', // 100, priorità più bassa
       'podcast:101', // 70 (inizia con)
       'youtube:yyyyyyyyyyy', // 40 (contiene)
@@ -316,34 +273,22 @@ describe('GET /api/music/search-all', () => {
 
     expect(response.status).toBe(200);
     expect(body.sources.podcasts).toEqual({ status: 'unavailable', podcasts: [] });
-    expect(body.sources.audius.status).toBe('results');
     expect(body.sources.radio.status).toBe('results');
     expect(body.sources.youtube.status).toBe('results');
   });
 
   it('chiude una fonte oltre il suo tempo massimo senza aspettare le altre', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    mocks.searchMusic.mockImplementation((source: string) =>
-      source === 'audius'
-        ? new Promise(() => undefined)
-        : Promise.resolve(youtubeResult([youtubeVideo('vvvvvvvvvvv')])),
-    );
+    mocks.searchMusic.mockImplementation(() => new Promise(() => undefined));
     const pending = request('ambient', true);
-    await vi.advanceTimersByTimeAsync(12_000);
+    await vi.advanceTimersByTimeAsync(10_000);
     const response = await pending;
     const body = UnifiedSearchResponseSchema.parse(await response.json());
     vi.useRealTimers();
 
-    expect(body.sources.audius).toEqual({
-      status: 'unavailable',
-      tracks: [],
-      artists: [],
-      playlists: [],
-      albums: [],
-    });
+    expect(body.sources.youtube).toEqual({ status: 'unavailable', videos: [] });
     expect(body.sources.radio.status).toBe('results');
     expect(body.sources.podcasts.status).toBe('results');
-    expect(body.sources.youtube.status).toBe('results');
   });
 
   it('senza un’identità affidabile (sviluppo locale) non applica il limite', async () => {
@@ -362,7 +307,7 @@ describe('GET /api/music/search-all', () => {
 
     expect(mocks.searchFeaturedTracks).not.toHaveBeenCalled();
     expect(raw.sources.featured).toBeUndefined();
-    expect(Object.keys(raw.sources).sort()).toEqual(['audius', 'podcasts', 'radio', 'youtube']);
+    expect(Object.keys(raw.sources).sort()).toEqual(['podcasts', 'radio', 'youtube']);
   });
 
   it('con featured=1 aggiunge la fonte con il suo stato; in errore resta isolata', async () => {
@@ -380,13 +325,12 @@ describe('GET /api/music/search-all', () => {
       await (await GET(new Request(url, { headers: { 'x-real-ip': ip } }))).json(),
     );
     expect(failed.sources.featured).toEqual({ status: 'unavailable', tracks: [] });
-    expect(failed.sources.audius.status).toBe('results');
     expect(failed.sources.radio.status).toBe('results');
   });
 
   it('dichiara un limite di durata sopra il tempo massimo più lungo', async () => {
     const route = await import('@/app/api/music/search-all/route');
-    expect(route.maxDuration).toBeGreaterThan(12);
+    expect(route.maxDuration).toBeGreaterThan(10);
     expect(route.maxDuration).toBeLessThanOrEqual(60);
   });
 });

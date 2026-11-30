@@ -60,7 +60,7 @@ const PLAN_CACHE_MS = 7 * 24 * 60 * 60 * 1000;
 const ClaudePlan = z.object({
   intro: z.string().describe('One or two warm sentences in Italian about what you searched for'),
   youtubeQueries: z.array(z.string()).describe('At most 2 precise YouTube music searches'),
-  audioQueries: z.array(z.string()).describe('At most 2 short genre/mood searches for Audius'),
+  audioQueries: z.array(z.string()).describe('At most 2 short genre/mood searches for Jamendo'),
   radioTags: z.array(z.string()).describe('Up to 3 lowercase Radio Browser tags'),
   podcastQuery: z.string().nullable().describe('One podcast search, or null'),
   genres: z.array(z.string()).describe('Up to 4 slugs from the Solco genre list'),
@@ -132,7 +132,7 @@ const FREELLM_PLAN_INSTRUCTION = `Rispondi SOLO con un oggetto JSON con ESATTAME
 {
   "intro": "una o due frasi calorose in italiano su cosa hai cercato",
   "youtubeQueries": ["al massimo 2 ricerche musicali precise per YouTube"],
-  "audioQueries": ["al massimo 2 ricerche brevi di genere/atmosfera per Audius"],
+  "audioQueries": ["al massimo 2 ricerche brevi di genere/atmosfera per Jamendo"],
   "radioTags": ["fino a 3 tag minuscoli per Radio Browser"],
   "podcastQuery": "una ricerca podcast come stringa, oppure null",
   "genres": ["fino a 4 slug dall'elenco generi di Solco"]

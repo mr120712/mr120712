@@ -26,9 +26,11 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (url: string) => {
       const path = String(url);
-      if (path.includes('/api/music/search')) mocks.order.push('search');
-      const body = path.includes('source-status')
-        ? { sources: [{ id: 'audius', active: true }] }
+      // Controllo di disponibilità (?q=test) e ricerca del brano: stessa rotta, il catalogo Solco.
+      const sources = path.includes('/api/music/background-sources');
+      if (sources && !path.endsWith('?q=test')) mocks.order.push('search');
+      const body = sources
+        ? { featured: { status: 'empty', tracks: [], configured: true } }
         : { outcome: 'not_configured', tracks: [] };
       return new Response(JSON.stringify(body));
     }),

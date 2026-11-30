@@ -12,8 +12,8 @@ enum RepeatMode { none, all, one }
 
 /// Lettore audio dell'app. Usa just_audio con just_audio_background (background +
 /// comandi dalla schermata di blocco). Riproduce una coda di [PlayableItem]
-/// (Audius, radio live, episodi podcast) con avanti/indietro, shuffle,
-/// ripetizione e avanzamento automatico a fine brano.
+/// (brani in evidenza, radio live, episodi podcast, file scaricati) con
+/// avanti/indietro, shuffle, ripetizione e avanzamento automatico a fine brano.
 class PlayerController extends ChangeNotifier {
   PlayerController(this._api, {bool Function()? autoplayEnabled})
       // Il parametro resta pubblico (autoplayEnabled) e il campo privato: niente «this._autoplayEnabled».
@@ -62,11 +62,7 @@ class PlayerController extends ChangeNotifier {
   Stream<Duration?> get durationStream => _player.durationStream;
   Stream<PlayerState> get playerStateStream => _player.playerStateStream;
 
-  /// Riproduce una coda di brani Audius (scorciatoia usata dalle schermate del catalogo).
-  Future<void> playQueue(List<AudiusTrack> tracks, int startIndex) =>
-      playItems(tracks.map((t) => t.toPlayable()).toList(), startIndex);
-
-  /// Riproduce una coda di unità generiche (Audius, radio, podcast).
+  /// Riproduce una coda di unità generiche (brani in evidenza, radio, podcast, file scaricati).
   Future<void> playItems(List<PlayableItem> items, int startIndex) async {
     if (items.isEmpty) return;
     _original = List.unmodifiable(items);
@@ -272,22 +268,27 @@ class PlayerController extends ChangeNotifier {
   }
 
   /// Autoplay continuo: a coda finita, se l'impostazione è attiva e l'ultimo brano
-  /// è musica (non radio né podcast), aggiunge in coda brani popolari su Solco così
-  /// la riproduzione prosegue da sola, anche a schermo bloccato. Ritorna true se ha
-  /// aggiunto qualcosa. Il dedup per qualifiedId fa sì che la coda non cresca
-  /// all'infinito: quando tutte le tendenze sono già in coda, l'autoplay si ferma.
+  /// è un brano in evidenza (non radio, podcast né file scaricati), aggiunge in coda
+  /// gli altri brani in evidenza di Solco così la riproduzione prosegue da sola, anche
+  /// a schermo bloccato. Ritorna true se ha aggiunto qualcosa. Il dedup per qualifiedId
+  /// fa sì che la coda non cresca all'infinito: quando tutti i brani in evidenza sono
+  /// già in coda, l'autoplay si ferma.
   Future<bool> _maybeAutoplayMore() async {
     final item = current;
-    if (item == null || item.isLive) return false;
-    if (item.playbackMode != 'audius' && item.playbackMode != 'featured') return false;
+    if (item == null || item.isLive || item.isOffline) return false;
+    if (item.playbackMode != 'featured') return false;
     if (!(_autoplayEnabled?.call() ?? false)) return false;
     try {
-      final more = await _api.trending();
-      final existing = _queue.map((e) => e.qualifiedId).toSet();
-      final fresh = more
-          .map((t) => t.toPlayable())
-          .where((p) => !existing.contains(p.qualifiedId))
-          .toList();
+      final sections = await _api.featuredSections();
+      // Lo stesso brano può stare in più sezioni: `seen` lo tiene una volta sola.
+      final seen = _queue.map((e) => e.qualifiedId).toSet();
+      final fresh = <PlayableItem>[];
+      for (final section in sections) {
+        for (final track in section.items) {
+          final playable = track.toPlayable();
+          if (seen.add(playable.qualifiedId)) fresh.add(playable);
+        }
+      }
       if (fresh.isEmpty) return false;
       _queue = List.unmodifiable([..._queue, ...fresh]);
       _original = List.unmodifiable([..._original, ...fresh]);

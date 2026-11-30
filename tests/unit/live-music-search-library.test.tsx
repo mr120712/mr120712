@@ -1,11 +1,11 @@
-// @polsia:user-owned — ricerca veloce della Home: il gruppo «Dalla tua Libreria». Solo chi ha fatto
-// l'accesso fa la richiesta PRIVATA (/api/music/library/search), con lo stesso debounce e in
-// parallelo ad Audius; una risposta vecchia viene ignorata (e la richiesta annullata), un errore
-// nasconde solo quel gruppo, i gruppi restano a schermo finché non arriva la risposta nuova (le due
-// risposte entrano insieme, la prima aspetta l'altra al massimo ANSWER_GRACE_MS). Le raccolte aprono
-// la Libreria con il link diretto e i brani suonano con lo STESSO avvio della Libreria; tastiera
-// (frecce, Invio, Esc, voce evidenziata seguita per id) e conteggi per i lettori di schermo coprono
-// tutte le voci. Un prefisso già senza risultati nella Libreria non la richiede di nuovo.
+// @polsia:user-owned — ricerca veloce della Home: il gruppo «Dalla tua Libreria», l'unica fonte dei
+// suggerimenti. Solo chi ha fatto l'accesso fa la richiesta PRIVATA (/api/music/library/search),
+// dopo il debounce; una risposta vecchia viene ignorata (e la richiesta annullata), un errore
+// nasconde il gruppo, il gruppo resta a schermo finché non arriva la risposta nuova. Le raccolte
+// aprono la Libreria con il link diretto e i brani suonano con lo STESSO avvio della Libreria;
+// tastiera (frecce, Invio, Esc, voce evidenziata seguita per id) e conteggi per i lettori di
+// schermo coprono tutte le voci. Un prefisso già senza risultati non richiede di nuovo la Libreria.
+// Nessuna richiesta, mai, alla fonte rimossa (/api/music/search?source=audius).
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -42,39 +42,24 @@ vi.mock('@/components/custom/music/library-context', () => ({
 }));
 
 import { collectionQueue } from '@/components/custom/music/collection-tracks';
-import {
-  ANSWER_GRACE_MS,
-  LiveMusicSearch,
-  libraryKnownEmpty,
-} from '@/components/custom/music/live-music-search';
+import { LiveMusicSearch, libraryKnownEmpty } from '@/components/custom/music/live-music-search';
 import type { LibrarySearchResponse, LibrarySearchTrack } from '@/lib/contracts/library-search';
 import { LibrarySearchResponseSchema } from '@/lib/contracts/library-search';
 
-function audius(id: string, title: string) {
-  return {
-    provider: 'audius',
-    id,
-    qualifiedId: `audius:${id}`,
-    title,
-    artistName: `Artista ${title}`,
-    artistUrl: `https://audius.co/artista-${id}`,
-    trackUrl: `https://audius.co/artista-${id}/brano`,
-    artworkUrl: `https://audius.co/art-${id}.jpg`,
-    durationSeconds: 180,
-    playbackEligible: true,
-  };
-}
+/** Id di un brano importato (32 caratteri esadecimali). */
+const songId = (n: number) => String(n).repeat(32).slice(0, 32);
 
+/** Un brano importato salvato in una playlist: parte (lo si cerca su YouTube all'ascolto). */
 function savedTrack(n: number, overrides: Partial<LibrarySearchTrack> = {}): LibrarySearchTrack {
   return {
     id: `item-${n}`,
-    source: 'audius',
-    sourceId: `trk-${n}`,
+    source: 'song',
+    sourceId: songId(n),
     title: `Notte salvata ${n}`,
     creatorName: `Autore ${n}`,
-    artworkUrl: `https://audius.co/images/cover-${n}.jpg`,
-    sourceUrl: `https://audius.co/autore/notte-${n}`,
-    artistUrl: 'https://audius.co/autore',
+    artworkUrl: null,
+    sourceUrl: null,
+    artistUrl: null,
     durationSeconds: 200,
     collectionId: 'pl-2',
     collectionName: 'Notte in città',
@@ -84,9 +69,12 @@ function savedTrack(n: number, overrides: Partial<LibrarySearchTrack> = {}): Lib
   };
 }
 
-const covers = [1, 2, 3, 4].map((index) => `https://audius.co/images/cover-${index}.jpg`);
+const covers = [1, 2, 3, 4].map((index) => `https://covers.example/images/cover-${index}.jpg`);
 
-/** 3 raccolte (il menù ne mostra 2) e 5 brani: uno senza attribuzione completa (non parte). */
+/**
+ * 3 raccolte (il menù ne mostra 2) e 5 brani: il primo è di una fonte rimossa (resta nella
+ * Libreria ma non parte, quindi non diventa un suggerimento).
+ */
 const library: LibrarySearchResponse = {
   query: 'notte',
   collections: [
@@ -109,7 +97,7 @@ const library: LibrarySearchResponse = {
     { id: 'pl-9', name: 'Notte terza', kind: 'playlist', description: null, itemCount: 3, covers },
   ],
   tracks: [
-    savedTrack(1, { artistUrl: null, title: 'Notte incompleta' }),
+    savedTrack(1, { source: 'audius', sourceId: 'trk-old', title: 'Notte rimossa' }),
     savedTrack(2),
     savedTrack(3, {
       collectionId: 'fav-1',
@@ -120,8 +108,6 @@ const library: LibrarySearchResponse = {
     savedTrack(5, { title: 'Notte quinta' }),
   ],
 };
-
-const audiusResponse = { tracks: [audius('a', 'Primo'), audius('b', 'Secondo')] };
 
 type Handler = (url: string, init?: RequestInit) => unknown;
 
@@ -139,8 +125,7 @@ function serve(handler: Handler) {
 
 function defaultHandler(url: string) {
   if (url.startsWith('/api/music/library/search')) return library;
-  if (url.startsWith('/api/music/search')) return audiusResponse;
-  return null;
+  throw new Error(`richiesta inattesa: ${url}`);
 }
 
 function deferred<T>() {
@@ -189,14 +174,6 @@ async function settle() {
   });
 }
 
-/** Lascia scadere l'attesa della seconda risposta: la prima entra a schermo da sola. */
-async function passGrace() {
-  await act(async () => {
-    vi.advanceTimersByTime(ANSWER_GRACE_MS);
-  });
-  await settle();
-}
-
 /** Fa scattare il debounce (250 ms) e lascia risolvere le richieste. */
 async function flush() {
   await act(async () => {
@@ -211,8 +188,11 @@ function libraryCalls() {
   );
 }
 
-function audiusCalls() {
-  return mocks.apiFetch.mock.calls.filter(([url]) => String(url).startsWith('/api/music/search?'));
+/** Ogni richiesta che non è quella privata della Libreria (non deve essercene nessuna). */
+function otherCalls() {
+  return mocks.apiFetch.mock.calls
+    .map(([url]) => String(url))
+    .filter((url) => !url.startsWith('/api/music/library/search'));
 }
 
 function options() {
@@ -230,6 +210,13 @@ function status() {
   return container.querySelector('output')?.textContent ?? '';
 }
 
+function seeAllButton() {
+  return [...container.querySelectorAll('button')].find(
+    (button) =>
+      button.textContent?.startsWith('Vedi tutti') || button.textContent?.startsWith('Cerca “'),
+  ) as HTMLButtonElement | undefined;
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.currentTrack = null;
@@ -239,33 +226,37 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // In nessun test parte una richiesta diversa da quella della Libreria.
+  expect(otherCalls()).toEqual([]);
   for (const root of roots.splice(0)) act(() => root.unmount());
   container?.remove();
   vi.useRealTimers();
 });
 
 describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
-  it('senza accesso nessuna richiesta alla Libreria e nessun gruppo', async () => {
+  it('senza accesso nessuna richiesta e nessun gruppo: resta l’azione che apre la ricerca completa', async () => {
     mocks.signedIn = false;
     render();
     type('notte');
     await flush();
 
-    expect(libraryCalls()).toHaveLength(0);
-    expect(audiusCalls().map(([url]) => url)).toEqual(['/api/music/search?source=audius&q=notte']);
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
     expect(container.textContent).not.toContain('Dalla tua Libreria');
-    // Un solo gruppo: niente etichetta «Da Audius», i suggerimenti restano come prima.
-    expect(container.textContent).not.toContain('Da Audius');
+    expect(container.textContent).not.toMatch(/audius/i);
     expect(container.querySelector('[role="group"]')).toBeNull();
-    expect(options().map((option) => option.dataset.kind)).toEqual(['audius', 'audius']);
+    expect(options()).toEqual([]);
+    expect(status()).toBe('Nessun suggerimento. Premi Invio per la ricerca completa.');
+    const seeAll = seeAllButton();
+    expect(seeAll?.textContent).toBe('Cerca “notte” su Solco');
+    act(() => {
+      seeAll?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    });
+    expect(mocks.push).toHaveBeenCalledWith('/search?q=notte');
   });
 
-  it('con l’accesso le due richieste partono insieme dopo il debounce, la Libreria privata e mai in cache', async () => {
+  it('con l’accesso una sola richiesta, privata e mai in cache, dopo il debounce', async () => {
     const mine = deferred<unknown>();
-    const audiusAnswer = deferred<unknown>();
-    serve((url) =>
-      url.startsWith('/api/music/library/search') ? mine.promise : audiusAnswer.promise,
-    );
+    serve(() => mine.promise);
     render();
     type('notte');
 
@@ -278,42 +269,31 @@ describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
     await act(async () => {
       vi.advanceTimersByTime(100);
     });
-    // Entrambe in volo prima che una delle due risponda.
+    expect(mocks.apiFetch).toHaveBeenCalledTimes(1);
     expect(libraryCalls().map(([url]) => url)).toEqual(['/api/music/library/search?q=notte']);
-    expect(audiusCalls().map(([url]) => url)).toEqual(['/api/music/search?source=audius&q=notte']);
     const [, libraryInit] = libraryCalls()[0] ?? [];
     expect(libraryInit.signal).toBeInstanceOf(AbortSignal);
     expect(libraryInit.cache).toBe('no-store');
     expect(libraryInit.schema).toBe(LibrarySearchResponseSchema);
-    // L'URL pubblico e cacheabile di Audius non porta nulla della Libreria.
-    expect(String(audiusCalls()[0]?.[0])).not.toContain('library');
+    // In volo: lo spinner al posto della lente.
+    expect(container.querySelector('.lucide-search')).toBeNull();
 
-    // La Libreria risponde prima: aspetta Audius per poco, poi il gruppo compare da solo.
     await act(async () => mine.resolve(library));
     await settle();
-    expect(group('Dalla tua Libreria')).toBeUndefined();
-    await passGrace();
     expect(group('Dalla tua Libreria')).toBeTruthy();
     expect(input().getAttribute('aria-expanded')).toBe('true');
-
-    await act(async () => audiusAnswer.resolve(audiusResponse));
-    await settle();
-    expect(group('Da Audius')).toBeTruthy();
+    expect(container.querySelector('.lucide-search')).toBeTruthy();
   });
 
-  it('mostra al massimo 2 raccolte e 3 brani che possono partire, sopra i suggerimenti Audius', async () => {
+  it('mostra al massimo 2 raccolte e 3 brani che possono partire', async () => {
     render();
     type('notte');
     await flush();
 
     const libraryGroup = group('Dalla tua Libreria') as HTMLElement;
-    const audiusGroup = group('Da Audius') as HTMLElement;
     expect(libraryGroup).toBeTruthy();
-    expect(audiusGroup).toBeTruthy();
-    // Il gruppo della Libreria viene prima di quello di Audius nel menù.
-    expect(
-      libraryGroup.compareDocumentPosition(audiusGroup) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    // Un solo gruppo: nessun altro elenco di suggerimenti.
+    expect(container.querySelectorAll('[role="group"]')).toHaveLength(1);
 
     const collections = libraryGroup.querySelectorAll<HTMLElement>('[data-kind="collection"]');
     expect([...collections].map((option) => option.textContent)).toEqual([
@@ -326,24 +306,23 @@ describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
 
     const tracks = libraryGroup.querySelectorAll<HTMLElement>('[data-kind="library-track"]');
     expect([...tracks].map((option) => option.textContent)).toEqual([
-      'Notte salvata 2Autore 2 · in Notte in città',
-      'Notte salvata 3Autore 3 · in I miei cuori',
-      'Notte salvata 4Autore 4 · in Notte in città',
+      'N2Notte salvata 2Autore 2 · in Notte in città',
+      'N3Notte salvata 3Autore 3 · in I miei cuori',
+      'N4Notte salvata 4Autore 4 · in Notte in città',
     ]);
-    // Il brano senza attribuzione completa non diventa una voce che non fa nulla.
-    expect(container.textContent).not.toContain('Notte incompleta');
+    // Il brano di una fonte rimossa non diventa una voce che non fa nulla.
+    expect(container.textContent).not.toContain('Notte rimossa');
     expect(container.textContent).not.toContain('Notte quinta');
+    expect(options()).toHaveLength(5);
 
-    expect(audiusGroup.querySelectorAll('[data-kind="audius"]')).toHaveLength(2);
     expect(status()).toBe(
-      '5 risultati dalla tua Libreria e 2 brani da Audius. Usa le frecce su e giù per sceglierne uno.',
+      '5 risultati dalla tua Libreria. Usa le frecce su e giù per sceglierne uno.',
     );
     // «Vedi tutti» resta in fondo e porta alla ricerca completa (con la sezione della Libreria).
-    const seeAll = [...container.querySelectorAll('button')].find((button) =>
-      button.textContent?.startsWith('Vedi tutti'),
-    ) as HTMLButtonElement;
+    const seeAll = seeAllButton();
+    expect(seeAll?.textContent).toBe('Vedi tutti i risultati per “notte”');
     act(() => {
-      seeAll.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      seeAll?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     });
     expect(mocks.push).toHaveBeenCalledWith('/search?q=notte');
   });
@@ -371,14 +350,14 @@ describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
     });
     expect(mocks.playTrack).toHaveBeenCalledTimes(1);
     const [played, path, queue] = mocks.playTrack.mock.calls[0] ?? [];
-    expect(played.qualifiedId).toBe('audius:trk-3');
-    expect(path).toBe('/stream/audius:trk-3');
+    expect(played.qualifiedId).toBe(`song:${songId(3)}`);
+    expect(path).toBe(`/stream/song:${songId(3)}`);
     // Stessa conversione e stessa coda della Libreria: i brani mostrati, nell'ordine mostrato.
     expect(queue).toEqual(collectionQueue(library.tracks.slice(1, 4)));
   });
 
   it('sul brano già in riproduzione mette in pausa o riprende, come nella Libreria', async () => {
-    mocks.currentTrack = { qualifiedId: 'audius:trk-2' };
+    mocks.currentTrack = { qualifiedId: `song:${songId(2)}` };
     render();
     type('notte');
     await flush();
@@ -391,31 +370,25 @@ describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
     expect(mocks.playTrack).not.toHaveBeenCalled();
   });
 
-  it('ignora le risposte vecchie, annulla la richiesta precedente e non fa sfarfallare i gruppi', async () => {
+  it('ignora le risposte vecchie, annulla la richiesta precedente e non fa sfarfallare il gruppo', async () => {
     const rounds = new Map(
-      ['notte', 'notturno', 'notturna'].map((term) => [
-        term,
-        { mine: deferred<unknown>(), audius: deferred<unknown>() },
-      ]),
+      ['notte', 'notturno', 'notturna'].map((term) => [term, deferred<unknown>()]),
     );
     serve((url) => {
       const term = new URL(url, 'https://solco.test').searchParams.get('q') ?? '';
       const round = rounds.get(term);
       if (!round) throw new Error(`ricerca inattesa: ${term}`);
-      return url.startsWith('/api/music/library/search')
-        ? round.mine.promise
-        : round.audius.promise;
+      return round.promise;
     });
     const round = (term: string) => rounds.get(term) as NonNullable<ReturnType<typeof rounds.get>>;
     render();
 
-    // Prima ricerca: arriva solo la Libreria (Audius resta in volo).
     type('notte');
     await act(async () => {
       vi.advanceTimersByTime(300);
     });
-    await act(async () => round('notte').mine.resolve(library));
-    await passGrace();
+    await act(async () => round('notte').resolve(library));
+    await settle();
     expect(group('Dalla tua Libreria')).toBeTruthy();
 
     // Seconda ricerca: finché la risposta nuova non arriva, il gruppo già a schermo resta.
@@ -440,10 +413,10 @@ describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
     const signals = libraryCalls().map(([, init]) => init.signal as AbortSignal);
     expect(signals.map((signal) => signal.aborted)).toEqual([false, true, false]);
     expect(group('Dalla tua Libreria')).toBeTruthy();
-    // Spinner acceso finché le richieste della ricerca attuale sono in volo.
+    // Spinner acceso finché la richiesta della ricerca attuale è in volo.
     expect(container.querySelector('.lucide-search')).toBeNull();
 
-    // La risposta nuova sostituisce i gruppi…
+    // La risposta nuova sostituisce il gruppo…
     const fresh: LibrarySearchResponse = {
       query: 'notturna',
       collections: [
@@ -458,33 +431,21 @@ describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
       ],
       tracks: [],
     };
-    await act(async () => round('notturna').mine.resolve(fresh));
-    await act(async () =>
-      round('notturna').audius.resolve({ tracks: [audius('n', 'Notturno op. 9')] }),
-    );
+    await act(async () => round('notturna').resolve(fresh));
     await settle();
-    // …e quelle vecchie, arrivate dopo, vengono ignorate.
-    await act(async () => round('notte').audius.resolve(audiusResponse));
-    await act(async () => round('notturno').mine.resolve(library));
-    await act(async () => round('notturno').audius.resolve(audiusResponse));
+    // …e quella vecchia, arrivata dopo, viene ignorata.
+    await act(async () => round('notturno').resolve(library));
     await settle();
 
-    expect(options().map((option) => option.textContent)).toEqual([
-      'NNotturnaPlaylist · 2 brani',
-      'Notturno op. 9Artista Notturno op. 9',
-    ]);
-    expect(container.textContent).not.toContain('Primo');
+    expect(options().map((option) => option.textContent)).toEqual(['NNotturnaPlaylist · 2 brani']);
     expect(container.textContent).not.toContain('Notte in città');
-    // Tutte le risposte sono arrivate: niente spinner rimasto acceso.
+    // La risposta è arrivata: niente spinner rimasto acceso.
     expect(container.querySelector('.lucide-search')).toBeTruthy();
   });
 
-  it('un errore della Libreria (401/429) nasconde solo il suo gruppo: Audius resta', async () => {
-    serve((url) => {
-      if (url.startsWith('/api/music/library/search')) {
-        throw new Error('apiFetch /api/music/library/search failed (429)');
-      }
-      return audiusResponse;
+  it('un errore della Libreria (401/429) nasconde il gruppo in silenzio', async () => {
+    serve(() => {
+      throw new Error('apiFetch /api/music/library/search failed (429)');
     });
     render();
     type('notte');
@@ -492,19 +453,16 @@ describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
 
     expect(libraryCalls()).toHaveLength(1);
     expect(container.textContent).not.toContain('Dalla tua Libreria');
-    expect(container.textContent).not.toContain('Da Audius');
-    expect(options().map((option) => option.dataset.kind)).toEqual(['audius', 'audius']);
-    expect(status()).toBe('2 brani da Audius. Usa le frecce su e giù per sceglierne uno.');
+    expect(options()).toEqual([]);
+    expect(status()).toBe('Nessun suggerimento. Premi Invio per la ricerca completa.');
+    expect(container.querySelector('.lucide-search')).toBeTruthy();
   });
 
   it('un errore dopo una risposta riuscita toglie il gruppo vecchio', async () => {
     let failLibrary = false;
-    serve((url) => {
-      if (url.startsWith('/api/music/library/search')) {
-        if (failLibrary) throw new Error('apiFetch /api/music/library/search failed (401)');
-        return library;
-      }
-      return audiusResponse;
+    serve(() => {
+      if (failLibrary) throw new Error('apiFetch /api/music/library/search failed (401)');
+      return library;
     });
     render();
     type('notte');
@@ -515,10 +473,10 @@ describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
     type('notti');
     await flush();
     expect(group('Dalla tua Libreria')).toBeUndefined();
-    expect(options().map((option) => option.dataset.kind)).toEqual(['audius', 'audius']);
+    expect(options()).toEqual([]);
   });
 
-  it('le frecce percorrono Libreria e Audius nell’ordine visivo (aria-activedescendant)', async () => {
+  it('le frecce percorrono le voci nell’ordine visivo (aria-activedescendant)', async () => {
     render();
     type('notte');
     await flush();
@@ -530,8 +488,6 @@ describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
       'library-track',
       'library-track',
       'library-track',
-      'audius',
-      'audius',
     ]);
     // Il combobox controlla il listbox; le voci non entrano nel giro del Tab.
     const listbox = container.querySelector('[role="listbox"]') as HTMLElement;
@@ -565,11 +521,11 @@ describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
       type('notte');
       await flush();
 
-      const audiusOption = options().at(-1) as HTMLElement;
+      const last = options().at(-1) as HTMLElement;
       act(() => {
-        audiusOption.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        last.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
       });
-      expect(input().getAttribute('aria-activedescendant')).toBe(audiusOption.id);
+      expect(input().getAttribute('aria-activedescendant')).toBe(last.id);
       expect(scrollIntoView).not.toHaveBeenCalled();
 
       key('ArrowDown');
@@ -599,28 +555,11 @@ describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
     type('notte');
     await flush();
 
-    key('ArrowDown');
-    key('ArrowDown');
-    key('ArrowDown');
+    for (let step = 0; step < 3; step += 1) key('ArrowDown');
     key('Enter');
+    expect(mocks.playTrack).toHaveBeenCalledTimes(1);
+    expect(mocks.playTrack.mock.calls[0]?.[0].qualifiedId).toBe(`song:${songId(2)}`);
     expect(mocks.push).not.toHaveBeenCalled();
-    expect(mocks.playTrack).toHaveBeenCalledTimes(1);
-    const [played, path] = mocks.playTrack.mock.calls[0] ?? [];
-    expect(played.qualifiedId).toBe('audius:trk-2');
-    expect(path).toBe('/stream/audius:trk-2');
-  });
-
-  it('Invio su un suggerimento Audius lo riproduce come prima', async () => {
-    render();
-    type('notte');
-    await flush();
-
-    for (let step = 0; step < 6; step += 1) key('ArrowDown');
-    key('Enter');
-    expect(mocks.playTrack).toHaveBeenCalledTimes(1);
-    const [played, path] = mocks.playTrack.mock.calls[0] ?? [];
-    expect(played.qualifiedId).toBe('audius:a');
-    expect(path).toBe('/api/music/audius/tracks/a/stream');
   });
 
   it('Invio senza voce evidenziata apre la ricerca completa', async () => {
@@ -628,202 +567,48 @@ describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
     type('notte');
     await flush();
 
-    const form = container.querySelector('form') as HTMLFormElement;
+    key('Enter');
     act(() => {
-      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      container
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
     expect(mocks.push).toHaveBeenCalledWith('/search?q=notte');
+    expect(mocks.playTrack).not.toHaveBeenCalled();
   });
 
   it('Esc chiude il menù', async () => {
     render();
     type('notte');
     await flush();
-    key('ArrowDown');
     expect(container.querySelector('[role="listbox"]')).toBeTruthy();
 
+    key('ArrowDown');
     key('Escape');
     expect(container.querySelector('[role="listbox"]')).toBeNull();
-    expect(input().getAttribute('aria-expanded')).toBe('false');
     expect(input().hasAttribute('aria-activedescendant')).toBe(false);
   });
 
   it('svuotando il campo il gruppo sparisce e una risposta in volo viene annullata', async () => {
     const mine = deferred<unknown>();
-    serve((url) => (url.startsWith('/api/music/library/search') ? mine.promise : audiusResponse));
+    serve(() => mine.promise);
     render();
     type('notte');
-    await flush();
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+    const signal = libraryCalls()[0]?.[1].signal as AbortSignal;
+    expect(signal.aborted).toBe(false);
 
     type('n');
-    const [, init] = libraryCalls()[0] ?? [];
-    expect((init.signal as AbortSignal).aborted).toBe(true);
+    expect(signal.aborted).toBe(true);
     await act(async () => mine.resolve(library));
     await settle();
     expect(container.textContent).not.toContain('Dalla tua Libreria');
     expect(container.querySelector('[role="listbox"]')).toBeNull();
   });
 
-  it('uscendo dall’account il gruppo della Libreria sparisce', async () => {
-    const { root } = render();
-    type('notte');
-    await flush();
-    expect(group('Dalla tua Libreria')).toBeTruthy();
-
-    mocks.signedIn = false;
-    act(() => root.render(<LiveMusicSearch />));
-    expect(group('Dalla tua Libreria')).toBeUndefined();
-    expect(options().map((option) => option.dataset.kind)).toEqual(['audius', 'audius']);
-
-    // E le ricerche successive non chiedono più la Libreria.
-    type('notti');
-    await flush();
-    expect(libraryCalls()).toHaveLength(1);
-  });
-
-  describe('la voce evidenziata resta quella scelta quando arriva l’altra risposta', () => {
-    const emptyLibrary: LibrarySearchResponse = { query: 'notte', collections: [], tracks: [] };
-
-    function twoAnswers() {
-      const mine = deferred<unknown>();
-      const audiusAnswer = deferred<unknown>();
-      serve((url) =>
-        url.startsWith('/api/music/library/search') ? mine.promise : audiusAnswer.promise,
-      );
-      return { mine, audiusAnswer };
-    }
-
-    it.each([
-      ['vuota (nulla cambia a schermo)', emptyLibrary],
-      ['con risultati (il gruppo compare sopra)', library],
-    ])(
-      'Audius prima, poi la Libreria %s: Invio riproduce il suggerimento evidenziato',
-      async (_, mineValue) => {
-        const { mine, audiusAnswer } = twoAnswers();
-        render();
-        type('notte');
-        await act(async () => {
-          vi.advanceTimersByTime(300);
-        });
-        await act(async () => audiusAnswer.resolve(audiusResponse));
-        await settle();
-        // Audius aspetta la Libreria per poco: nessuna voce finché l'attesa non scade.
-        expect(options()).toHaveLength(0);
-        await passGrace();
-        expect(options().map((option) => option.dataset.kind)).toEqual(['audius', 'audius']);
-
-        key('ArrowDown');
-        const highlighted = input().getAttribute('aria-activedescendant') ?? '';
-        expect(highlighted).toMatch(/-opt-a$/);
-
-        await act(async () => mine.resolve(mineValue));
-        await settle();
-        expect(input().getAttribute('aria-activedescendant')).toBe(highlighted);
-        const selected = options().filter(
-          (option) => option.getAttribute('aria-selected') === 'true',
-        );
-        expect(selected.map((option) => option.id)).toEqual([highlighted]);
-
-        key('Enter');
-        expect(mocks.push).not.toHaveBeenCalled();
-        expect(mocks.playTrack).toHaveBeenCalledTimes(1);
-        expect(mocks.playTrack.mock.calls[0]?.[0].qualifiedId).toBe('audius:a');
-      },
-    );
-
-    it('Libreria prima, poi Audius senza brani: Invio apre la raccolta evidenziata', async () => {
-      const { mine, audiusAnswer } = twoAnswers();
-      render();
-      type('notte');
-      await act(async () => {
-        vi.advanceTimersByTime(300);
-      });
-      await act(async () => mine.resolve(library));
-      await passGrace();
-
-      key('ArrowDown');
-      const highlighted = input().getAttribute('aria-activedescendant') ?? '';
-      expect(highlighted).toMatch(/-col-pl-2$/);
-
-      await act(async () => audiusAnswer.resolve({ tracks: [] }));
-      await settle();
-      expect(input().getAttribute('aria-activedescendant')).toBe(highlighted);
-
-      key('Enter');
-      expect(mocks.push).toHaveBeenCalledTimes(1);
-      expect(mocks.push).toHaveBeenCalledWith('/library?playlist=pl-2');
-      expect(mocks.playTrack).not.toHaveBeenCalled();
-    });
-
-    it('una voce che sparisce con la risposta nuova non resta evidenziata', async () => {
-      render();
-      type('notte');
-      await flush();
-      // Evidenzia una voce della ricerca precedente, poi la risposta nuova non la contiene più.
-      serve((url) =>
-        url.startsWith('/api/music/library/search')
-          ? emptyLibrary
-          : { tracks: [audius('n', 'Notturno')] },
-      );
-      type('notturno');
-      key('ArrowDown');
-      expect(input().getAttribute('aria-activedescendant')).toMatch(/-col-pl-2$/);
-      await flush();
-      expect(input().hasAttribute('aria-activedescendant')).toBe(false);
-      key('Enter');
-      expect(mocks.push).not.toHaveBeenCalled();
-      expect(mocks.playTrack).not.toHaveBeenCalled();
-    });
-  });
-
-  it('le due risposte entrano insieme: il menù non cambia a metà fra i gruppi', async () => {
-    render();
-    type('notte');
-    await flush();
-    const before = options().map((option) => option.textContent);
-    expect(before).toHaveLength(7);
-
-    const mine = deferred<unknown>();
-    const audiusAnswer = deferred<unknown>();
-    serve((url) =>
-      url.startsWith('/api/music/library/search') ? mine.promise : audiusAnswer.promise,
-    );
-    type('notturno');
-    await act(async () => {
-      vi.advanceTimersByTime(300);
-    });
-    // Audius risponde per primo: finché la Libreria non risponde, il menù resta quello di prima.
-    await act(async () => audiusAnswer.resolve({ tracks: [audius('n', 'Notturno op. 9')] }));
-    await settle();
-    expect(options().map((option) => option.textContent)).toEqual(before);
-
-    await act(async () =>
-      mine.resolve({
-        query: 'notturno',
-        collections: [
-          {
-            id: 'pl-7',
-            name: 'Notturno',
-            kind: 'playlist',
-            description: null,
-            itemCount: 2,
-            covers,
-          },
-        ],
-        tracks: [],
-      }),
-    );
-    await settle();
-    expect(options().map((option) => option.textContent)).toEqual([
-      'NotturnoPlaylist · 2 brani',
-      'Notturno op. 9Artista Notturno op. 9',
-    ]);
-    // L'attesa scaduta più tardi non cambia più nulla.
-    await passGrace();
-    expect(options()).toHaveLength(2);
-  });
-
-  it('uscendo dall’account la voce evidenziata non scivola su un suggerimento Audius', async () => {
+  it('uscendo dall’account il gruppo della Libreria sparisce, con la voce evidenziata', async () => {
     const { root } = render();
     type('notte');
     await flush();
@@ -832,15 +617,35 @@ describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
 
     mocks.signedIn = false;
     act(() => root.render(<LiveMusicSearch />));
-    expect(options().map((option) => option.dataset.kind)).toEqual(['audius', 'audius']);
+    expect(group('Dalla tua Libreria')).toBeUndefined();
+    expect(options()).toEqual([]);
     expect(input().hasAttribute('aria-activedescendant')).toBe(false);
     key('Enter');
     expect(mocks.playTrack).not.toHaveBeenCalled();
-    expect(mocks.push).not.toHaveBeenCalled();
 
-    // Le frecce ripartono dalla prima voce rimasta.
+    // Una nuova ricerca, senza sessione, non chiede più nulla.
+    const before = mocks.apiFetch.mock.calls.length;
+    type('notti');
+    await flush();
+    expect(mocks.apiFetch.mock.calls.length).toBe(before);
+  });
+
+  it('una voce che sparisce con la risposta nuova non resta evidenziata', async () => {
+    let answer: LibrarySearchResponse = library;
+    serve(() => answer);
+    render();
+    type('notte');
+    await flush();
     key('ArrowDown');
-    expect(input().getAttribute('aria-activedescendant')).toMatch(/-opt-a$/);
+    expect(input().getAttribute('aria-activedescendant')).toMatch(/-col-pl-2$/);
+
+    answer = { query: 'notti', collections: [library.collections[1] as never], tracks: [] };
+    type('notti');
+    await flush();
+    expect(options().map((option) => option.textContent)).toEqual([
+      'I miei cuoriPreferiti · 1 brano',
+    ]);
+    expect(input().hasAttribute('aria-activedescendant')).toBe(false);
   });
 
   describe('un prefisso già senza risultati non richiede di nuovo la Libreria', () => {
@@ -856,11 +661,8 @@ describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
 
     it('niente richiesta per le estensioni, di nuovo per un termine diverso o dopo aver svuotato', async () => {
       serve((url) => {
-        if (url.startsWith('/api/music/library/search')) {
-          const q = new URL(url, 'https://solco.test').searchParams.get('q') ?? '';
-          return q === 'xy' ? library : { query: q, collections: [], tracks: [] };
-        }
-        return audiusResponse;
+        const q = new URL(url, 'https://solco.test').searchParams.get('q') ?? '';
+        return q === 'xy' ? library : { query: q, collections: [], tracks: [] };
       });
       const libraryTerms = () =>
         libraryCalls().map(([url]) =>
@@ -872,12 +674,11 @@ describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
       await flush();
       expect(libraryTerms()).toEqual(['xyz']);
 
-      // «xyzw» contiene «xyz»: la Libreria non può avere risultati, Audius sì.
+      // «xyzw» contiene «xyz»: la Libreria non può avere risultati, nessuna richiesta.
       type('xyzw');
       await flush();
       expect(libraryTerms()).toEqual(['xyz']);
-      expect(audiusCalls()).toHaveLength(2);
-      expect(options().map((option) => option.dataset.kind)).toEqual(['audius', 'audius']);
+      expect(options()).toEqual([]);
 
       // Un termine che non è un'estensione si richiede (e qui ha risultati).
       type('xy');
@@ -890,7 +691,6 @@ describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
       await flush();
       expect(libraryTerms()).toEqual(['xyz', 'xy']);
       expect(group('Dalla tua Libreria')).toBeUndefined();
-      expect(options().map((option) => option.dataset.kind)).toEqual(['audius', 'audius']);
 
       // Svuotando il campo si ricomincia da capo.
       type('x');
@@ -901,12 +701,9 @@ describe('LiveMusicSearch: «Dalla tua Libreria»', () => {
 
     it('un prefisso con risultati o con errore non salta la richiesta', async () => {
       let fail = true;
-      serve((url) => {
-        if (url.startsWith('/api/music/library/search')) {
-          if (fail) throw new Error('apiFetch /api/music/library/search failed (429)');
-          return library;
-        }
-        return audiusResponse;
+      serve(() => {
+        if (fail) throw new Error('apiFetch /api/music/library/search failed (429)');
+        return library;
       });
       render();
       type('notte');

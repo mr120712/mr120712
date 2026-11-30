@@ -1,10 +1,12 @@
 // @polsia:user-owned — attribuzione di un brano SCARICATO ("Scarica il permesso") nella riga di «La
 // tua musica» in Libreria: è l'UNICO posto in cui titolare e licenza si vedono (il player mostra la
-// fonte del brano, non i suoi crediti). Per un brano Audius mostra copyright, la Audius Open Music
-// License (OML §1.5) e il link al brano; per un episodio podcast mostra lo show e il credito; per la
+// fonte del brano, non i suoi crediti). Per un episodio podcast mostra lo show e il credito; per la
 // copia offline di un brano in evidenza il titolare e, per le Creative Commons, la licenza con il
-// link al suo testo. Per i file locali non compare nulla (nessuna attribuzione). I link si aprono in
-// una nuova scheda, in modo sicuro.
+// link al suo testo. Per una copia scaricata in passato da una fonte che Solco non offre più
+// ('audius-download') mostra l'attribuzione salvata con il file (copyright, licenza, link alla
+// pagina del brano), come chiede la sua licenza: nessuna richiesta di rete, solo link da toccare.
+// Per i file locali non compare nulla (nessuna attribuzione). I link si aprono in una nuova scheda,
+// in modo sicuro.
 import type { LocalTrackAttribution, LocalTrackSource } from '@/lib/local-music';
 import styles from './downloaded-track-credit.module.css';
 
@@ -15,13 +17,13 @@ import styles from './downloaded-track-credit.module.css';
  */
 export type CreditSource = LocalTrackSource;
 
-/** Testo accanto al link al brano/episodio, in base alla fonte (mai «Audius» per un'altra fonte). */
+/** Testo accanto al link al brano/episodio, in base alla fonte. */
 function sourceLinkLabel(source: CreditSource): string {
   switch (source) {
     case 'featured-download':
       return 'Brano su Solco';
     case 'audius-download':
-      return 'Brano su Audius';
+      return 'Pagina originale del brano';
     case 'podcast-download':
       return 'Episodio originale';
     default:

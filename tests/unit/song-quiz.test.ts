@@ -57,7 +57,7 @@ describe('songQuizUrl e songQuizFromParams', () => {
     expect(link.origin).toBe(BASE);
     expect(link.pathname).toBe('/quiz');
     expect([...link.searchParams.keys()]).toEqual(['c']);
-    expect(quizOf(String(url))).toEqual({ title, artist, audiusId: null });
+    expect(quizOf(String(url))).toEqual({ title, artist });
   });
 
   it('il codice è "1." + base64url (senza "=") di titolo, U+001F, artista', () => {
@@ -67,20 +67,14 @@ describe('songQuizUrl e songQuizFromParams', () => {
     expect(code).toMatch(/^1\.[A-Za-z0-9_-]+$/);
   });
 
-  it('brano Audius: &au=<id> dopo il codice; un id non valido non entra nel link', () => {
-    const url = String(
-      songQuizUrl({ title: 'Luci basse', artist: 'Artista Audius', audiusId: TRACK_ID }, BASE),
-    );
-    expect([...new URL(url).searchParams.keys()]).toEqual(['c', 'au']);
-    expect(quizOf(url)).toEqual({
-      title: 'Luci basse',
-      artist: 'Artista Audius',
-      audiusId: TRACK_ID,
-    });
-    const bad = String(
-      songQuizUrl({ title: 'Luci basse', artist: 'Artista', audiusId: 'playlist:x' }, BASE),
-    );
-    expect(new URL(bad).searchParams.has('au')).toBe(false);
+  it('un vecchio link con &au=<id> (fonte rimossa) apre lo stesso quiz: l’id viene ignorato', () => {
+    const url = String(songQuizUrl({ title: 'Luci basse', artist: 'Artista Uno' }, BASE));
+    expect([...new URL(url).searchParams.keys()]).toEqual(['c']);
+    const legacy = `${url}&au=${TRACK_ID}`;
+    expect(quizOf(legacy)).toEqual({ title: 'Luci basse', artist: 'Artista Uno' });
+    // Il link ricostruito e la scheda non portano più l'id.
+    expect(quizPagePath(quizOf(legacy))).toBe(url.slice(BASE.length));
+    expect(quizShareImagePath(legacy)).toBe('/quiz/anteprima.jpg?t=Luci%20basse');
   });
 
   it('testo pulito come i link condivisi: spazi, indirizzi web e caratteri di controllo', () => {
@@ -93,7 +87,7 @@ describe('songQuizUrl e songQuizFromParams', () => {
         BASE,
       ),
     );
-    expect(quizOf(url)).toEqual({ title: 'Notte chiara', artist: 'Artista Uno', audiusId: null });
+    expect(quizOf(url)).toEqual({ title: 'Notte chiara', artist: 'Artista Uno' });
   });
 
   it('senza titolo o senza artista (anche dopo la pulizia) non c’è quiz', () => {
@@ -107,14 +101,12 @@ describe('songQuizUrl e songQuizFromParams', () => {
   it('resta sotto il limite: si accorcia il titolo, mai l’artista', () => {
     const title = '😀'.repeat(200);
     const artist = '🎸'.repeat(200);
-    const id = 'A'.repeat(128);
-    const url = String(songQuizUrl({ title, artist, audiusId: id }, BASE));
+    const url = String(songQuizUrl({ title, artist }, BASE));
     expect(url.length).toBeLessThanOrEqual(SONG_SHARE_URL_MAX);
     const code = new URL(url).searchParams.get('c') ?? '';
     expect(code.length).toBeLessThanOrEqual(QUIZ_CODE_MAX);
     const quiz = quizOf(url);
     expect(quiz?.artist).toBe(shareCardText(artist, 'artist'));
-    expect(quiz?.audiusId).toBe(id);
     expect(shareCardText(title, 'title').startsWith(quiz?.title ?? 'x')).toBe(true);
     expect(quiz?.title.length).toBeGreaterThan(0);
 
@@ -132,7 +124,6 @@ describe('songQuizUrl e songQuizFromParams', () => {
     expect(songQuizFromParams({ c: [first, rawCode('Due\u001FSecondo')] })).toEqual({
       title: 'Uno',
       artist: 'Primo',
-      audiusId: null,
     });
   });
 });
@@ -195,16 +186,16 @@ describe('codici rovinati: sempre null, mai un errore', () => {
 });
 
 describe('la risposta non si vede mai prima di girare la carta', () => {
-  const cases: Array<[string, string, string | null]> = [
-    ['Grande grande grande', 'Mina Mazzini', null],
-    ['Luci basse', 'Artista Audius', TRACK_ID],
-    ['夜に駆ける', 'YOASOBI', null],
-    ['أنا لحبيبي', 'فيروز', null],
-    ['Help!', 'The Beatles', 'Ab_-9'],
+  const cases: Array<[string, string]> = [
+    ['Grande grande grande', 'Mina Mazzini'],
+    ['Luci basse', 'Artista Uno'],
+    ['夜に駆ける', 'YOASOBI'],
+    ['أنا لحبيبي', 'فيروز'],
+    ['Help!', 'The Beatles'],
   ];
 
-  it.each(cases)('%s · %s', (title, artist, audiusId) => {
-    const url = String(songQuizUrl({ title, artist, audiusId }, BASE));
+  it.each(cases)('%s · %s', (title, artist) => {
+    const url = String(songQuizUrl({ title, artist }, BASE));
     const visible = [
       url,
       decodeURIComponent(url),
@@ -223,13 +214,9 @@ describe('la risposta non si vede mai prima di girare la carta', () => {
     expect(quizPageTitle(title)).toBe(`Quiz: chi interpreta «${title}»?`);
   });
 
-  it('l’immagine porta solo il titolo o solo l’id Audius', () => {
+  it('l’immagine porta solo il titolo', () => {
     const plain = String(songQuizUrl({ title: 'Notte chiara', artist: 'Artista Uno' }, BASE));
     expect(quizShareImagePath(plain)).toBe('/quiz/anteprima.jpg?t=Notte%20chiara');
-    const audius = String(
-      songQuizUrl({ title: 'Luci basse', artist: 'Artista Audius', audiusId: TRACK_ID }, BASE),
-    );
-    expect(quizShareImagePath(audius)).toBe(`/quiz/anteprima.jpg?au=${TRACK_ID}`);
   });
 
   it('testo di ripiego senza titolo', () => {
@@ -237,12 +224,11 @@ describe('la risposta non si vede mai prima di girare la carta', () => {
   });
 });
 
-describe('titolo che contiene l’artista (molti upload Audius e Jamendo)', () => {
+describe('titolo che contiene l’artista (molti upload, es. Jamendo)', () => {
   it('«Artista - Titolo»: la parte con l’artista si toglie dalla domanda', () => {
     const song = {
       title: 'Skrillex - Bangarang (feat. Sirah)',
       artist: 'Skrillex',
-      audiusId: 'Ab1',
     };
     const share = songQuizShare(song, BASE);
     expect(share).not.toBeNull();
@@ -253,10 +239,9 @@ describe('titolo che contiene l’artista (molti upload Audius e Jamendo)', () =
     expect(quizOf(String(share?.url))).toEqual({
       title: 'Bangarang (feat. Sirah)',
       artist: 'Skrillex',
-      audiusId: 'Ab1',
     });
-    // Senza id Audius l'immagine porta il titolo: anche lì senza l'artista.
-    const plain = songQuizShare({ ...song, audiusId: null }, BASE);
+    // L'immagine porta il titolo: anche lì senza l'artista.
+    const plain = songQuizShare(song, BASE);
     expect(plain?.imageUrl).toBe('/quiz/anteprima.jpg?t=Bangarang%20%28feat.%20Sirah%29');
     for (const text of [
       share?.text,
@@ -330,9 +315,7 @@ describe('titolo che contiene l’artista (molti upload Audius e Jamendo)', () =
 
 describe('og:url della pagina del quiz', () => {
   it('il percorso del link ricostruito dal quiz letto, o /quiz', () => {
-    const url = String(
-      songQuizUrl({ title: 'Luci basse', artist: 'Artista', audiusId: TRACK_ID }, BASE),
-    );
+    const url = String(songQuizUrl({ title: 'Luci basse', artist: 'Artista' }, BASE));
     expect(quizPagePath(quizOf(url))).toBe(url.slice(BASE.length));
     expect(quizPagePath(null)).toBe('/quiz');
   });
@@ -340,13 +323,13 @@ describe('og:url della pagina del quiz', () => {
 
 describe('indirizzo canonico della scheda', () => {
   it('stessa scheda dal menu di condivisione e dalla pagina', () => {
-    for (const [title, artist, audiusId] of [
-      ['  Help!  (Remastered) ', 'The   Beatles', null],
-      [`${'Ж'.repeat(119)}😀😀`, 'Ω'.repeat(90), null],
-      ['Brano www.evil.example', 'Artista', null],
-      ['Luci basse', 'Artista', TRACK_ID],
+    for (const [title, artist] of [
+      ['  Help!  (Remastered) ', 'The   Beatles'],
+      [`${'Ж'.repeat(119)}😀😀`, 'Ω'.repeat(90)],
+      ['Brano www.evil.example', 'Artista'],
+      ['Luci basse', 'Artista'],
     ] as const) {
-      const url = String(songQuizUrl({ title, artist, audiusId }, BASE));
+      const url = String(songQuizUrl({ title, artist }, BASE));
       expect(quizShareImagePath(url), title).toBe(quizPreviewImagePath(quizOf(url)));
     }
   });
@@ -368,10 +351,10 @@ describe('indirizzo canonico della scheda', () => {
         path,
       );
     }
-    const audius = quizPreviewImagePath({ title: 'ignorato', audiusId: TRACK_ID });
-    expect(audius).toBe(`/quiz/anteprima.jpg?au=${TRACK_ID}`);
+    // Un vecchio indirizzo con ?au=<id> (fonte rimossa): l'id non conta, vale solo il titolo.
+    expect(quizImageFromParams({ au: TRACK_ID })).toBeNull();
     expect(quizPreviewImagePath(quizImageFromParams({ au: TRACK_ID, t: 'Altro titolo' }))).toBe(
-      audius,
+      '/quiz/anteprima.jpg?t=Altro%20titolo',
     );
   });
 
@@ -380,7 +363,6 @@ describe('indirizzo canonico della scheda', () => {
     expect(quizPreviewImagePath({ title: '   ' })).toBe(QUIZ_PREVIEW_IMAGE_BASE);
     expect(quizImageFromParams({})).toBeNull();
     expect(quizImageFromParams({ t: 'https://evil.example' })).toBeNull();
-    expect(quizImageFromParams({ au: 'non valido' })).toBeNull();
     expect(quizShareImagePath(publicShareUrl('/quiz', BASE))).toBe(QUIZ_PREVIEW_IMAGE_BASE);
     expect(quizShareImagePath(publicShareUrl('/quiz?c=rotto', BASE))).toBe(QUIZ_PREVIEW_IMAGE_BASE);
   });

@@ -23,7 +23,7 @@ export type YouTubeRun = {
 };
 
 /**
- * Video id of a plain YouTube item. Null for Audius, podcast, radio and Jamendo items and for an
+ * Video id of a plain YouTube item. Null for podcast, radio and Jamendo items and for an
  * imported 'song' not resolved yet (it is looked up on YouTube only when its turn comes).
  */
 export function runVideoId(item: RunQueueItem | null | undefined): string | null {

@@ -30,14 +30,12 @@ import {
   pickNextIndex,
   predictPlayBlock,
   rememberStart,
-  rightsVerdictFromReason,
   shouldPrefetchNext,
 } from '@/lib/music/playback-prefetch';
 
 describe('controlli di sistema per tipo di contenuto (Media Session)', () => {
   it('riconosce musica, podcast, radio e video', () => {
-    expect(mediaSessionKind('audius')).toBe('music');
-    expect(mediaSessionKind('solco')).toBe('music');
+    expect(mediaSessionKind('upload')).toBe('music');
     expect(mediaSessionKind('jamendo')).toBe('music');
     expect(mediaSessionKind('podcast')).toBe('podcast');
     expect(mediaSessionKind('radio')).toBe('radio');
@@ -161,13 +159,13 @@ describe('stato di posizione per il cursore di sistema', () => {
 
 describe('copertine per schermata di blocco e notifica', () => {
   it('dichiara la dimensione reale ricavata dall’URL', () => {
-    expect(artworkSize('https://creatornode.audius.co/content/Qm/480x480.jpg')).toBe(480);
+    expect(artworkSize('https://covers.example/content/Qm/480x480.jpg')).toBe(480);
     expect(artworkSize('https://is1-ssl.mzstatic.com/image/thumb/x/600x600bb.jpg')).toBe(600);
     expect(artworkSize('https://usercontent.jamendo.com?type=album&id=1&width=300')).toBe(300);
     expect(artworkSize('https://radio.example/favicon.ico')).toBeNull();
-    expect(mediaArtwork('https://creatornode.audius.co/content/Qm/480x480.jpg')).toEqual([
+    expect(mediaArtwork('https://covers.example/content/Qm/480x480.jpg')).toEqual([
       {
-        src: 'https://creatornode.audius.co/content/Qm/480x480.jpg',
+        src: 'https://covers.example/content/Qm/480x480.jpg',
         sizes: '480x480',
         type: 'image/jpeg',
       },
@@ -195,25 +193,25 @@ describe('preparazione del brano successivo', () => {
   });
 
   it('in ordine: successivo, poi ritorno all’inizio solo con ripeti tutto', () => {
-    const modes = ['audius', 'audius', 'audius'];
+    const modes = ['jamendo', 'jamendo', 'jamendo'];
     expect(pickNextIndex({ modes, index: 0, shuffle: false, wrap: false, hidden: false })).toBe(1);
     expect(
       pickNextIndex({ modes, index: 2, shuffle: false, wrap: false, hidden: false }),
     ).toBeNull();
     expect(pickNextIndex({ modes, index: 2, shuffle: false, wrap: true, hidden: false })).toBe(0);
     expect(
-      pickNextIndex({ modes: ['audius'], index: 0, shuffle: false, wrap: true, hidden: false }),
+      pickNextIndex({ modes: ['jamendo'], index: 0, shuffle: false, wrap: true, hidden: false }),
     ).toBe(0);
   });
 
   it('a pagina nascosta salta i video YouTube verso il primo brano ascoltabile', () => {
-    const modes = ['audius', 'youtube', 'song', 'jamendo'];
+    const modes = ['jamendo', 'youtube', 'song', 'jamendo'];
     expect(pickNextIndex({ modes, index: 0, shuffle: false, wrap: false, hidden: true })).toBe(3);
     expect(pickNextIndex({ modes, index: 0, shuffle: false, wrap: false, hidden: false })).toBe(1);
     // Nothing audible ahead: the plain next item (the player defers it until Solco is visible).
     expect(
       pickNextIndex({
-        modes: ['audius', 'youtube'],
+        modes: ['jamendo', 'youtube'],
         index: 0,
         shuffle: false,
         wrap: false,
@@ -223,7 +221,7 @@ describe('preparazione del brano successivo', () => {
   });
 
   it('in casuale non ripete il brano corrente e da nascosto sceglie solo audio', () => {
-    const modes = ['audius', 'youtube', 'youtube', 'podcast'];
+    const modes = ['jamendo', 'youtube', 'youtube', 'podcast'];
     for (const value of [0, 0.3, 0.6, 0.99]) {
       const visible = pickNextIndex({
         modes,
@@ -256,10 +254,10 @@ describe('preparazione del brano successivo', () => {
       featuredPlaysUsed: 0,
       featuredPlaysLimit: 30,
     };
-    expect(predictPlayBlock(free, { qualifiedId: 'audius:a', replay: false })).toBe(
+    expect(predictPlayBlock(free, { qualifiedId: 'podcast:1~a', replay: false })).toBe(
       'monthly_limit',
     );
-    expect(predictPlayBlock(free, { qualifiedId: 'audius:a', replay: true })).toBeNull();
+    expect(predictPlayBlock(free, { qualifiedId: 'podcast:1~a', replay: true })).toBeNull();
     expect(
       predictPlayBlock(free, { qualifiedId: 'youtube:abcdefghijk', replay: false }),
     ).toBeNull();
@@ -268,12 +266,12 @@ describe('preparazione del brano successivo', () => {
       predictPlayBlock({ ...free, playsUsed: 39 }, { qualifiedId: 'podcast:1~a', replay: false }),
     ).toBeNull();
     expect(
-      predictPlayBlock({ ...free, premium: true }, { qualifiedId: 'audius:a', replay: false }),
+      predictPlayBlock({ ...free, premium: true }, { qualifiedId: 'podcast:1~a', replay: false }),
     ).toBeNull();
     expect(
       predictPlayBlock({ ...free, signedIn: false }, { qualifiedId: 'radio:s1', replay: false }),
     ).toBe('login_required');
-    expect(predictPlayBlock(null, { qualifiedId: 'audius:a', replay: false })).toBeNull();
+    expect(predictPlayBlock(null, { qualifiedId: 'podcast:1~a', replay: false })).toBeNull();
   });
 
   it('brani in evidenza: il loro conteggio di 30, separato dai 40 del catalogo', () => {
@@ -294,11 +292,11 @@ describe('preparazione del brano successivo', () => {
         { qualifiedId: featured, replay: false },
       ),
     ).toBe('monthly_limit');
-    // 30 avvii in evidenza finiti: Audius segue il suo conteggio (3 di 40).
+    // 30 avvii in evidenza finiti: il catalogo segue il suo conteggio (3 di 40).
     expect(
       predictPlayBlock(
         { ...access, playsUsed: 3, featuredPlaysUsed: 30 },
-        { qualifiedId: 'audius:a', replay: false },
+        { qualifiedId: 'podcast:1~a', replay: false },
       ),
     ).toBeNull();
     expect(
@@ -331,20 +329,12 @@ describe('preparazione del brano successivo', () => {
 
   it('ricorda il primo avvio della finestra di riascolto di 30 minuti', () => {
     const started = new Map<string, number>();
-    rememberStart(started, 'audius:a', 0);
-    rememberStart(started, 'audius:a', 20 * 60_000);
-    expect(started.get('audius:a')).toBe(0);
-    expect(isReplay(started, 'audius:a', 25 * 60_000)).toBe(true);
-    expect(isReplay(started, 'audius:a', 30 * 60_000)).toBe(false);
-    expect(isReplay(started, 'audius:b', 0)).toBe(false);
-  });
-
-  it('salta un brano solo per un rifiuto che riguarda il brano, non per errori temporanei', () => {
-    expect(rightsVerdictFromReason('not_streamable')).toBe('denied');
-    expect(rightsVerdictFromReason('pro_required')).toBe('denied');
-    expect(rightsVerdictFromReason('rate_limited')).toBe('pending');
-    expect(rightsVerdictFromReason('catalog_unavailable')).toBe('pending');
-    expect(rightsVerdictFromReason(undefined)).toBe('pending');
+    rememberStart(started, 'podcast:1~a', 0);
+    rememberStart(started, 'podcast:1~a', 20 * 60_000);
+    expect(started.get('podcast:1~a')).toBe(0);
+    expect(isReplay(started, 'podcast:1~a', 25 * 60_000)).toBe(true);
+    expect(isReplay(started, 'podcast:1~a', 30 * 60_000)).toBe(false);
+    expect(isReplay(started, 'podcast:1~b', 0)).toBe(false);
   });
 
   it('decide il passaggio sincrono solo quando è sicuro', () => {
@@ -356,18 +346,14 @@ describe('preparazione del brano successivo', () => {
       featuredPlaysUsed: 0,
       featuredPlaysLimit: 30,
     };
-    const base = { qualifiedId: 'audius:a', access, replay: false };
-    expect(decideAdvance({ ...base, mode: 'audius', rights: 'allowed' })).toEqual({
+    const base = { qualifiedId: 'podcast:1~a', access, replay: false };
+    expect(decideAdvance({ ...base, mode: 'podcast', rights: 'allowed' })).toEqual({
       kind: 'switch',
     });
-    // Audius never verified ahead: the normal path checks it first.
-    expect(decideAdvance({ ...base, mode: 'audius', rights: null }).kind).toBe('async');
-    expect(decideAdvance({ ...base, mode: 'solco', rights: 'pending' }).kind).toBe('async');
-    expect(decideAdvance({ ...base, mode: 'audius', rights: 'denied' }).kind).toBe('denied');
-    // Open streams need no rights check.
-    expect(
-      decideAdvance({ ...base, qualifiedId: 'podcast:1~a', mode: 'podcast', rights: null }).kind,
-    ).toBe('switch');
+    // No source needs a rights check ahead any more: an open stream switches at once.
+    expect(decideAdvance({ ...base, mode: 'podcast', rights: null }).kind).toBe('switch');
+    expect(decideAdvance({ ...base, mode: 'jamendo', rights: 'pending' }).kind).toBe('switch');
+    expect(decideAdvance({ ...base, mode: 'podcast', rights: 'denied' }).kind).toBe('denied');
     expect(
       decideAdvance({ ...base, qualifiedId: 'youtube:abcdefghijk', mode: 'youtube', rights: null })
         .kind,
@@ -376,55 +362,13 @@ describe('preparazione del brano successivo', () => {
       decideAdvance({
         ...base,
         access: { ...access, playsUsed: 40 },
-        mode: 'audius',
+        mode: 'podcast',
         rights: 'allowed',
       }),
     ).toEqual({ kind: 'blocked', reason: 'monthly_limit' });
   });
 
-  it('audio.com: sincrono solo con l’accesso noto (il permesso parte con l’audio), come le fonti contate', () => {
-    const access = {
-      signedIn: true,
-      premium: false,
-      playsUsed: 3,
-      playsLimit: 40,
-      featuredPlaysUsed: 0,
-      featuredPlaysLimit: 30,
-    };
-    const base = { qualifiedId: 'audiocom:111', mode: 'upload', rights: null, replay: false };
-    expect(decideAdvance({ ...base, access })).toEqual({ kind: 'switch' });
-    // Without /api/music/access nothing predicts a guest or the limit: the normal path waits for
-    // the permit before any audio.
-    expect(decideAdvance({ ...base, access: null })).toEqual({ kind: 'async' });
-    expect(decideAdvance({ ...base, access: { ...access, signedIn: false } })).toEqual({
-      kind: 'blocked',
-      reason: 'login_required',
-    });
-    expect(decideAdvance({ ...base, access: { ...access, playsUsed: 40 } })).toEqual({
-      kind: 'blocked',
-      reason: 'monthly_limit',
-    });
-    // Resumed within the replay window: the server does not count it again.
-    expect(decideAdvance({ ...base, access: { ...access, playsUsed: 40 }, replay: true })).toEqual({
-      kind: 'switch',
-    });
-    expect(decideAdvance({ ...base, access: { ...access, premium: true, playsUsed: 90 } })).toEqual(
-      { kind: 'switch' },
-    );
-    // A public upload (same stream mode) never counts and needs no access snapshot.
-    expect(
-      decideAdvance({
-        ...base,
-        qualifiedId: `upload:${'c'.repeat(25)}`,
-        access: { ...access, playsUsed: 40 },
-      }),
-    ).toEqual({ kind: 'switch' });
-    expect(
-      decideAdvance({ ...base, qualifiedId: `upload:${'c'.repeat(25)}`, access: null }),
-    ).toEqual({ kind: 'switch' });
-  });
-
-  it('brani in evidenza: passaggio sincrono come Audius (la loro route di stream rifiuta oltre il limite)', () => {
+  it('brani in evidenza: passaggio sincrono (la loro route di stream rifiuta oltre il limite)', () => {
     const access = {
       signedIn: true,
       premium: false,
@@ -449,27 +393,9 @@ describe('preparazione del brano successivo', () => {
       kind: 'blocked',
       reason: 'login_required',
     });
-    // Senza l'istantanea decide la route di stream (401/402), come per Audius: niente permesso
+    // Senza l'istantanea decide la route di stream (401/402): niente permesso
     // che registra, quindi nessuna attesa.
     expect(decideAdvance({ ...base, access: null })).toEqual({ kind: 'switch' });
-  });
-
-  it('prevede il limite Free anche per audio.com', () => {
-    const free = {
-      signedIn: true,
-      premium: false,
-      playsUsed: 40,
-      playsLimit: 40,
-      featuredPlaysUsed: 0,
-      featuredPlaysLimit: 30,
-    };
-    expect(predictPlayBlock(free, { qualifiedId: 'audiocom:111', replay: false })).toBe(
-      'monthly_limit',
-    );
-    expect(predictPlayBlock(free, { qualifiedId: 'audiocom:111', replay: true })).toBeNull();
-    expect(
-      predictPlayBlock({ ...free, playsUsed: 39 }, { qualifiedId: 'audiocom:111', replay: false }),
-    ).toBeNull();
   });
 });
 

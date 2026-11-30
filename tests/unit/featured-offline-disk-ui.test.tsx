@@ -243,14 +243,15 @@ describe('copia riconosciuta dal disco, senza voce nel registro', () => {
     expect(localTrackKind({ source: 'audius-download' }, null)).toBe('audius-download');
     expect(localTrackKind({ source: 'podcast-download' }, undefined)).toBe('podcast-download');
 
-    // Un file dell'ascoltatore e i download Audius/podcast restano come prima.
+    // Un file dell'ascoltatore e i download dei podcast restano come prima; una copia scaricata
+    // in passato da una fonte rimossa ha un'etichetta neutra.
     const mine = localTrackToPlayerTrack(ownFile('mio-file'));
     expect(mine.sourceLabel).toBe(LOCAL_SOURCE_LABEL);
     expect(lyricsTargetFor(mine)).toEqual({ source: 'local', id: 'mio-file' });
     expect(
       localTrackToPlayerTrack({ ...ownFile('a'), source: 'audius-download', attribution: null })
         .sourceLabel,
-    ).toBe('Audius');
+    ).toBe('Brano scaricato');
     expect(
       localTrackToPlayerTrack({ ...ownFile('p'), source: 'podcast-download', attribution: null })
         .sourceLabel,

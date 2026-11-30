@@ -23,7 +23,7 @@ const REFRESH_MS = 60_000;
 
 // Controlli "core" dell'API: quelli marcati essenziali nel catalogo (se falliscono, l'API non è
 // utilizzabile). La pagina pubblica mostra SOLO questi, e lo stato generale è calcolato su di essi,
-// così riflette l'API e non le integrazioni esterne (Audius, YouTube, radio, podcast…).
+// così riflette l'API e non le integrazioni esterne (YouTube, radio, podcast…).
 const CORE_CHECK_IDS = MONITOR_CHECK_IDS.filter((id) => MONITOR_CHECKS[id].critical);
 
 type CheckStatus = 'ok' | 'warn' | 'fail' | 'unknown';

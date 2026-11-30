@@ -78,7 +78,7 @@ describe('Rimuovi video', () => {
   it('versione solo audio trovata: parte quella, il video non viene tolto a mano', async () => {
     mocks.start.mockResolvedValue({
       status: 'playing',
-      track: { title: 'Canzone Finta', sourceLabel: 'Audius' },
+      track: { title: 'Canzone Finta', sourceLabel: 'Jamendo' },
     });
     const onRemove = vi.fn(() => 'next' as const);
     const button = await mount(onRemove);
@@ -88,7 +88,7 @@ describe('Rimuovi video', () => {
     expect(mocks.start).toHaveBeenCalledTimes(1);
     expect(onRemove).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith(REMOVE_VIDEO_AUDIO_TEXT, {
-      description: 'Canzone Finta · Audius',
+      description: 'Canzone Finta · Jamendo',
     });
   });
 

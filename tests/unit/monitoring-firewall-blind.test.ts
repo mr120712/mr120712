@@ -53,7 +53,6 @@ const HTTP_IDS = [
   'signup_route',
   'catalog_radio',
   'catalog_podcasts',
-  'catalog_audius',
   'internal_status',
 ];
 const CRITICAL = new Set(['site_health', 'page:/', 'google_signin', 'signup_route']);

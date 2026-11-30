@@ -18,11 +18,11 @@ const baseMetadata: Metadata = {
 };
 
 /**
- * Un brano condiviso dal player (/search?q=…&t=…&a=…&au=…): titolo e scheda per l'anteprima del
+ * Un brano condiviso dal player (/search?q=…&t=…&a=…): titolo e scheda per l'anteprima del
  * link su WhatsApp, Telegram, X, Facebook (vedi search/anteprima.jpg). Solo i parametri: nessun
  * dato letto qui, la pagina resta la ricerca di sempre. Titolo e artista sono testo del link già
  * ripulito (sharedSongFromParams, niente indirizzi web); l'immagine è l'indirizzo canonico della
- * scheda, lo stesso che allega il player (con un id Audius, i dati della scheda arrivano da Audius).
+ * scheda, lo stesso che allega il player.
  */
 export async function generateMetadata({
   searchParams,

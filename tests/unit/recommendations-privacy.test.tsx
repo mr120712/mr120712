@@ -1,6 +1,5 @@
-// @polsia:user-owned — informativa privacy: i brani consigliati («Potrebbe piacerti») sono calcolati
-// sui server di Solco dai tuoi dati, non vengono mostrati ad altri, si possono spegnere in
-// Impostazioni; la community conta solo in forma aggregata; l'AI riceve solo nomi di artisti e generi.
+// @polsia:user-owned — informativa privacy: i brani consigliati («Potrebbe piacerti») non sono più
+// attivi; il testo dice che cosa resta salvato e per quanto.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -22,19 +21,15 @@ const text = () => {
 };
 
 describe('/privacy: brani consigliati', () => {
-  it('spiega dove sono calcolati, chi li vede e come spegnerli', () => {
+  it('dice che la funzione non è più attiva e che cosa resta salvato', () => {
     const content = text();
     expect(content).toContain('Brani consigliati («Potrebbe piacerti»)');
-    expect(content).toContain('calcolati sui server di Solco dai tuoi ascolti su Solco');
-    expect(content).toContain('non vengono mai mostrati ad altri');
-    expect(content).toContain('Impostazioni («Consigli personalizzati»');
-    expect(content).toContain('solo conteggi aggregati');
-    expect(content).toContain('mai titoli o canali YouTube né dati di Spotify');
-    expect(content).toContain('preparare i tuoi brani consigliati');
-    // Le voci YouTube: solo per non riproporre un brano già ascoltato; cache cancellata con la cronologia.
-    expect(content).toContain(
-      'le voci YouTube servono solo a non riproporti un brano già ascoltato',
-    );
-    expect(content).toContain('vengono cancellati quando cancelli la cronologia');
+    expect(content).toContain('la funzione non è più attiva e Solco non prepara più consigli');
+    expect(content).toContain('vengono cancellati entro 2 giorni, o quando cancelli la cronologia');
+    expect(content).toContain('restano salvati (al massimo 300) finché non elimini l’account');
+    // Nessuna promessa su funzioni rimosse.
+    expect(content).not.toContain('Consigli personalizzati');
+    expect(content).not.toContain('preparare i tuoi brani consigliati');
+    expect(content).not.toMatch(/audius/i);
   });
 });

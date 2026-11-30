@@ -42,7 +42,7 @@ type Collection = {
 function item(id: string, artworkUrl: string | null) {
   return {
     id,
-    source: 'audius' as const,
+    source: 'youtube' as const,
     sourceId: `track-${id}`,
     title: `Brano ${id}`,
     creatorName: 'Artista',
@@ -55,7 +55,7 @@ function item(id: string, artworkUrl: string | null) {
   };
 }
 
-const cover = (letter: string) => `https://audius.co/content/${letter}/480x480.jpg`;
+const cover = (letter: string) => `https://covers.example/content/${letter}/480x480.jpg`;
 
 let state: Collection[] = [];
 

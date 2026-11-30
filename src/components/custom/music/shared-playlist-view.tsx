@@ -8,7 +8,6 @@ import { Check, ListMusic, LogIn, Pause, Play, Plus, RotateCcw, Shuffle } from '
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { AudiusLicenseNotice } from '@/components/custom/music/audius-license-notice';
 import {
   collectionItemQualifiedId,
   collectionItemToTrack,
@@ -31,6 +30,7 @@ import {
   type SharedPlaylistItem,
   SharedPlaylistSchema,
 } from '@/lib/contracts/shared-playlist';
+import { REMOVED_SOURCE_MESSAGE } from '@/lib/music/player-messages';
 import {
   isolateName,
   isShareId,
@@ -98,14 +98,13 @@ function itemTitle(item: SharedPlaylistItem) {
 
 function sourceBadge(item: SharedPlaylistItem) {
   if (item.source === 'youtube') return 'YouTube';
-  if (item.source === 'audius') return 'Audius';
   return 'Brano';
 }
 
 function unavailableReason(item: SharedPlaylistItem) {
   if (item.source === 'youtube') return 'I dettagli di questo video non sono più disponibili.';
-  if (item.source === 'audius')
-    return 'Audius non ha confermato i dati completi: il brano non parte.';
+  // Voce salvata da una fonte che Solco non offre più.
+  if (item.source === 'audius') return REMOVED_SOURCE_MESSAGE;
   return 'Questo brano non può essere avviato.';
 }
 
@@ -422,14 +421,7 @@ export function SharedPlaylistView({ shareId }: { shareId: string }) {
                     <strong title={title}>{title}</strong>
                     {item.creatorName ? (
                       <span className={styles.artist} title={item.creatorName}>
-                        {item.source === 'audius' && item.artistUrl ? (
-                          <a href={item.artistUrl} target="_blank" rel="noreferrer">
-                            {item.creatorName}
-                            <span className="sr-only">{NEW_TAB_HINT}</span>
-                          </a>
-                        ) : (
-                          item.creatorName
-                        )}
+                        {item.creatorName}
                       </span>
                     ) : null}
                     <div className={styles.meta}>
@@ -447,24 +439,6 @@ export function SharedPlaylistView({ shareId }: { shareId: string }) {
                       ) : null}
                       {item.source === 'song' ? <span>cercato su YouTube all’ascolto</span> : null}
                     </div>
-                    {item.source === 'audius' &&
-                    item.title &&
-                    item.creatorName &&
-                    item.sourceUrl ? (
-                      // OML §1.5: copyright ("© <artist>"), Open Music License and the track link.
-                      // Only OML tracks can be saved; the stream re-checks the licence on every play.
-                      <AudiusLicenseNotice
-                        track={{
-                          license: null,
-                          copyrightNotice: null,
-                          licensorName: item.creatorName,
-                          attributionRemovalRequested: false,
-                          title: item.title,
-                          trackUrl: item.sourceUrl,
-                        }}
-                        showTrackLink
-                      />
-                    ) : null}
                     {track ? null : (
                       <span className={styles.unavailable}>{unavailableReason(item)}</span>
                     )}
@@ -493,8 +467,8 @@ export function SharedPlaylistView({ shareId }: { shareId: string }) {
           </ol>
         )}
         <p className={styles.footnote}>
-          Aggiornata {updatedOn(playlist.updatedAt)}. I brani Audius si ascoltano su Solco, i video
-          YouTube nel player ufficiale visibile.
+          Aggiornata {updatedOn(playlist.updatedAt)}. I video YouTube si ascoltano nel player
+          ufficiale visibile.
         </p>
       </section>
     </main>

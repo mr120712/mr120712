@@ -31,7 +31,7 @@ export function collectionItemQualifiedId(item: Pick<CollectionTrackItem, 'sourc
 
 /**
  * The player track of a saved item, or null when it cannot start: YouTube metadata removed after
- * expiry, or an Audius item without complete attribution (the stream route re-checks rights).
+ * expiry, or an item saved from a source Solco no longer offers (source 'audius').
  */
 export function collectionItemToTrack(item: CollectionTrackItem): MusicPlayerTrack | null {
   if (item.source === 'song') {
@@ -59,29 +59,8 @@ export function collectionItemToTrack(item: CollectionTrackItem): MusicPlayerTra
         })
       : null;
   }
-  if (
-    item.source !== 'audius' ||
-    !/^[A-Za-z0-9_-]{1,128}$/.test(item.sourceId) ||
-    !item.title ||
-    !item.creatorName ||
-    !item.artworkUrl ||
-    !item.artistUrl ||
-    !item.sourceUrl
-  ) {
-    return null;
-  }
-  return {
-    qualifiedId: `audius:${item.sourceId}`,
-    title: item.title,
-    artistName: item.creatorName,
-    artistUrl: item.artistUrl,
-    artworkUrl: item.artworkUrl,
-    sourceLabel: 'Solco · Audius',
-    sourceUrl: item.sourceUrl,
-    sourceUrlLabel: 'Apri il brano su Audius',
-    durationSeconds: item.durationSeconds,
-    playbackMode: 'audius',
-  };
+  // Fonte rimossa ('audius') o sconosciuta: la voce resta in elenco ma non è riproducibile.
+  return null;
 }
 
 /** The playable items of a collection, in order: the queue of the shared player. */

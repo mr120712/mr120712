@@ -4,28 +4,21 @@
 //
 // Fonti consentite (le sole):
 //  1. file locali dell'ascoltatore ('local') — già sul dispositivo, nulla da scaricare;
-//  2. Audius quando l'artista ha segnato il brano come scaricabile (is_downloadable) ED è
-//     riproducibile sotto la Open Music License (evaluateAudiusPlayback) → 'audius-download';
-//  3. episodi podcast: le enclosure RSS sono fatte per essere scaricate → 'podcast-download';
-//  4. brani in evidenza DICHIARATI in diritti.json col permesso della copia offline →
+//  2. episodi podcast: le enclosure RSS sono fatte per essere scaricate → 'podcast-download';
+//  3. brani in evidenza DICHIARATI in diritti.json col permesso della copia offline →
 //     'featured-download' (regole in featuredOfflinePermission, qui sotto, e nel commento di
 //     featured-rights.server.ts): licenza "propria", "cc0", "cc-by", "cc-by-sa" o "cc-by-nd" salvo
 //     "offline": false; licenza "licenza" (contratto con terzi) SOLO con "offline": true. Un brano
 //     non dichiarato non è MAI scaricabile.
-// Tutto il resto (YouTube, radio, Jamendo, Audius non scaricabile o con altra licenza, brani
-// importati) resta 'online-only'. Non si scarica MAI da YouTube (le condizioni vietano il
+// Tutto il resto (YouTube, radio, Jamendo, brani importati) resta 'online-only'. Non si scarica MAI da YouTube (le condizioni vietano il
 // download), dalla radio (diretta) o da Jamendo (solo uso non commerciale).
 //
-// Funzione PURA: niente rete, niente server-only. Chi la chiama fornisce i dati già risolti
-// (per Audius: is_downloadable e l'esito di evaluateAudiusPlayback); la rotta di download li
-// riverifica comunque lato server prima di scaricare un solo byte.
-
-import { type AudiusPlaybackReason, getAudiusPlaybackReasonText } from '@/lib/music/audius';
+// Funzione PURA: niente rete, niente server-only. Chi la chiama fornisce i dati già risolti; la
+// rotta di download li riverifica comunque lato server prima di scaricare un solo byte.
 
 /** Esito dell'idoneità offline: una delle tre fonti consentite, oppure solo-streaming. */
 export type OfflineEligibility =
   | { kind: 'local' }
-  | { kind: 'audius-download' }
   | { kind: 'podcast-download' }
   | { kind: 'featured-download' }
   | { kind: 'online-only'; reason: string };
@@ -81,16 +74,6 @@ export function featuredOfflinePermission(entry: FeaturedOfflineRightsEntry): {
 export type OfflineEligibilityInput =
   /** File dell'ascoltatore, già in "La tua musica". */
   | { source: 'local' }
-  /**
-   * Brano Audius. `playbackEligible` è l'esito di evaluateAudiusPlayback (copre la Open Music
-   * License); `isDownloadable` è il campo is_downloadable dell'API Audius.
-   */
-  | {
-      source: 'audius';
-      isDownloadable: boolean;
-      playbackEligible: boolean;
-      playbackReason?: AudiusPlaybackReason;
-    }
   /** Episodio podcast: `hasEnclosure` false solo se il feed non espone un file audio. */
   | { source: 'podcast'; hasEnclosure?: boolean }
   | { source: 'youtube' }
@@ -116,11 +99,6 @@ export const OFFLINE_INELIGIBLE_REASONS = {
   radio: 'La radio è una diretta e non si può scaricare per l’ascolto offline.',
   jamendo: 'I brani Jamendo sono concessi per il solo uso non commerciale e restano in streaming.',
   song: 'Questo brano importato viene riprodotto in streaming da YouTube, quindi non è scaricabile.',
-  audiusNotDownloadable:
-    'L’artista non ha reso questo brano scaricabile: resta in streaming su Audius.',
-  audiusLicense:
-    'L’artista ha scelto una licenza diversa da quella aperta: questo brano si ascolta solo in streaming.',
-  audiusUnavailable: 'Questo brano Audius non è disponibile per il download offline.',
   podcastNoAudio: 'Questo episodio non ha un file audio da scaricare.',
   featuredDeclined:
     'Il titolare non ha concesso la copia offline: questo brano si ascolta solo in streaming.',
@@ -140,36 +118,11 @@ function onlineOnly(reason: string): OfflineEligibility {
   return { kind: 'online-only', reason };
 }
 
-function audiusEligibility(input: {
-  isDownloadable: boolean;
-  playbackEligible: boolean;
-  playbackReason?: AudiusPlaybackReason;
-}): OfflineEligibility {
-  if (!input.playbackEligible) {
-    if (input.playbackReason === 'license_not_allowed') {
-      return onlineOnly(OFFLINE_INELIGIBLE_REASONS.audiusLicense);
-    }
-    // Un brano non riproducibile (gated, non in streaming, stato sconosciuto…) non è scaricabile:
-    // riusa la spiegazione già tradotta quando c'è, altrimenti una nota generica.
-    return onlineOnly(
-      input.playbackReason
-        ? getAudiusPlaybackReasonText(input.playbackReason)
-        : OFFLINE_INELIGIBLE_REASONS.audiusUnavailable,
-    );
-  }
-  if (!input.isDownloadable) {
-    return onlineOnly(OFFLINE_INELIGIBLE_REASONS.audiusNotDownloadable);
-  }
-  return { kind: 'audius-download' };
-}
-
 /** Decide l'idoneità offline di un brano. Vedi OfflineEligibility. */
 export function offlineEligibility(input: OfflineEligibilityInput): OfflineEligibility {
   switch (input.source) {
     case 'local':
       return { kind: 'local' };
-    case 'audius':
-      return audiusEligibility(input);
     case 'podcast':
       return input.hasEnclosure === false
         ? onlineOnly(OFFLINE_INELIGIBLE_REASONS.podcastNoAudio)
@@ -206,13 +159,9 @@ export function isOfflineAvailable(eligibility: OfflineEligibility): boolean {
 }
 
 /**
- * Vero quando l'esito richiede davvero un download (Audius, podcast o brano in evidenza), non un
+ * Vero quando l'esito richiede davvero un download (podcast o brano in evidenza), non un
  * file già locale.
  */
 export function isOfflineDownloadable(eligibility: OfflineEligibility): boolean {
-  return (
-    eligibility.kind === 'audius-download' ||
-    eligibility.kind === 'podcast-download' ||
-    eligibility.kind === 'featured-download'
-  );
+  return eligibility.kind === 'podcast-download' || eligibility.kind === 'featured-download';
 }

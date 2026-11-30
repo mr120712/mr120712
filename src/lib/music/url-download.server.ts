@@ -1,22 +1,15 @@
 // @polsia:user-owned — "Scarica da URL": da un link incollato, scarica il file SOLO se la sorgente è
-// consentita. Allowlist stretta: (1) un TUO brano caricato su Solco (match esatto del blobUrl su
-// Vercel Blob verificato per proprietario a DB — nessun IDOR), (2) un brano Audius SCARICABILE
-// (is_downloadable + Open Music License, riverificato lato server). Qualsiasi altro host (YouTube,
+// consentita. Allowlist stretta: un TUO brano caricato su Solco (match esatto del blobUrl su
+// Vercel Blob verificato per proprietario a DB — nessun IDOR). Qualsiasi altro host (YouTube,
 // Spotify, link arbitrari) è rifiutato: niente ripping di terzi e niente proxy SSRF aperto.
 //
-// Il fetch è sempre SSRF-safe (riusa fetchBoundedAudio / lo stream Audius ufficiale, con DNS pinning,
-// solo HTTPS pubblico, corpo limitato a 50 MB). Ritorna dati, non una Response: la rotta costruisce
+// Il fetch è sempre SSRF-safe (riusa fetchBoundedAudio, con DNS pinning, solo HTTPS pubblico,
+// corpo limitato a 50 MB). Ritorna dati, non una Response: la rotta costruisce
 // l'allegato o l'errore JSON. Testabile a sé.
 import 'server-only';
 import { MAX_DOWNLOAD_URL_LENGTH } from '@/lib/contracts/url-download';
 import { prisma } from '@/lib/db';
-import { createAudiusApiClient, readAudiusApiKey } from '@/lib/music/audius-api.server';
-import {
-  type BoundedAudio,
-  downloadAudiusAudio,
-  fetchBoundedAudio,
-  resolveAudiusDownload,
-} from '@/lib/music/offline-download.server';
+import { type BoundedAudio, fetchBoundedAudio } from '@/lib/music/offline-download.server';
 
 /** Suffisso degli host pubblici di Vercel Blob (CDN). Il match vero resta la riga di proprietà a DB. */
 const BLOB_HOST_SUFFIX = '.blob.vercel-storage.com';
@@ -30,7 +23,7 @@ const REJECTED: UrlDownloadResult = {
   status: 403,
   error: 'source_not_allowed',
   message:
-    'Posso scaricare solo i TUOI brani caricati su Solco o brani Audius resi scaricabili dall’artista. I link esterni (YouTube, Spotify, siti vari) non sono consentiti.',
+    'Posso scaricare solo i TUOI brani caricati su Solco. I link esterni (YouTube, Spotify, siti vari) non sono consentiti.',
 };
 
 /** URL https valido, senza credenziali e non troppo lungo; altrimenti null. */
@@ -74,26 +67,6 @@ function extensionFromPath(pathname: string): string {
 
 function buildFilename(title: string, ext: string): string {
   return `${safeBaseName(title)}.${ext}`;
-}
-
-/** Un host Audius ufficiale (pagina pubblica audius.co/.org): da lì risolviamo l'id del brano. */
-function isAudiusHost(host: string): boolean {
-  return (
-    host === 'audius.co' ||
-    host.endsWith('.audius.co') ||
-    host === 'audius.org' ||
-    host.endsWith('.audius.org')
-  );
-}
-
-/** Estrae un id di brano dalla risposta /v1/resolve di Audius (forma `{ data: entity|[entity] }`). */
-function extractAudiusTrackId(payload: unknown): string | null {
-  if (!payload || typeof payload !== 'object') return null;
-  const data = (payload as { data?: unknown }).data;
-  const entity = Array.isArray(data) ? data[0] : data;
-  if (!entity || typeof entity !== 'object') return null;
-  const id = (entity as { id?: unknown }).id;
-  return typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id) ? id : null;
 }
 
 function mapBoundedError(reason: Exclude<BoundedAudio, { ok: true }>['reason']): UrlDownloadResult {
@@ -149,80 +122,6 @@ async function downloadOwnUpload(url: URL, userId: string): Promise<UrlDownloadR
   };
 }
 
-/** Scarica un brano Audius SOLO se riscaricabile sotto la Open Music License (riverificato). */
-async function downloadAudiusByUrl(url: URL): Promise<UrlDownloadResult> {
-  const apiKey = readAudiusApiKey();
-  if (!apiKey.trim()) {
-    return {
-      ok: false,
-      status: 503,
-      error: 'source_inactive',
-      message: 'Il download da Audius non è al momento disponibile.',
-    };
-  }
-  const client = createAudiusApiClient({ apiKey });
-  let trackId: string | null = null;
-  try {
-    trackId = extractAudiusTrackId(await client.resolve(canonicalUrl(url)));
-  } catch {
-    trackId = null;
-  }
-  if (!trackId) {
-    return {
-      ok: false,
-      status: 404,
-      error: 'track_not_found',
-      message: 'Non ho trovato un brano Audius a quel link.',
-    };
-  }
-  const resolution = await resolveAudiusDownload(trackId, client);
-  if (!resolution.ok) {
-    if (resolution.reason === 'not_downloadable') {
-      return {
-        ok: false,
-        status: 403,
-        error: 'not_downloadable',
-        message:
-          'L’artista non ha reso questo brano scaricabile: si ascolta solo in streaming su Audius.',
-      };
-    }
-    if (resolution.reason === 'rate_limited') {
-      return {
-        ok: false,
-        status: 429,
-        error: 'rate_limited',
-        message: 'Audius ha limitato le richieste; attendi qualche istante e riprova.',
-        retryAfterSeconds: resolution.retryAfterSeconds,
-      };
-    }
-    return {
-      ok: false,
-      status: 502,
-      error: 'download_unavailable',
-      message: 'Il brano non è scaricabile in questo momento.',
-    };
-  }
-  const audio = await downloadAudiusAudio(trackId, client);
-  if (!audio.ok) {
-    if (audio.reason === 'rate_limited') {
-      return {
-        ok: false,
-        status: 429,
-        error: 'rate_limited',
-        message: 'Audius ha limitato le richieste; attendi qualche istante e riprova.',
-        retryAfterSeconds: 'retryAfterSeconds' in audio ? audio.retryAfterSeconds : undefined,
-      };
-    }
-    return mapBoundedError(audio.reason);
-  }
-  return {
-    ok: true,
-    bytes: audio.bytes,
-    mimeType: audio.contentType ?? 'audio/mpeg',
-    filename: buildFilename(resolution.title, 'mp3'),
-  };
-}
-
 /**
  * Punto d'ingresso: classifica l'URL e scarica se la sorgente è consentita. Il chiamante (la rotta)
  * ha GIÀ fatto autenticazione, same-origin e prenotazione del limite di download.
@@ -239,6 +138,5 @@ export async function downloadFromUrl(rawUrl: string, userId: string): Promise<U
   }
   const host = url.hostname.toLowerCase();
   if (host.endsWith(BLOB_HOST_SUFFIX)) return downloadOwnUpload(url, userId);
-  if (isAudiusHost(host)) return downloadAudiusByUrl(url);
   return REJECTED;
 }

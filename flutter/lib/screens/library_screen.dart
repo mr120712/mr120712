@@ -11,9 +11,9 @@ import 'playlist_screen.dart';
 import 'podcast_detail_screen.dart';
 import '../widgets/cover_cache.dart';
 
-/// La libreria: cronologia, playlist, radio salvate e podcast seguiti.
-/// I brani Audius della cronologia e delle playlist si riproducono; le altre
-/// fonti per ora si mostrano soltanto.
+/// La libreria: brani scaricati, Preferiti, cronologia, playlist, radio salvate e
+/// podcast seguiti. Radio, podcast e file scaricati si riproducono; le altre fonti per
+/// ora si mostrano soltanto, e i brani di una fonte rimossa restano elencati ma spenti.
 class LibraryScreen extends ConsumerWidget {
   const LibraryScreen({super.key});
 
@@ -124,7 +124,7 @@ class _DownloadsSection extends ConsumerWidget {
       row: (context, i) {
           final d = downloads[i];
           return ListTile(
-            leading: _Art(url: d.artworkUrl, icon: Icons.download_done),
+            leading: _Art(url: d.displayArtworkUrl, icon: Icons.download_done),
             title: Text(d.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text(d.artist ?? d.sourceLabel,
                 maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -182,15 +182,14 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-class _FavoritesSection extends ConsumerWidget {
+class _FavoritesSection extends StatelessWidget {
   const _FavoritesSection({required this.favorites});
   final Playlist? favorites;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final fav = favorites;
     if (fav == null || fav.items.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
-    final audiusTracks = fav.audiusTracks;
     final preview = fav.items.take(4).toList();
 
     return _sectionSliver(
@@ -206,7 +205,7 @@ class _FavoritesSection extends ConsumerWidget {
         ),
       row: (context, i) {
           final item = preview[i];
-          final playable = item.isAudius;
+          final removed = item.isRemovedSource;
           return ListTile(
             leading: ClipRRect(
               borderRadius: BorderRadius.circular(6),
@@ -220,28 +219,19 @@ class _FavoritesSection extends ConsumerWidget {
               ),
             ),
             title: Text(item.title ?? 'Senza titolo',
-                maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(item.creatorName ?? '',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white54)),
-            trailing: Icon(playable ? Icons.play_arrow : Icons.lock_outline,
-                color: playable ? Colors.white70 : Colors.white24, size: 20),
-            onTap: () {
-              if (!playable) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text('Questo brano si ascolta dal sito.'),
-                ));
-                return;
-              }
-              final startIndex = audiusTracks
-                  .indexWhere((t) => t.qualifiedId == item.audiusTrack!.qualifiedId);
-              ref.read(playerProvider)?.playQueue(audiusTracks, startIndex < 0 ? 0 : startIndex);
-              Navigator.of(context).push(MaterialPageRoute<void>(
-                fullscreenDialog: true,
-                builder: (_) => const PlayerScreen(),
-              ));
-            },
+                style: removed ? const TextStyle(color: Colors.white38) : null),
+            subtitle: Text(removed ? 'Non più disponibile' : (item.creatorName ?? ''),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: removed ? Colors.white38 : Colors.white54)),
+            trailing: Icon(removed ? Icons.block : Icons.lock_outline,
+                color: Colors.white24, size: 20),
+            onTap: () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content:
+                  Text(removed ? kRemovedSourceMessage : 'Questo brano si ascolta dal sito.'),
+            )),
           );
       },
     );
@@ -278,21 +268,36 @@ class _HistorySection extends ConsumerWidget {
         ),
       row: (context, i) {
           final entry = shown[i];
+          final removed = entry.isRemovedSource;
           final canPlay = startOf.containsKey(entry.qualifiedId);
           return ListTile(
             leading: _Art(url: entry.artworkUrl),
-            title: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            title: Text(entry.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: removed ? const TextStyle(color: Colors.white38) : null),
             subtitle: Text(
-              entry.playCount > 1 ? '${entry.artistName} · ${entry.playCount} ascolti' : entry.artistName,
+              removed
+                  ? '${entry.artistName} · Non più disponibile'
+                  : entry.playCount > 1
+                      ? '${entry.artistName} · ${entry.playCount} ascolti'
+                      : entry.artistName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              style: removed ? const TextStyle(color: Colors.white38) : null,
             ),
-            trailing: Icon(canPlay ? Icons.play_arrow : Icons.open_in_new,
+            trailing: Icon(
+                canPlay
+                    ? Icons.play_arrow
+                    : removed
+                        ? Icons.block
+                        : Icons.open_in_new,
                 color: canPlay ? Colors.white70 : Colors.white24),
             onTap: () {
               if (!canPlay) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text('Questa fonte si ascolta dal sito.'),
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(
+                      removed ? kRemovedSourceMessage : 'Questa fonte si ascolta dal sito.'),
                 ));
                 return;
               }

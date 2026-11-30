@@ -81,7 +81,7 @@ export type DownloadedTrackInput = {
   /** Audio scaricato, con il tipo dichiarato dalla fonte. */
   blob: Blob;
   /**
-   * Chiave stabile anti-duplicato della fonte (es. l'id Audius, 'podcastId~episodeKey' o
+   * Chiave stabile anti-duplicato della fonte (es. 'podcastId~episodeKey' o
    * 'featured:<shareId>' per la copia di un brano in evidenza). Resta nel record e si rilegge come
    * LocalTrack.downloadKey.
    */
@@ -108,7 +108,7 @@ export type LocalMusicStore = LocalMusicReader & {
     files: FileList | ArrayLike<LocalFileInput> | Iterable<LocalFileInput>,
     options?: AddFilesOptions,
   ): Promise<AddFilesResult>;
-  /** Salva un brano scaricato (Audius, podcast, brano in evidenza) nella libreria sul dispositivo. */
+  /** Salva un brano scaricato (podcast, brano in evidenza) nella libreria sul dispositivo. */
   addDownloadedTrack(input: DownloadedTrackInput): Promise<AddDownloadedResult>;
   listTracks(): Promise<LocalTrack[]>;
   /**

@@ -53,7 +53,7 @@ export function featuredPathnameFromQualifiedId(qualifiedId: string): string | n
   return isFeaturedPathname(pathname) ? pathname : null;
 }
 
-/** True per l'id di un brano in evidenza (non un upload utente, non l'id storico di audio.com). */
+/** True per l'id di un brano in evidenza (non un upload utente). */
 export function isFeaturedPlayId(qualifiedId: string): boolean {
   return featuredPathnameFromQualifiedId(qualifiedId) !== null;
 }

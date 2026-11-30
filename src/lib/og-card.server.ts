@@ -23,7 +23,7 @@ export const OG_CARD_CONTENT_TYPE = 'image/jpeg';
 
 const COVER_TIMEOUT_MS = 3_000;
 export const MAX_OG_COVER_BYTES = 2 * 1024 * 1024;
-/** Circa 16 megapixel: una copertina Audius è al massimo 1000×1000. */
+/** Circa 16 megapixel: molto oltre una normale copertina. */
 const MAX_OG_COVER_PIXELS = 4096 * 4096;
 const COVER_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 /** Limiti della sfocatura (sigma di sharp: da 0,3; oltre 100 non serve e costa solo tempo). */
@@ -105,7 +105,7 @@ async function coverJpeg(
 }
 
 /**
- * Scarica una copertina (URL già scelto dal server: dati Audius verificati) e la restituisce come
+ * Scarica una copertina (URL già scelto dal server, mai dal link) e la restituisce come
  * data URL JPEG di `box`×`box` pixel, pronta per next/og. `blur` (sigma di sharp, facoltativo)
  * la sfoca dopo il ritaglio. null per qualsiasi problema.
  */

@@ -2,9 +2,8 @@
 // scarica nella libreria sul dispositivo i SOLI elementi consentiti e segnala in italiano quelli che
 // restano solo in streaming.
 //
-// Fonti consentite: i file locali dell'ascoltatore (già sul dispositivo, nulla da scaricare), i brani
-// Audius che l'artista ha reso scaricabili sotto la Open Music License, le enclosure degli episodi
-// podcast e i brani in evidenza DICHIARATI in diritti.json con il permesso della copia offline
+// Fonti consentite: i file locali dell'ascoltatore (già sul dispositivo, nulla da scaricare), le
+// enclosure degli episodi podcast e i brani in evidenza DICHIARATI in diritti.json con il permesso della copia offline
 // (`offline` true nelle risposte del server, ricontrollato dalla rotta a ogni download). Non si
 // scarica MAI da YouTube, dalla radio o da Jamendo: quelli restano online con una nota.
 //
@@ -39,10 +38,6 @@ import {
   type OfflineDownloadSource,
 } from '@/lib/contracts/offline';
 import {
-  DOWNLOADABLE_SOURCE_MAX,
-  DownloadableSourceResponseSchema,
-} from '@/lib/contracts/song-download';
-import {
   type AddDownloadedResult,
   type DownloadedTrackInput,
   addDownloadedTrack as defaultAddDownloaded,
@@ -55,6 +50,7 @@ import {
 import { localTrackAttribution, localTrackSource } from '@/lib/local-music/types';
 import { FEATURED_SHARE_API_PREFIX, isFeaturedShareId } from '@/lib/music/featured-share';
 import { OFFLINE_INELIGIBLE_REASONS, offlineEligibility } from '@/lib/music/offline-eligibility';
+import { REMOVED_SOURCE_MESSAGE } from '@/lib/music/player-messages';
 
 /** Nota breve mostrata sopra gli elementi che restano online. */
 export const OFFLINE_ONLINE_ONLY_NOTE =
@@ -95,7 +91,6 @@ const OFFLINE_STORE_FAIL = 'Non è stato possibile salvarlo su questo dispositiv
 
 /** La rotta di download da chiamare per un elemento scaricabile. */
 export type OfflineDownloadEndpoint =
-  | { kind: 'audius'; trackId: string }
   | { kind: 'podcast'; podcastId: string; episodeKey: string }
   /** Brano in evidenza dichiarato: l'id opaco del link diretto (mai il percorso nello store). */
   | { kind: 'featured'; shareId: string };
@@ -103,7 +98,7 @@ export type OfflineDownloadEndpoint =
 /** La fonte delle copie dei brani in evidenza nell'header della rotta. */
 const FEATURED_META_SOURCE: OfflineDownloadSource = 'featured-download';
 
-/** Un elemento che si può provare a scaricare (Audius scaricabile o episodio podcast). */
+/** Un elemento che si può provare a scaricare (episodio podcast o brano in evidenza). */
 export type OfflineDownloadTarget = {
   /** Id stabile per le chiavi di lista e per il focus (id dell'elemento o del brano). */
   id: string;
@@ -114,24 +109,14 @@ export type OfflineDownloadTarget = {
 /** Un elemento che resta solo in streaming, con la sua nota in italiano. */
 export type OfflineOnlineOnlyItem = { id: string; title: string; reason: string };
 
-/**
- * Un brano importato (da Spotify o da un elenco) per cui si può CERCARE una versione Audius
- * scaricabile: non ha un file scaricabile di per sé, ma potrebbe esistere una registrazione lecita.
- */
-export type ResolvableSong = { id: string; title: string; artist: string | null };
-
-/** Lo scaricabile, l'online-only e i brani importati da risolvere di una playlist/raccolta. */
+/** Lo scaricabile e l'online-only di una playlist/raccolta. */
 export type OfflinePlan = {
   downloadable: OfflineDownloadTarget[];
   onlineOnly: OfflineOnlineOnlyItem[];
-  resolvable: ResolvableSong[];
 };
 
 /** Percorso same-origin della rotta di download di un elemento. */
 export function offlineDownloadPath(endpoint: OfflineDownloadEndpoint): string {
-  if (endpoint.kind === 'audius') {
-    return `/api/music/audius/tracks/${encodeURIComponent(endpoint.trackId)}/download`;
-  }
   if (endpoint.kind === 'featured') {
     return `${FEATURED_SHARE_API_PREFIX}${encodeURIComponent(endpoint.shareId)}/download`;
   }
@@ -141,40 +126,22 @@ export function offlineDownloadPath(endpoint: OfflineDownloadEndpoint): string {
 }
 
 /**
- * Suddivide gli elementi di una raccolta in scaricabili e online-only. I brani Audius con metadati
- * completi sono "da provare": solo l'artista decide se sono scaricabili (is_downloadable) e la rotta
- * lo riverifica; un rifiuto li riporta tra gli online-only. YouTube e i brani importati restano online.
+ * Gli elementi di una raccolta rispetto alla copia offline: restano tutti online-only, ciascuno
+ * con la sua nota (YouTube e i brani importati non si scaricano; un brano di una fonte rimossa non
+ * è più disponibile).
  */
 export function collectionDownloadPlan(items: readonly MusicCollectionItem[]): OfflinePlan {
-  const downloadable: OfflineDownloadTarget[] = [];
-  const onlineOnly: OfflineOnlineOnlyItem[] = [];
-  const resolvable: ResolvableSong[] = [];
-  for (const item of items) {
-    const title = item.title ?? 'Brano senza titolo';
-    if (item.source === 'audius') {
-      if (item.title && item.creatorName && item.sourceUrl) {
-        downloadable.push({
-          id: item.id,
-          title,
-          endpoint: { kind: 'audius', trackId: item.sourceId },
-        });
-      } else {
-        onlineOnly.push({
-          id: item.id,
-          title,
-          reason: OFFLINE_INELIGIBLE_REASONS.audiusUnavailable,
-        });
-      }
-    } else if (item.source === 'youtube') {
-      onlineOnly.push({ id: item.id, title, reason: OFFLINE_INELIGIBLE_REASONS.youtube });
-    } else if (item.title && item.creatorName) {
-      // Brano importato (Spotify / elenco): si prova a trovare una versione Audius scaricabile.
-      resolvable.push({ id: item.id, title, artist: item.creatorName });
-    } else {
-      onlineOnly.push({ id: item.id, title, reason: OFFLINE_INELIGIBLE_REASONS.song });
-    }
-  }
-  return { downloadable, onlineOnly, resolvable };
+  const onlineOnly: OfflineOnlineOnlyItem[] = items.map((item) => ({
+    id: item.id,
+    title: item.title ?? 'Brano senza titolo',
+    reason:
+      item.source === 'youtube'
+        ? OFFLINE_INELIGIBLE_REASONS.youtube
+        : item.source === 'song'
+          ? OFFLINE_INELIGIBLE_REASONS.song
+          : REMOVED_SOURCE_MESSAGE,
+  }));
+  return { downloadable: [], onlineOnly };
 }
 
 /**
@@ -223,77 +190,7 @@ export function featuredDownloadPlan(
           : OFFLINE_INELIGIBLE_REASONS.featuredUnavailable,
     });
   }
-  return { downloadable, onlineOnly, resolvable: [] };
-}
-
-/** Esito della ricerca di versioni scaricabili per i brani importati. */
-export type SongResolutionResult = {
-  /** I brani per cui esiste una versione Audius scaricabile, pronti per il download. */
-  targets: OfflineDownloadTarget[];
-  /** I brani per cui non è stata trovata una versione scaricabile (restano online). */
-  unresolved: ResolvableSong[];
-};
-
-/**
- * Per un gruppo di brani importati chiede al server (a lotti) se esiste una versione Audius
- * scaricabile. Non scarica nulla: restituisce i bersagli da passare poi a runOfflineDownloadBatch.
- * Non lancia mai: un errore lascia i brani tra gli "unresolved".
- */
-export async function resolveDownloadableSongs(
-  songs: readonly ResolvableSong[],
-  deps: { fetcher?: typeof fetch } = {},
-): Promise<SongResolutionResult> {
-  const fetcher = deps.fetcher ?? fetch;
-  const targets: OfflineDownloadTarget[] = [];
-  const unresolved: ResolvableSong[] = [];
-  const byId = new Map(songs.map((song) => [song.id, song]));
-
-  for (let start = 0; start < songs.length; start += DOWNLOADABLE_SOURCE_MAX) {
-    const chunk = songs.slice(start, start + DOWNLOADABLE_SOURCE_MAX);
-    let response: Response;
-    try {
-      response = await fetcher('/api/music/import/downloadable-source', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({
-          songs: chunk.map((song) => ({ id: song.id, title: song.title, artist: song.artist })),
-        }),
-      });
-    } catch {
-      for (const song of chunk) unresolved.push(song);
-      continue;
-    }
-    if (!response.ok) {
-      for (const song of chunk) unresolved.push(song);
-      continue;
-    }
-    const parsed = DownloadableSourceResponseSchema.safeParse(
-      await response.json().catch(() => null),
-    );
-    if (!parsed.success) {
-      for (const song of chunk) unresolved.push(song);
-      continue;
-    }
-    const seen = new Set<string>();
-    for (const result of parsed.data.results) {
-      const song = byId.get(result.id);
-      if (!song) continue;
-      seen.add(song.id);
-      if (result.audiusTrackId) {
-        targets.push({
-          id: song.id,
-          title: song.title,
-          endpoint: { kind: 'audius', trackId: result.audiusTrackId },
-        });
-      } else {
-        unresolved.push(song);
-      }
-    }
-    // Brani del lotto non riportati dal server: restano tra gli unresolved.
-    for (const song of chunk) if (!seen.has(song.id)) unresolved.push(song);
-  }
-
-  return { targets, unresolved };
+  return { downloadable, onlineOnly };
 }
 
 /** Esito dello scaricamento di un singolo elemento. */
@@ -627,8 +524,8 @@ export function offlineBatchSummary(result: OfflineBatchResult): {
   if (added > 0) parts.push(added === 1 ? '1 brano scaricato' : `${added} brani scaricati`);
   if (already > 0) parts.push(already === 1 ? '1 già presente' : `${already} già presenti`);
   if (failed > 0) parts.push(failed === 1 ? '1 non riuscito' : `${failed} non riusciti`);
-  // Gli elementi che il server ha riportato tra i soli-streaming (es. un Audius che l'artista non
-  // ha reso scaricabile) entrano nel riepilogo, così la somma torna con quanti ne erano stati
+  // Gli elementi che il server ha riportato tra i soli-streaming (es. un permesso revocato nel
+  // frattempo) entrano nel riepilogo, così la somma torna con quanti ne erano stati
   // proposti e nessun brano sparisce in silenzio dal conteggio del pulsante.
   if (onlineOnly > 0) {
     parts.push(

@@ -1,14 +1,26 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../api/models.dart';
 import '../theme.dart';
 import 'cover_cache.dart';
 
+/// Riga di un brano riproducibile: copertina, titolo, artista e stato di riproduzione.
+/// [artworkHeaders] porta i cookie di sessione per le copertine servite dal proxy di Solco.
 class TrackTile extends StatelessWidget {
-  const TrackTile({super.key, required this.track, required this.onTap, this.playing = false});
+  const TrackTile({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    this.artworkUrl,
+    this.artworkHeaders,
+    required this.onTap,
+    this.playing = false,
+  });
 
-  final AudiusTrack track;
+  final String title;
+  final String subtitle;
+  final String? artworkUrl;
+  final Map<String, String>? artworkHeaders;
   final VoidCallback onTap;
   final bool playing;
 
@@ -21,9 +33,10 @@ class TrackTile extends StatelessWidget {
         child: SizedBox(
           width: 48,
           height: 48,
-          child: track.artworkUrl != null
+          child: artworkUrl != null
               ? CachedNetworkImage(
-                  imageUrl: track.artworkUrl!, memCacheWidth: coverCachePx(context, 48),
+                  imageUrl: artworkUrl!, memCacheWidth: coverCachePx(context, 48),
+                  httpHeaders: artworkHeaders,
                   fit: BoxFit.cover,
                   placeholder: (_, __) => const ColoredBox(color: kSolcoNavyCard),
                   errorWidget: (_, __, ___) => const _ArtFallback(),
@@ -31,8 +44,8 @@ class TrackTile extends StatelessWidget {
               : const _ArtFallback(),
         ),
       ),
-      title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(track.artistName, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: Icon(
         playing ? Icons.equalizer : Icons.play_arrow,
         color: playing ? kSolcoLime : Colors.white70,

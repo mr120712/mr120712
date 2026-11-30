@@ -5,7 +5,6 @@ import {
   ChevronDown,
   CirclePlay,
   Headphones,
-  Infinity as InfinityIcon,
   Lock,
   Pause,
   Play,
@@ -181,8 +180,8 @@ export function GuideSearch() {
       </Steps>
       <p>
         Accanto a ogni risultato c’è una piccola etichetta che dice da dove arriva, per esempio{' '}
-        <Ui>Audius</Ui>, <Ui>YouTube</Ui>, <Ui>Radio</Ui> o <Ui>Podcast</Ui>. Perché conta? Lo
-        spieghiamo in <a href="#schermo-bloccato">Ascoltare col telefono bloccato</a>.
+        <Ui>YouTube</Ui>, <Ui>Radio</Ui> o <Ui>Podcast</Ui>. Perché conta? Lo spieghiamo in{' '}
+        <a href="#schermo-bloccato">Ascoltare col telefono bloccato</a>.
       </p>
 
       <h3>Hai una canzone su Spotify o in un’altra app?</h3>
@@ -230,10 +229,6 @@ export function GuidePlayer() {
           <InlineIcon icon={SkipForward} /> <Ui>Brano successivo</Ui>: passa al prossimo.
         </li>
         <li>
-          <InlineIcon icon={InfinityIcon} /> <Ui>Autoplay continuo</Ui>: quando i brani finiscono,
-          Solco continua da solo con brani consigliati.
-        </li>
-        <li>
           <InlineIcon icon={X} /> <Ui>Chiudi il player</Ui>: ferma la musica e chiude il lettore.
         </li>
       </Points>
@@ -275,8 +270,7 @@ export function GuidePlayer() {
         <p>
           Se ricarichi la pagina, il lettore ricorda l’ultimo brano: tocca Play{' '}
           <InlineIcon icon={Play} /> per ripartire. I video YouTube e i brani importati ricominciano
-          dall’inizio; gli altri, come i brani di Audius, i podcast e i tuoi file, ripartono dal
-          punto in cui eri.
+          dall’inizio; gli altri, come i podcast e i tuoi file, ripartono dal punto in cui eri.
         </p>
       </Note>
     </GuideSection>
@@ -285,11 +279,7 @@ export function GuidePlayer() {
 
 export function GuideLockedScreen() {
   return (
-    <GuideSection
-      id="schermo-bloccato"
-      icon={Lock}
-      actions={<GuideAction href="/impostazioni">Apri le Impostazioni</GuideAction>}
-    >
+    <GuideSection id="schermo-bloccato" icon={Lock}>
       <p>
         Vuoi ascoltare con lo schermo spento, o mentre usi un’altra app? Dipende da dove arriva il
         brano.
@@ -297,9 +287,6 @@ export function GuideLockedScreen() {
 
       <h3>Cosa continua a suonare</h3>
       <Points>
-        <li>
-          I brani di <Ui>Audius</Ui>: nella Home li riconosci dalla scritta «ANCHE IN BACKGROUND».
-        </li>
         <li>Gli episodi dei podcast.</li>
         <li>Le radio dal vivo.</li>
         <li>
@@ -329,25 +316,17 @@ export function GuideLockedScreen() {
         </li>
         <li>
           Se torni su Solco dopo che il video si è fermato, tocca{' '}
-          <Ui>Continua in background con Audius</Ui> oppure <Ui>Riprendi il video</Ui>.
+          <Ui>Continua in background solo audio</Ui> oppure <Ui>Riprendi il video</Ui>.
         </li>
       </Steps>
 
-      <h3>Perché la musica non si fermi a fine elenco</h3>
-      <p>
-        Accendi <Ui>Autoplay continuo</Ui> nelle <Ui>Impostazioni</Ui> (le trovi in fondo a pagine
-        come Cerca o Libreria, oppure con il pulsante qui sotto). In alternativa, nel lettore tocca
-        il simbolo dell’infinito <InlineIcon icon={InfinityIcon} />. Quando i brani in coda
-        finiscono, Solco continua con brani consigliati, anche a schermo bloccato. All’inizio è
-        spento.
-      </p>
       <Note>
         <p>
           Su iPhone, se dopo aver ricaricato la pagina la musica non riparte da sola, apri Solco e
           tocca Play <InlineIcon icon={Play} />: è il telefono che chiede un tocco.
         </p>
         <p>
-          Con il piano gratuito anche gli ascolti a schermo bloccato di brani e podcast contano nei{' '}
+          Con il piano gratuito anche gli ascolti a schermo bloccato dei podcast contano nei{' '}
           {FREE_MONTHLY_PLAYS} del mese (vedi <a href="#piani">Piani: Free e Premium</a>).
         </p>
       </Note>

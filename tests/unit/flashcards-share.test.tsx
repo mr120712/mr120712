@@ -1,5 +1,5 @@
 // @polsia:user-owned — flashcard: «Sfida un amico» solo sulle carte dei tuoi ascolti (quelle con un
-// brano). Il link è il quiz /quiz (con l'id Audius per un brano Audius) e il testo condiviso porta
+// brano). Il link è il quiz /quiz (solo titolo e artista) e il testo condiviso porta
 // la domanda, mai la risposta. /flashcards?mazzo=ascolti («Crea la tua sfida» del quiz) apre quel
 // mazzo; i video YouTube senza «Artista - Titolo» non diventano carte (il canale non è l'artista).
 import { act } from 'react';
@@ -50,11 +50,12 @@ const entry = (overrides: Partial<HistoryEntry>): HistoryEntry => ({
 
 const HISTORY: HistoryEntry[] = [
   entry({
+    // Ascolto salvato da una fonte rimossa: resta una carta (titolo e artista), senza altri dati.
     qualifiedId: 'audius:J7Xb000',
     title: 'Luci basse',
-    artistName: 'Artista Audius',
+    artistName: 'Artista Vecchio',
     playbackMode: 'audius',
-    sourceLabel: 'Audius',
+    sourceLabel: 'Non più disponibile',
   }),
   entry({}),
   entry({
@@ -115,11 +116,11 @@ afterEach(async () => {
 });
 
 describe('historyDeck: il brano della carta', () => {
-  it('titolo, artista e id Audius (solo per i brani Audius)', () => {
+  it('solo titolo e artista, anche per un ascolto di una fonte rimossa', () => {
     expect(historyDeck(HISTORY).map((card) => card.song)).toEqual([
-      { title: 'Luci basse', artist: 'Artista Audius', audiusId: 'J7Xb000' },
-      { title: 'Strada Nuova', artist: 'Band Finta', audiusId: null },
-      { title: 'Luce del Mattino', artist: 'Gruppo Inventato', audiusId: null },
+      { title: 'Luci basse', artist: 'Artista Vecchio' },
+      { title: 'Strada Nuova', artist: 'Band Finta' },
+      { title: 'Luce del Mattino', artist: 'Gruppo Inventato' },
     ]);
   });
 
@@ -150,7 +151,7 @@ describe('historyDeck: il brano della carta', () => {
 });
 
 describe('flashcard: «Sfida un amico»', () => {
-  it('carta dei tuoi ascolti: quiz con l’id Audius, testo senza la risposta', async () => {
+  it('carta dei tuoi ascolti: quiz con titolo e artista, testo senza la risposta', async () => {
     const container = await mount();
     await openDeck(container, 'I tuoi ascolti');
     expect(container.textContent).toContain('Chi interpreta “Luci basse”?');
@@ -161,24 +162,21 @@ describe('flashcard: «Sfida un amico»', () => {
     expect(shared.pathname).toBe('/quiz');
     expect(songQuizFromParams(searchParamsRecord(shared.searchParams))).toEqual({
       title: 'Luci basse',
-      artist: 'Artista Audius',
-      audiusId: 'J7Xb000',
+      artist: 'Artista Vecchio',
     });
     expect(params.get('text')).toBe('Sai chi interpreta «Luci basse»? Gira la carta su Solco.');
     // In nessun link del menu la risposta è leggibile.
     for (const anchor of links) {
-      expect(decodeURIComponent(anchor.href)).not.toContain('Artista Audius');
+      expect(decodeURIComponent(anchor.href)).not.toContain('Artista Vecchio');
     }
   });
 
-  it('«Artista - Titolo» in un brano Audius: la domanda condivisa non porta l’artista', async () => {
+  it('«Artista - Titolo» nel titolo di un brano: la domanda condivisa non porta l’artista', async () => {
     mocks.library.library.history = [
       entry({
-        qualifiedId: 'audius:Ab1',
+        qualifiedId: 'jamendo:4242',
         title: 'Skrillex - Bangarang (feat. Sirah)',
         artistName: 'Skrillex',
-        playbackMode: 'audius',
-        sourceLabel: 'Audius',
       }),
       ...HISTORY,
     ];

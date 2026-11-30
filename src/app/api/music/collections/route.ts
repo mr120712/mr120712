@@ -117,7 +117,7 @@ export async function POST(request: Request) {
   }
   const auth = await signedIn(request);
   if ('response' in auth) return auth.response;
-  // Ogni aggiunta interroga YouTube/Audius: limite per utente prima di leggere il corpo.
+  // Ogni aggiunta interroga YouTube: limite per utente prima di leggere il corpo.
   const limited = await enforceRateLimit('library.write', `user:${auth.user.id}`);
   if (limited) return limited;
   const payload = await readJsonLimited(request, 4 * 1024);
@@ -251,7 +251,7 @@ export async function POST(request: Request) {
             });
       if (!collection)
         return NextResponse.json({ error: 'not_found' }, { status: 404, headers: privateHeaders });
-      // Il limite si controlla prima di chiamare YouTube/Audius; aggiornare un elemento già
+      // Il limite si controlla prima di chiamare YouTube; aggiornare un elemento già
       // presente resta possibile anche a raccolta piena.
       const itemCount = await prisma.userMusicCollectionItem.count({
         where: { collectionId: collection.id },

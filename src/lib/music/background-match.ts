@@ -1,4 +1,4 @@
-// @polsia:user-owned — trova lo stesso brano di un video YouTube su Audius o Jamendo, dove
+// @polsia:user-owned — trova lo stesso brano di un video YouTube nel catalogo Solco o su Jamendo, dove
 // l'ascolto in background è consentito. Solo corrispondenze sicure: meglio "non trovato" che
 // un brano sbagliato.
 
@@ -70,7 +70,7 @@ export function parseVideoTitle(title: string, channelTitle: string) {
   );
 }
 
-/** Testo da cercare su Audius e Jamendo. */
+/** Testo da cercare nel catalogo Solco e su Jamendo. */
 export function backgroundSearchQuery(title: string, channelTitle: string) {
   const parsed = parseVideoTitle(title, channelTitle);
   return `${normalizeMusicText(parsed.artist)} ${normalizeMusicText(parsed.title)}`

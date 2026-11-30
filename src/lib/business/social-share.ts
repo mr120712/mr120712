@@ -36,7 +36,7 @@ function tidy(value: string, max: number) {
 }
 
 /**
- * Indirizzi web dentro un testo (titolo o artista di un link o di Audius):
+ * Indirizzi web dentro un testo (titolo o artista di un link):
  * - con schema o "www." ovunque, anche attaccati a una parola ("_https://…", "1www.…");
  * - domini senza schema seguiti da un percorso ("sito.example/login");
  * - domini senza schema con un suffisso molto usato ("evil.com", "solco-chiude.it").
@@ -112,62 +112,32 @@ const SHARED_QUERY_MAX = 80;
 /**
  * Un link condiviso resta sotto questa lunghezza: chi non ha un account passa dall'accesso e la
  * destinazione (al massimo 2048 caratteri, vedi auth-form) deve contenerlo. Oltre, si tolgono
- * prima l'artista e poi il titolo; la ricerca (q) e l'id Audius restano sempre.
+ * prima l'artista e poi il titolo; la ricerca (q) resta sempre.
  */
 export const SONG_SHARE_URL_MAX = 1800;
-
-/** Id di un brano Audius (come in collections.server e normalizeAudiusTracks). */
-const AUDIUS_TRACK_ID = /^[A-Za-z0-9_-]{1,128}$/;
-
-/** L'id se è un id di brano Audius valido, altrimenti null. */
-export function audiusTrackIdOrNull(value: unknown): string | null {
-  return typeof value === 'string' && AUDIUS_TRACK_ID.test(value) ? value : null;
-}
-
-/**
- * L'id Audius di un brano del player ("audius:<id>"), mai di una playlist o di un album
- * ("audius:playlist:…", "audius:album:…": i due punti non sono ammessi in un id). null altrimenti.
- */
-export function audiusTrackIdFromQualifiedId(
-  qualifiedId: string | null | undefined,
-): string | null {
-  if (!qualifiedId?.startsWith('audius:')) return null;
-  return audiusTrackIdOrNull(qualifiedId.slice('audius:'.length));
-}
 
 /**
  * Link per condividere un brano: la ricerca di Solco con artista e titolo (funziona per ogni fonte;
  * chi non ha ancora un account passa dall'accesso e torna qui). Porta anche titolo e artista per
- * il titolo dell'anteprima social e, per un brano Audius, il suo id (au): la scheda con copertina,
- * titolo e artista la disegna il server leggendo il brano da Audius, mai da un URL del link.
+ * il titolo dell'anteprima social.
  */
-export function songShareUrl(
-  title: string,
-  artist: string | null,
-  base = publicSiteUrl(),
-  audiusId?: string | null,
-): string {
+export function songShareUrl(title: string, artist: string | null, base = publicSiteUrl()): string {
   const query = `q=${strictEncode(tidy(`${artist ?? ''} ${title}`, SHARED_QUERY_MAX))}`;
   const titleParam = `t=${strictEncode(tidy(title, SHARED_TITLE_MAX))}`;
   const cleanArtist = tidy(artist ?? '', SHARED_ARTIST_MAX);
   const artistParam = cleanArtist ? `a=${strictEncode(cleanArtist)}` : null;
-  const id = audiusTrackIdOrNull(audiusId);
-  const idParam = id ? `au=${id}` : null;
   const build = (...params: Array<string | null>) =>
     publicShareUrl(`/search?${params.filter(Boolean).join('&')}`, base);
 
-  const full = build(query, titleParam, artistParam, idParam);
+  const full = build(query, titleParam, artistParam);
   if (full.length <= SONG_SHARE_URL_MAX) return full;
-  const withoutArtist = build(query, titleParam, idParam);
+  const withoutArtist = build(query, titleParam);
   if (withoutArtist.length <= SONG_SHARE_URL_MAX) return withoutArtist;
-  return build(query, idParam);
+  return build(query);
 }
 
-/**
- * Il brano descritto da un link condiviso. `title` e `artist` sono testo libero già pulito
- * (cardText); `audiusId` è l'id Audius del link, che il server verifica prima di usarlo.
- */
-export type SharedSongCard = { title: string; artist: string | null; audiusId: string | null };
+/** Il brano descritto da un link condiviso. `title` e `artist` sono testo libero già pulito (cardText). */
+export type SharedSongCard = { title: string; artist: string | null };
 
 type ParamRecord = Record<string, string | string[] | undefined>;
 
@@ -194,34 +164,30 @@ export function searchParamsRecord(params: URLSearchParams): ParamRecord {
 }
 
 /**
- * Il brano di un link condiviso (parametri t, a, au; q se manca il titolo), per l'anteprima
- * social. null se il link non descrive un brano. Un vecchio parametro img (URL di copertina) è
- * ignorato: nessuna immagine arriva mai dal link.
+ * Il brano di un link condiviso (parametri t, a; q se manca il titolo), per l'anteprima
+ * social. null se il link non descrive un brano. I vecchi parametri img (URL di copertina) e au
+ * (id di una fonte rimossa) sono ignorati: nessuna immagine arriva mai dal link.
  */
 export function sharedSongFromParams(params: ParamRecord): SharedSongCard | null {
   const title = cardText(firstParam(params.t) || firstParam(params.q), SHARED_TITLE_MAX);
-  const audiusId = audiusTrackIdOrNull(firstParam(params.au));
-  if (!title && !audiusId) return null;
+  if (!title) return null;
   const artist = cardText(firstParam(params.a), SHARED_ARTIST_MAX) || null;
-  return { title, artist, audiusId };
+  return { title, artist };
 }
 
 /**
  * Percorso canonico della pagina di un brano condiviso (og:url di search/page.tsx e
- * dell'anteprima in modalità attacco): il link ricostruito da songShareUrl, o null senza titolo
- * (un link con il solo id Audius resta com'è).
+ * dell'anteprima in modalità attacco): il link ricostruito da songShareUrl, o null senza titolo.
  */
 export function sharedSongPagePath(song: SharedSongCard | null): string | null {
   if (!song?.title) return null;
-  const { pathname, search } = new URL(
-    songShareUrl(song.title, song.artist, undefined, song.audiusId),
-  );
+  const { pathname, search } = new URL(songShareUrl(song.title, song.artist));
   return `${pathname}${search}`;
 }
 
 /**
- * Titolo o artista di un brano (anche letti da Audius, dove chiunque può caricare un brano) pronti
- * per la scheda: stesse regole del testo dei link, quindi nessun indirizzo web disegnato.
+ * Titolo o artista di un brano pronti per la scheda: stesse regole del testo dei link, quindi
+ * nessun indirizzo web disegnato.
  */
 export function shareCardText(value: string, kind: 'title' | 'artist'): string {
   return cardText(value, kind === 'title' ? SHARED_TITLE_MAX : SHARED_ARTIST_MAX);
@@ -233,14 +199,11 @@ export const SONG_PREVIEW_IMAGE_BASE = '/search/anteprima.jpg';
 /**
  * Indirizzo canonico dell'immagine di anteprima (JPEG 1200×630) di un brano condiviso. Pulisce
  * da sé i suoi dati, così il player e la pagina ottengono lo stesso identico indirizzo per lo
- * stesso brano (una sola voce nella CDN). Con un id Audius solo ?au=<id> (titolo, artista e
- * copertina arrivano da Audius); senza, ?t=…&a=… in quest'ordine (a facoltativo).
+ * stesso brano (una sola voce nella CDN): ?t=…&a=… in quest'ordine (a facoltativo).
  */
 export function songPreviewImagePath(
-  song: { title?: string | null; artist?: string | null; audiusId?: string | null } | null,
+  song: { title?: string | null; artist?: string | null } | null,
 ): string {
-  const audiusId = audiusTrackIdOrNull(song?.audiusId);
-  if (audiusId) return `${SONG_PREVIEW_IMAGE_BASE}?au=${audiusId}`;
   const title = cardText(song?.title ?? '', SHARED_TITLE_MAX);
   if (!title) return SONG_PREVIEW_IMAGE_BASE;
   const artist = cardText(song?.artist ?? '', SHARED_ARTIST_MAX);

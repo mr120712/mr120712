@@ -3,7 +3,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  getAudiusTrending: vi.fn(),
   listJamendoTracks: vi.fn(),
   readYouTubeApiKey: vi.fn(() => ''),
   searchPodcasts: vi.fn(),
@@ -21,7 +20,6 @@ vi.mock('@/lib/business/ai-music-search.server', () => ({
   anthropicApiKey: (env: Record<string, string | undefined> = process.env) =>
     env.ANTHROPIC_API_KEY?.trim() || env.ANTHROPHIC_API_KEY?.trim() || undefined,
 }));
-vi.mock('@/lib/music/audius-source.server', () => ({ getAudiusTrending: mocks.getAudiusTrending }));
 vi.mock('@/lib/music/jamendo.server', () => ({ listJamendoTracks: mocks.listJamendoTracks }));
 vi.mock('@/lib/music/music-api.server', () => ({ readYouTubeApiKey: mocks.readYouTubeApiKey }));
 vi.mock('@/lib/music/podcasts.server', () => ({ searchPodcasts: mocks.searchPodcasts }));
@@ -166,7 +164,6 @@ function makeDeps(
       usage: quotaUsage(),
       lastSearchAt: new Date(NOW.getTime() - 2 * HOUR),
     }),
-    audiusTrending: async () => ({ outcome: 'results', tracks: [{ id: 't1' }] }),
     radioStations: async () => ({ outcome: 'results', stations: [{ id: 's1' }, { id: 's2' }] }),
     podcastSearch: async () => ({ outcome: 'results', podcasts: [{ id: 'p1' }] }),
     jamendoTracks: async () => ({ outcome: 'results', tracks: [{ id: 'j1' }] }),
@@ -205,10 +202,10 @@ describe('runChecks', () => {
 
   it('turns a hanging check into a failure after the hard timeout', async () => {
     const result = await runCheck(
-      'audius',
-      makeDeps({ timeoutMs: 20, audiusTrending: () => new Promise(() => undefined) }),
+      'radio',
+      makeDeps({ timeoutMs: 20, radioStations: () => new Promise(() => undefined) }),
     );
-    expect(result).toMatchObject({ id: 'audius', status: 'fail' });
+    expect(result).toMatchObject({ id: 'radio', status: 'fail' });
     expect(result.detail).toMatch(/Nessuna risposta entro/);
   });
 
@@ -613,15 +610,6 @@ describe('youtube_search', () => {
 });
 
 describe('catalogue checks', () => {
-  it('audius: ok with tracks, warn when not configured, fail when unavailable or empty', async () => {
-    const run = (value: unknown) =>
-      runCheck('audius', makeDeps({ audiusTrending: async () => value as never }));
-    expect((await run({ outcome: 'results', tracks: [{}] })).status).toBe('ok');
-    expect((await run({ outcome: 'inactive', tracks: [] })).status).toBe('warn');
-    expect((await run({ outcome: 'unavailable', tracks: [] })).status).toBe('fail');
-    expect((await run({ outcome: 'no_results', tracks: [] })).status).toBe('fail');
-  });
-
   it('radio and podcasts: ok with at least one item, fail otherwise', async () => {
     const radio = (value: unknown) =>
       runCheck('radio', makeDeps({ radioStations: async () => value as never }));
@@ -1066,7 +1054,6 @@ describe('secrets never reach a detail', () => {
           'api.stripe.com': echo(401),
         }) as never,
         youtubeSearchHealth: thrower,
-        audiusTrending: thrower,
         radioStations: thrower,
         podcastSearch: thrower,
         jamendoTracks: thrower,

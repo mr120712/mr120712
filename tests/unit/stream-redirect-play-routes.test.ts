@@ -134,7 +134,7 @@ function fillMonthlyQuota() {
   for (let i = 0; i < FREE_MONTHLY_PLAYS; i += 1) {
     mocks.plays.push({
       userId: 'free-user',
-      qualifiedId: `audius:other-${i}`,
+      qualifiedId: `podcast:9~other-${i}`,
       month,
       createdAt: new Date(Date.now() - 2 * REPLAY_WINDOW_MS),
     });

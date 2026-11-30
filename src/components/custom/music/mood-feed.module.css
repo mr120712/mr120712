@@ -82,11 +82,6 @@
   height: 16px;
 }
 
-/* "Mostra altri brani" under the first rows of the Audius list. */
-.moreButton {
-  justify-self: start;
-}
-
 .pillButton:focus-visible,
 .genreLinks a:focus-visible,
 .blockHeader a:focus-visible {
@@ -152,23 +147,7 @@
   border-color: var(--primary);
 }
 
-/* Loading skeletons, shaped like the track rows and the square tiles they stand in for. */
-.skeletonList {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.skeletonRow {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) 36px;
-  align-items: center;
-  gap: 12px;
-  padding: 8px;
-}
-
+/* Loading skeletons, shaped like the square tiles they stand in for. */
 .skeletonRail {
   display: grid;
   grid-auto-columns: 150px;
@@ -189,25 +168,9 @@
   animation: mood-skeleton-pulse 1.4s ease-in-out infinite;
 }
 
-.boneArt {
-  width: 52px;
-  aspect-ratio: 1;
-}
-
 .boneLine {
   width: 80%;
   height: 12px;
-}
-
-.boneShort {
-  width: 45%;
-  margin-top: 8px;
-}
-
-.boneButton {
-  width: 36px;
-  height: 36px;
-  border-radius: 999px;
 }
 
 .boneTile {

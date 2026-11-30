@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), audius: vi.fn() }));
+const mocks = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 vi.mock('@/lib/api-client', () => ({ apiFetch: mocks.apiFetch }));
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => (
@@ -20,12 +20,6 @@ vi.mock('@/components/custom/music/live-tracks', () => ({
 }));
 vi.mock('@/components/custom/music/radio-station-tile', () => ({ StationTile: () => null }));
 vi.mock('@/components/custom/music/tiktok-clips', () => ({ TikTokClips: () => null }));
-vi.mock('@/components/custom/music/audius-section', () => ({
-  AudiusSection: (props: { query?: string }) => {
-    mocks.audius(props);
-    return null;
-  },
-}));
 vi.mock('@/components/custom/music/jamendo-section', () => ({ JamendoSection: () => null }));
 vi.mock('@/components/custom/share-button', () => ({ ShareButton: () => null }));
 vi.mock('@/components/custom/music/youtube-video-list', () => ({
@@ -118,14 +112,12 @@ describe('pagina di un genere', () => {
     expect(container.textContent).toContain('Brano techno');
     expect(document.activeElement?.id).toBe('genre-tracks');
     expect(container.querySelector('output')?.textContent).toBe('1 risultato.');
-    // Un genere: nessuna copertina disegnata, ricerca Audius uguale a quella YouTube.
+    // Un genere: nessuna copertina disegnata.
     expect(container.querySelector('svg[data-cover]')).toBeNull();
-    expect(mocks.audius).toHaveBeenCalledWith({ query: 'underground techno' });
   });
 
-  it('una playlist divertente mostra la sua copertina e cerca su Audius con la ricerca breve', async () => {
+  it('una playlist divertente mostra la sua copertina disegnata', async () => {
     mocks.apiFetch.mockRejectedValue(new Error('offline'));
-    mocks.audius.mockClear();
     const container = document.createElement('div');
     document.body.append(container);
     const root = createRoot(container);
@@ -138,7 +130,6 @@ describe('pagina di un genere', () => {
             name: 'Piede comodino',
             family: 'divertenti',
             query: 'screamo',
-            audiusQuery: 'screamo',
             radioTag: 'metal',
             jamendoTag: null,
             description: 'Il mignolo contro lo spigolo.',
@@ -154,6 +145,5 @@ describe('pagina di un genere', () => {
     expect(cover?.getAttribute('aria-hidden')).toBe('true');
     expect(header?.textContent).toContain('PLAYLIST DIVERTENTI');
     expect(header?.querySelector('h1')?.textContent).toBe('Piede comodino');
-    expect(mocks.audius).toHaveBeenCalledWith({ query: 'screamo' });
   });
 });

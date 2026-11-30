@@ -1,6 +1,5 @@
 // @polsia:user-owned — flashcard musicali: mazzi (generi, ascolti, teoria) e ripasso con il
 // metodo Leitner (5 scatole). Funzioni pure: lo stato del ripasso vive nel browser.
-import { audiusTrackIdFromQualifiedId } from '@/lib/business/social-share';
 import type { HistoryEntry } from '@/lib/contracts/library';
 import { videoTitleSong } from '@/lib/music/background-match';
 import { genreCatalog, genreFamilies, isPlaylistEntry } from '@/lib/music/genre-catalog';
@@ -13,9 +12,9 @@ export type Flashcard = {
   link?: { href: string; label: string };
   /**
    * Il brano di una carta «Chi interpreta…?» (mazzo dei tuoi ascolti): serve a sfidare un amico
-   * con il quiz condivisibile (song-quiz). `audiusId` solo per i brani Audius.
+   * con il quiz condivisibile (song-quiz).
    */
-  song?: { title: string; artist: string; audiusId: string | null };
+  song?: { title: string; artist: string };
 };
 
 /** Genre quiz: the description on the front, the genre (and where to listen) on the back. */
@@ -32,6 +31,7 @@ export function genreDeck(): Flashcard[] {
     }));
 }
 
+// 'audius' e 'solco': solo ascolti salvati in passato (fonti rimosse), utili ancora come carte.
 const MUSIC_MODES = new Set(['youtube', 'audius', 'jamendo', 'solco']);
 
 /** "Who performs it?" cards from the listener's own history (titles and artists only). */
@@ -59,7 +59,7 @@ export function historyDeck(history: HistoryEntry[], limit = 40): Flashcard[] {
       front: `Chi interpreta “${title}”?`,
       back: artist,
       topic: 'i tuoi ascolti',
-      song: { title, artist, audiusId: audiusTrackIdFromQualifiedId(entry.qualifiedId) },
+      song: { title, artist },
     });
     if (cards.length >= limit) break;
   }

@@ -1,13 +1,10 @@
-// @polsia:user-owned — feed della Home per un mood: brani Audius (stessa riga e stesso player delle
-// altre sezioni Audius, con la nota di licenza OML), radio dal vivo, podcast e playlist Solco
+// @polsia:user-owned — feed della Home per un mood: radio dal vivo, podcast e playlist Solco
 // collegate. Ogni sezione ha i suoi stati di caricamento, errore e vuoto.
 'use client';
 
 import {
   ArrowLeft,
   Brain,
-  ChevronDown,
-  ChevronUp,
   CloudRain,
   Dumbbell,
   Heart,
@@ -19,13 +16,11 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { AudiusTrackList } from '@/components/custom/music/audius-section';
 import { useLibrary } from '@/components/custom/music/library-context';
 import { focusMoodChip, useMoodSelection } from '@/components/custom/music/mood-chips';
 import { PodcastTile } from '@/components/custom/music/podcast-tile';
 import { StationTile } from '@/components/custom/music/radio-station-tile';
 import { apiFetch } from '@/lib/api-client';
-import { FREE_MONTHLY_PLAYS } from '@/lib/business/play-quota';
 import {
   type MoodFeedResponse,
   MoodFeedResponseSchema,
@@ -46,9 +41,6 @@ const moodIcons: Record<MoodIconName, LucideIcon> = {
   Moon,
 };
 
-/** Brani Audius mostrati prima di "Mostra altri brani" (la coda del player resta la lista intera). */
-export const MOOD_TRACKS_PREVIEW = 8;
-
 type FeedState =
   | { status: 'loading' }
   | { status: 'error' }
@@ -65,13 +57,13 @@ function sectionSummary(section: AnnouncedSection, one: string, many: string) {
 /** Testo per la regione aria-live: gli stessi numeri delle sezioni sullo schermo. */
 export function moodAnnouncement(
   mood: Pick<MoodEntry, 'label'>,
-  sections: { tracks: AnnouncedSection; stations: AnnouncedSection; podcasts: AnnouncedSection },
+  sections: { stations: AnnouncedSection; podcasts: AnnouncedSection },
 ) {
-  return `Mood ${mood.label}: ${sectionSummary(sections.tracks, 'brano', 'brani')}, ${sectionSummary(
-    sections.stations,
-    'radio',
-    'radio',
-  )} e ${sectionSummary(sections.podcasts, 'podcast', 'podcast')}.`;
+  return `Mood ${mood.label}: ${sectionSummary(sections.stations, 'radio', 'radio')} e ${sectionSummary(
+    sections.podcasts,
+    'podcast',
+    'podcast',
+  )}.`;
 }
 
 function Block({
@@ -99,26 +91,6 @@ function Block({
       </header>
       {children}
     </section>
-  );
-}
-
-function RowSkeleton({ label }: { label: string }) {
-  return (
-    <>
-      <p className="sr-only">{label}</p>
-      <ul className={styles.skeletonList} aria-hidden="true" data-testid="mood-skeleton">
-        {[0, 1, 2, 3, 4].map((index) => (
-          <li key={index} className={styles.skeletonRow}>
-            <span className={`${styles.bone} ${styles.boneArt}`} />
-            <span>
-              <span className={`${styles.bone} ${styles.boneLine}`} />
-              <span className={`${styles.bone} ${styles.boneLine} ${styles.boneShort}`} />
-            </span>
-            <span className={`${styles.bone} ${styles.boneButton}`} />
-          </li>
-        ))}
-      </ul>
-    </>
   );
 }
 
@@ -154,8 +126,6 @@ export function MoodFeed({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [state, setState] = useState<FeedState>({ status: 'loading' });
   const [reloadKey, setReloadKey] = useState(0);
-  const [tracksExpanded, setTracksExpanded] = useState(false);
-  const tracksListId = useId();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reloadKey is an explicit refetch trigger.
   useEffect(() => {
@@ -178,7 +148,6 @@ export function MoodFeed({
   const Icon = moodIcons[mood.icon];
   const loading = state.status === 'loading';
   const data = state.status === 'loaded' ? state.data : null;
-  const tracks = (data?.tracks.items ?? []).filter((track) => track.playbackEligible);
   const stations = (data?.stations.items ?? []).filter(
     (station) => !library.isHidden('station', station.id),
   );
@@ -186,7 +155,6 @@ export function MoodFeed({
     (podcast) => !library.isHidden('podcast', podcast.id),
   );
   const genres = data?.genres.items ?? [];
-  const shownTracks = tracksExpanded ? tracks : tracks.slice(0, MOOD_TRACKS_PREVIEW);
 
   // Same lists as the sections below (hidden stations and podcasts left out), so the screen
   // reader hears what is on screen.
@@ -196,7 +164,6 @@ export function MoodFeed({
       : state.status === 'error'
         ? `Non è stato possibile caricare il mood ${mood.label}.`
         : moodAnnouncement(mood, {
-            tracks: { status: state.data.tracks.status, count: tracks.length },
             stations: { status: state.data.stations.status, count: stations.length },
             podcasts: { status: state.data.podcasts.status, count: podcasts.length },
           });
@@ -245,51 +212,6 @@ export function MoodFeed({
         </div>
       ) : (
         <>
-          <Block title="Brani da Audius" eyebrow="ANCHE IN BACKGROUND" busy={loading}>
-            {loading ? (
-              <RowSkeleton label="Caricamento dei brani…" />
-            ) : data?.tracks.status === 'unavailable' ? (
-              <p className={discover.state}>
-                I brani Audius non sono raggiungibili in questo momento.
-              </p>
-            ) : tracks.length === 0 ? (
-              <p className={discover.state}>Nessun brano Audius per questo mood, per ora.</p>
-            ) : (
-              <>
-                <div id={tracksListId}>
-                  {/* Every track stays in the player queue, also those not shown yet. */}
-                  <AudiusTrackList tracks={shownTracks} queue={tracks} />
-                </div>
-                {tracks.length > MOOD_TRACKS_PREVIEW ? (
-                  <button
-                    type="button"
-                    className={`${styles.pillButton} ${styles.moreButton}`}
-                    aria-expanded={tracksExpanded}
-                    aria-controls={tracksListId}
-                    onClick={() => setTracksExpanded((value) => !value)}
-                  >
-                    {tracksExpanded ? (
-                      <>
-                        <ChevronUp aria-hidden="true" />
-                        Mostra meno
-                      </>
-                    ) : (
-                      <>
-                        <ChevronDown aria-hidden="true" />
-                        Mostra altri brani
-                      </>
-                    )}
-                  </button>
-                ) : null}
-                <p className={discover.state}>
-                  Brani pubblicati dagli artisti su Audius. Brani completi e anche a schermo
-                  bloccato: con Free contano nei {FREE_MONTHLY_PLAYS} ascolti del mese, con Premium
-                  sono illimitati.
-                </p>
-              </>
-            )}
-          </Block>
-
           <Block
             title="Radio dal vivo"
             eyebrow="RADIO"

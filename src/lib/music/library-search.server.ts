@@ -28,6 +28,7 @@ import {
   MAX_ITEMS_PER_COLLECTION,
   MAX_PLAYLISTS_PER_USER,
   withoutExpiredYouTubeMetadata,
+  withoutRemovedSourceLinks,
 } from '@/lib/music/collections.server';
 import { normalizePlaylistDescription } from '@/lib/music/playlist-share';
 import { normalizeText, relevanceScore, trackRelevance } from '@/lib/music/unified-search';
@@ -86,6 +87,8 @@ function mosaicCovers(
   const covers: string[] = [];
   for (const raw of items) {
     if (covers.length >= LIBRARY_SEARCH_COVER_LIMIT) break;
+    // Mai la copertina di un elemento di una fonte rimossa: il browser non la chiede più.
+    if (raw.source === 'audius') continue;
     const url = withoutExpiredYouTubeMetadata(raw, now).artworkUrl?.trim();
     if (!url || covers.includes(url)) continue;
     if (LibrarySearchCoverSchema.safeParse(url).success) covers.push(url);
@@ -242,7 +245,7 @@ export async function searchUserLibrary(
     const row = fullById.get(match.itemId);
     const collection = row ? collectionsById.get(row.collectionId) : undefined;
     if (!row || !collection) return [];
-    const item = withoutExpiredYouTubeMetadata(row, now);
+    const item = withoutRemovedSourceLinks(withoutExpiredYouTubeMetadata(row, now));
     const parsed = LibrarySearchTrackSchema.safeParse({
       id: item.id,
       source: item.source,

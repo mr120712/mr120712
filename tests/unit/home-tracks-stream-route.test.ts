@@ -395,7 +395,7 @@ describe('GET /api/music/home-tracks/stream: limite Free dei brani in evidenza (
   });
 
   it('i 40 ascolti del catalogo non fermano i brani in evidenza (conteggi separati)', async () => {
-    for (let i = 0; i < FREE_MONTHLY_PLAYS; i += 1) mocks.plays.push(playRow(`audius:t${i}`));
+    for (let i = 0; i < FREE_MONTHLY_PLAYS; i += 1) mocks.plays.push(playRow(`podcast:1~t${i}`));
     mocks.get.mockResolvedValue(okStream({ 'content-length': '3' }));
     expect((await GET(req('a.mp3'))).status).toBe(200);
     expect(featuredRows().map((row) => row.qualifiedId)).toEqual(['upload:a.mp3']);

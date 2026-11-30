@@ -11,7 +11,7 @@ import { TelegramAccountLink } from '@/components/custom/settings/telegram-accou
 export const metadata: Metadata = {
   title: 'Impostazioni',
   description:
-    'Preferenze di Solco salvate su questo dispositivo: autoplay continuo e risparmio dati.',
+    'Preferenze di Solco salvate su questo dispositivo: risparmio dati e YouTube Premium.',
   // Pagina pubblica ed elencata nella sitemap (src/lib/nav.ts): niente noindex, altrimenti Search
   // Console la segnala come «URL inviato contrassegnato come noindex». Google non è mai loggato,
   // quindi non vede mai la sezione «Account». Canonical esplicito come le altre pagine pubbliche.

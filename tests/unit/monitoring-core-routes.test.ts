@@ -47,7 +47,7 @@ vi.mock('@/lib/db', () => ({
     publicUploadPlay: { deleteMany: mocks.communityPlayDelete },
     recommendationCache: { deleteMany: mocks.recommendationCacheDelete },
     siteVisit: { deleteMany: mocks.siteVisitDelete },
-    // Classifica aggregata «Piace alla community», ricalcolata una volta al giorno.
+    // Classifica aggregata dei consigli (funzione rimossa): non deve più essere toccata.
     $queryRaw: mocks.communityAggregate,
     $transaction: mocks.transaction,
     recommendationCommunity: {
@@ -283,7 +283,7 @@ describe('GET /api/cron/cleanup', () => {
     mocks.communityPlayDelete.mockResolvedValue({ count: 10 });
     mocks.recommendationCacheDelete.mockResolvedValue({ count: 11 });
     mocks.siteVisitDelete.mockResolvedValue({ count: 12 });
-    mocks.communityAggregate.mockResolvedValue([{ qualifiedId: 'audius:c1', listeners: 4 }]);
+    mocks.communityAggregate.mockResolvedValue([{ qualifiedId: 'jamendo:101', listeners: 4 }]);
     mocks.communityDelete.mockResolvedValue({ count: 1 });
     mocks.communityCreate.mockResolvedValue({ count: 1 });
     mocks.transaction.mockImplementation(async (operations: Promise<unknown>[]) =>
@@ -329,13 +329,10 @@ describe('GET /api/cron/cleanup', () => {
     )[0].where.generatedAt.lt.getTime();
     expect(recommendationCutoff).toBeLessThanOrEqual(Date.now() - 2 * 24 * 60 * 60 * 1000);
     expect(recommendationCutoff).toBeGreaterThanOrEqual(before - 2 * 24 * 60 * 60 * 1000 - 1000);
-    // La classifica della community (solo conteggi aggregati) viene ricalcolata qui, non nelle
-    // richieste della Home.
-    expect(mocks.communityAggregate).toHaveBeenCalledTimes(1);
-    expect(mocks.communityDelete).toHaveBeenCalledWith({});
-    expect(mocks.communityCreate).toHaveBeenCalledWith({
-      data: [{ qualifiedId: 'audius:c1', listeners: 4, computedAt: expect.any(Date) }],
-    });
+    // La classifica della community dei consigli non esiste più: la pulizia non la ricalcola.
+    expect(mocks.communityAggregate).not.toHaveBeenCalled();
+    expect(mocks.communityDelete).not.toHaveBeenCalled();
+    expect(mocks.communityCreate).not.toHaveBeenCalled();
     const cutoff = (
       mocks.monitorRunDelete.mock.calls[0] as [{ where: { startedAt: { lt: Date } } }]
     )[0].where.startedAt.lt.getTime();

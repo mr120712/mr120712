@@ -66,21 +66,15 @@ export function GuideProblems() {
           <p>
             I brani in evidenza della Home hanno un conteggio a parte: con un account Free puoi
             avviarne {FEATURED_FREE_MONTHLY_PLAYS} al mese, e riprendere lo stesso brano entro 30
-            minuti non conta di nuovo. Il conteggio riparte il mese prossimo. Brani di Audius,
-            podcast, radio dal vivo, video YouTube e i tuoi file continuano come prima.
+            minuti non conta di nuovo. Il conteggio riparte il mese prossimo. Podcast, radio dal
+            vivo, video YouTube e i tuoi file continuano come prima.
           </p>
         </Faq>
         <Faq question="La musica si ferma quando blocco il telefono">
           <p>
             Succede con i video YouTube: YouTube non permette l’ascolto in background. Tocca{' '}
-            <Ui>Ascolta in background</Ui> per passare alla versione solo audio, se esiste. Brani di
-            Audius, podcast, radio e i tuoi file continuano anche a schermo bloccato.
-          </p>
-        </Faq>
-        <Faq question="La musica si ferma quando finisce l’elenco dei brani">
-          <p>
-            È normale: all’inizio <Ui>Autoplay continuo</Ui> è spento. Accendilo nelle{' '}
-            <Link href="/impostazioni">Impostazioni</Link>, oppure tocca il simbolo ∞ nel lettore.
+            <Ui>Ascolta in background</Ui> per passare alla versione solo audio, se esiste. Podcast,
+            radio e i tuoi file continuano anche a schermo bloccato.
           </p>
         </Faq>
         <Faq question="Ho ricaricato la pagina e la musica non riparte">
@@ -105,8 +99,8 @@ export function GuideProblems() {
         </Faq>
         <Faq question="Le impostazioni sul telefono sono diverse da quelle sul computer">
           <p>
-            <Ui>Autoplay continuo</Ui> e <Ui>Risparmio dati</Ui> valgono solo sul dispositivo dove
-            li scegli. Impostali su ogni telefono o computer che usi.
+            Le impostazioni, come <Ui>Risparmio dati</Ui>, valgono solo sul dispositivo dove le
+            scegli. Impostale su ogni telefono o computer che usi.
           </p>
         </Faq>
         <Faq question="Android non installa l’app">
@@ -181,15 +175,6 @@ const GLOSSARY: ReadonlyArray<{ term: string; definition: string }> = [
     term: 'App',
     definition:
       'Un programma per il telefono. L’app di Solco è un’icona sulla schermata Home che apre Solco a schermo intero.',
-  },
-  {
-    term: 'Audius',
-    definition:
-      'Un catalogo di musica di artisti indipendenti. I suoi brani si ascoltano interi, anche a schermo bloccato.',
-  },
-  {
-    term: 'Autoplay continuo',
-    definition: 'Quando i brani finiscono, Solco continua da solo con brani consigliati.',
   },
   {
     term: 'Browser',

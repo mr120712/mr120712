@@ -1,18 +1,15 @@
-// @polsia:user-owned — ricerca del «Bot Solco»: interroga le fonti libere e senza chiave (Audius —
-// brani Creative Commons —, radio in diretta, podcast) e restituisce l'elenco misto ordinato
+// @polsia:user-owned — ricerca del «Bot Solco»: interroga le fonti libere e senza chiave (radio in
+// diretta, podcast) e restituisce l'elenco misto ordinato
 // (riusa rankUnifiedResults). NON interroga YouTube (niente quota) e non scarica nulla: i risultati
 // sono riproducibili nel player Solco. Una fonte lenta o in errore contribuisce con zero voci.
 import 'server-only';
 import type { ZodType } from 'zod';
 import { PodcastSchema, RadioStationSchema } from '@/lib/contracts/library';
-import { AudiusTrackSearchSchema } from '@/lib/contracts/music';
 import {
-  UNIFIED_AUDIUS_TRACK_LIMIT,
   UNIFIED_PODCAST_LIMIT,
   UNIFIED_RADIO_LIMIT,
   type UnifiedResult,
 } from '@/lib/contracts/unified-search';
-import { searchMusic } from '@/lib/music/music-api.server';
 import { searchPodcasts } from '@/lib/music/podcasts.server';
 import { listStations } from '@/lib/music/radio-browser.server';
 import { rankUnifiedResults } from '@/lib/music/unified-search';
@@ -49,8 +46,7 @@ function withDeadline<T>(task: () => Promise<T>, ms: number, fallback: T): Promi
 const SOURCE_TIMEOUT_MS = 6000;
 
 export async function botSearch(query: string): Promise<UnifiedResult[]> {
-  const [audius, radio, podcasts] = await Promise.all([
-    withDeadline(() => searchMusic('audius', query), SOURCE_TIMEOUT_MS, null),
+  const [radio, podcasts] = await Promise.all([
     withDeadline(
       () => listStations({ q: query, limit: RADIO_FETCH_LIMIT }),
       SOURCE_TIMEOUT_MS,
@@ -59,9 +55,6 @@ export async function botSearch(query: string): Promise<UnifiedResult[]> {
     withDeadline(() => searchPodcasts(query), SOURCE_TIMEOUT_MS, null),
   ]);
 
-  const audiusTracks = audius
-    ? validItems(AudiusTrackSearchSchema, audius.tracks).slice(0, UNIFIED_AUDIUS_TRACK_LIMIT)
-    : [];
   const stations = radio
     ? validItems(RadioStationSchema, radio.stations).slice(0, UNIFIED_RADIO_LIMIT)
     : [];
@@ -71,7 +64,6 @@ export async function botSearch(query: string): Promise<UnifiedResult[]> {
 
   return rankUnifiedResults({
     query,
-    audiusTracks,
     youtubeVideos: [],
     stations,
     podcasts: pods,

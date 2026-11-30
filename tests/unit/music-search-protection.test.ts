@@ -25,7 +25,6 @@ vi.mock('next/server', async (importOriginal) => ({
 // The real YouTube budget and search store run on an in-memory database.
 vi.mock('@/lib/db', async () => ({
   prisma: {
-    audiusRequestBudget: {},
     ...(await import('./support/youtube-db-fake')).sharedYouTubeDbFake,
   },
 }));
@@ -71,7 +70,7 @@ function savedSearch(query: string, ageMs: number) {
   return createdAt;
 }
 
-function request(query: string, source: 'audius' | 'youtube', consent = false, ip = '192.0.2.81') {
+function request(query: string, source: 'youtube', consent = false, ip = '192.0.2.81') {
   const url = new URL('https://solco.test/api/music/search');
   url.searchParams.set('q', query);
   url.searchParams.set('source', source);
@@ -86,7 +85,6 @@ beforeEach(() => {
   mocks.getSession.mockReset().mockResolvedValue(null);
   mocks.enforceRateLimit.mockReset().mockResolvedValue(null);
   vi.stubEnv('YOUTUBE_DATA_API_KEY', '');
-  vi.stubEnv('AUDIUS_API_KEY', '');
 });
 
 afterEach(() => {
@@ -167,7 +165,7 @@ describe('route di ricerca musicale', () => {
     );
   });
 
-  it('distingue quota, errore API e nessun risultato senza fallback Audius', async () => {
+  it('distingue quota, errore API e nessun risultato senza altre fonti', async () => {
     vi.stubEnv('YOUTUBE_DATA_API_KEY', 'server-key');
     const quota = vi
       .fn<typeof fetch>()
@@ -315,33 +313,36 @@ describe('route di ricerca musicale', () => {
     });
   });
 
-  it('mostra Audius non configurata e non invia richieste senza la chiave', async () => {
+  it('rifiuta la fonte rimossa con 400 e non invia nessuna richiesta', async () => {
     const fetcher = vi.fn<typeof fetch>();
     vi.stubGlobal('fetch', fetcher);
-    const response = await GET(request('ambient', 'audius', false, '192.0.2.89'));
-    expect(await response.json()).toMatchObject({
-      source: 'audius',
-      outcome: 'unavailable',
-      tracks: [],
-      sourceStatus: { unavailableReason: 'not_configured' },
-    });
-    expect(mocks.enforceRateLimit).not.toHaveBeenCalled();
+    const response = await GET(
+      new Request('https://solco.test/api/music/search?source=audius&q=ambient', {
+        headers: { 'x-real-ip': '192.0.2.89' },
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'invalid_source' });
     expect(fetcher).not.toHaveBeenCalled();
   });
 
   it('restituisce lo stato di fonte mancante anche senza identità di rete locale', async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', fetcher);
     const response = await GET(
-      new Request('https://solco.test/api/music/search?source=audius&q=ambient'),
+      new Request(
+        'https://solco.test/api/music/search?source=youtube&q=ambient&youtubeConsent=accepted',
+      ),
     );
 
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
-      source: 'audius',
-      outcome: 'unavailable',
-      tracks: [],
+      source: 'youtube',
+      videos: [],
       sourceStatus: { unavailableReason: 'not_configured' },
     });
     expect(mocks.enforceRateLimit).not.toHaveBeenCalled();
+    expect(fetcher).not.toHaveBeenCalled();
   });
 
   it('restituisce 429 con Retry-After prima di interrogare una fonte musicale', async () => {

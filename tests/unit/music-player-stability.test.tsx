@@ -1,7 +1,7 @@
 // @polsia:user-owned — regressioni sulla stabilità del player condiviso: punto di ripresa che non
 // passa a un altro brano, avvii trattenuti (iOS, pause di sistema) che non diventano errori, code
-// YouTube che non girano all'infinito, errori in pausa o senza rete, dirette che cadono, autoplay
-// continuo a schermo bloccato, smontaggio pulito e avanzamento che non ridisegna tutto.
+// YouTube che non girano all'infinito, errori in pausa o senza rete, dirette che cadono, fine
+// coda senza continuazioni automatiche, smontaggio pulito e avanzamento che non ridisegna tutto.
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -47,16 +47,16 @@ import {
 } from '@/lib/music/player-messages';
 import { PLAYER_STORAGE_KEY } from '@/lib/music/player-session';
 
-const audiusA: MusicPlayerTrack = {
-  qualifiedId: 'audius:track-a',
+const trackA: MusicPlayerTrack = {
+  qualifiedId: 'jamendo:101',
   title: 'Alba',
   artistName: 'Artista Uno',
-  sourceLabel: 'Audius',
+  sourceLabel: 'Jamendo',
   sourceUrl: null,
   durationSeconds: 200,
-  playbackMode: 'audius',
+  playbackMode: 'jamendo',
 };
-const audiusB: MusicPlayerTrack = { ...audiusA, qualifiedId: 'audius:track-b', title: 'Brezza' };
+const trackB: MusicPlayerTrack = { ...trackA, qualifiedId: 'jamendo:102', title: 'Brezza' };
 const episode1: MusicPlayerTrack = {
   qualifiedId: 'podcast:123~ep1',
   title: 'Episodio 1',
@@ -103,21 +103,21 @@ const songA: MusicPlayerTrack = {
 };
 const songB: MusicPlayerTrack = { ...songA, qualifiedId: `song:${'b'.repeat(32)}`, title: 'Mare' };
 const manyTracks: MusicPlayerTrack[] = Array.from({ length: 30 }, (_, index) => ({
-  ...audiusA,
-  qualifiedId: `audius:many-${index}`,
+  ...trackA,
+  qualifiedId: `jamendo:${2000 + index}`,
   title: `Brano ${index}`,
-  artworkUrl: `https://audius.co/images/${index}.jpg`,
+  artworkUrl: `https://covers.example/images/${index}.jpg`,
 }));
 
-const STREAM_A = '/api/music/audius/tracks/track-a/stream';
+const STREAM_A = '/api/music/jamendo/101/stream';
 const STREAM_EP1 = '/api/music/podcasts/123/episodes/ep1/stream';
 const STREAM_EP2 = '/api/music/podcasts/123/episodes/ep2/stream';
 const STREAM_EP3 = '/api/music/podcasts/123/episodes/ep3/stream';
 const STREAM_RADIO1 = '/api/music/radio/station-1/stream';
 
 const queues: Record<string, MusicPlayerTrack[]> = {
-  'Avvia Audius': [audiusA, audiusB],
-  'Avvia Alba': [audiusA],
+  'Avvia brani': [trackA, trackB],
+  'Avvia Alba': [trackA],
   'Avvia ep1': [episode1],
   'Avvia ep2': [episode2],
   'Avvia episodi': [episode1, episode2],
@@ -370,24 +370,6 @@ function endTrack(audio: HTMLAudioElement, state: MediaState) {
   audio.dispatchEvent(new Event('ended'));
 }
 
-/** The active deck: the one holding a source (or the first one). */
-function activeDeck(first: HTMLAudioElement, second: HTMLAudioElement) {
-  return second.getAttribute('src') && !first.getAttribute('src') ? second : first;
-}
-
-function trendingTrack(id: string) {
-  return {
-    qualifiedId: `audius:${id}`,
-    title: `Consigliato ${id}`,
-    artistName: 'Artista consigliato',
-    artistUrl: 'https://audius.co/artista',
-    artworkUrl: null,
-    trackUrl: `https://audius.co/artista/${id}`,
-    durationSeconds: 180,
-    playbackEligible: true,
-  };
-}
-
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   renders.status = 0;
@@ -515,10 +497,10 @@ describe('punto di ripresa: vale solo per il suo brano', () => {
     vi.stubEnv('NODE_ENV', 'production');
     window.localStorage.setItem(
       PLAYER_STORAGE_KEY,
-      JSON.stringify({ owner: 'u1', queue: [audiusA, audiusB], index: 0, position: 120 }),
+      JSON.stringify({ owner: 'u1', queue: [trackA, trackB], index: 0, position: 120 }),
     );
     const { container, first, a } = await mountPlayer();
-    expect(text(container, 'current')).toBe(audiusA.qualifiedId);
+    expect(text(container, 'current')).toBe(trackA.qualifiedId);
     expect(text(container, 'status')).toBe('idle');
 
     await start(container, 'Avvia ep2');
@@ -532,7 +514,7 @@ describe('punto di ripresa: vale solo per il suo brano', () => {
     vi.stubEnv('NODE_ENV', 'production');
     window.localStorage.setItem(
       PLAYER_STORAGE_KEY,
-      JSON.stringify({ owner: 'u1', queue: [audiusA, audiusB], index: 0, position: 120 }),
+      JSON.stringify({ owner: 'u1', queue: [trackA, trackB], index: 0, position: 120 }),
     );
     const { container, first, a } = await mountPlayer();
     await act(async () => {
@@ -551,7 +533,7 @@ describe('coda ripristinata in ritardo', () => {
     vi.stubEnv('NODE_ENV', 'production');
     window.localStorage.setItem(
       PLAYER_STORAGE_KEY,
-      JSON.stringify({ owner: 'u1', queue: [audiusA], index: 0, position: 30 }),
+      JSON.stringify({ owner: 'u1', queue: [trackA], index: 0, position: 30 }),
     );
     auth.state = { data: null, isPending: true };
     const { container, root, first } = await mountPlayer();
@@ -573,7 +555,7 @@ describe('avvii trattenuti: pausa, non errore', () => {
   it('iOS rifiuta play() dopo le verifiche di rete: in pausa, sorgente tenuta, Play riparte subito', async () => {
     playImpl = () => Promise.reject(new DOMException('Senza tocco', 'NotAllowedError'));
     const { container, first } = await mountPlayer();
-    await start(container, 'Avvia Audius');
+    await start(container, 'Avvia brani');
     await settle();
     expect(text(container, 'status')).toBe('paused');
     expect(text(container, 'error')).toBe('');
@@ -810,8 +792,8 @@ describe('brano che non parte affatto', () => {
     expect(first.getAttribute('src')).toBeNull();
   });
 
-  it('un file in evidenza o caricato non dà più la colpa ad Audius', () => {
-    expect(failureMessage(null, { playbackMode: 'upload' })).not.toContain('Audius');
+  it('un file in evidenza o caricato ha il suo messaggio, che parla del file', () => {
+    expect(failureMessage(null, { playbackMode: 'upload' })).toContain('Il file di questo brano');
   });
 });
 
@@ -1089,92 +1071,105 @@ describe('diretta radio', () => {
   });
 });
 
-describe('autoplay continuo', () => {
-  it('una continuazione appesa non blocca quella della coda successiva', async () => {
+describe('fine coda', () => {
+  it('si ferma: nessuna continuazione automatica, nemmeno con la vecchia preferenza salvata', async () => {
+    // Preferenza di una funzione rimossa (autoplay continuo), rimasta su un dispositivo.
     window.localStorage.setItem('solco:autoplay', '1');
-    mocks.apiFetch.mockImplementation(async (path: string) =>
-      path === '/api/music/trending' ? new Promise(() => undefined) : { allowed: true },
-    );
-    const { container, first, second, a, b } = await mountPlayer();
-    await start(container, 'Avvia ep1');
-    await fire(first, 'playing');
-    a.duration = 600;
-    await act(async () => {
-      endTrack(first, a);
-      await flush();
-    });
-    expect(apiPaths().filter((path) => path === '/api/music/trending')).toHaveLength(1);
-    expect(text(container, 'status')).toBe('loading');
-
-    await act(async () => button(container, 'Chiudi il player').click());
-    await start(container, 'Avvia ep2');
-    const deck = activeDeck(first, second);
-    const state = deck === first ? a : b;
-    state.ended = false;
-    await fire(deck, 'playing');
-    state.duration = 600;
-    await act(async () => {
-      endTrack(deck, state);
-      await flush();
-    });
-    expect(apiPaths().filter((path) => path === '/api/music/trending')).toHaveLength(2);
-    expect(text(container, 'status')).toBe('loading');
-  });
-
-  it('una preparazione fallita non si ripete a ogni timeupdate', async () => {
-    window.localStorage.setItem('solco:autoplay', '1');
-    mocks.apiFetch.mockImplementation(async (path: string) => {
-      if (path === '/api/music/trending')
-        throw new Error('apiFetch /api/music/trending failed (500)');
-      return { allowed: true };
-    });
     const { container, first, a } = await mountPlayer();
     await start(container, 'Avvia Alba');
     await fire(first, 'playing');
-    a.duration = 200;
-    a.paused = false;
-    for (let second = 181; second <= 195; second += 1) {
-      a.currentTime = second;
-      await fire(first, 'timeupdate');
-    }
-    expect(apiPaths().filter((path) => path === '/api/music/trending')).toHaveLength(1);
-  });
-
-  it('a schermo bloccato il lotto preparato prima della fine parte nello stesso evento', async () => {
-    window.localStorage.setItem('solco:autoplay', '1');
-    mocks.apiFetch.mockImplementation(async (path: string) =>
-      path === '/api/music/trending'
-        ? { tracks: [trendingTrack('next-1'), trendingTrack('next-2')] }
-        : { allowed: true },
-    );
-    const { container, first, a } = await mountPlayer();
-    await start(container, 'Avvia Alba');
-    await settle();
-    expect(first.getAttribute('src')).toBe(STREAM_A);
-    await fire(first, 'playing');
-    await act(async () => setHidden(true));
     a.duration = 200;
     a.currentTime = 185;
     a.paused = false;
-    await fire(first, 'timeupdate'); // last 20 s: the continuation is prepared now
-    await settle();
-    expect(apiPaths()).toContain('/api/music/trending');
-    expect(apiPaths()).toContain('/api/music/audius/tracks/next-1/playback');
-
-    fetchMock.mockClear();
-    mocks.apiFetch.mockClear();
-    const before = play().mock.calls.length;
+    await fire(first, 'timeupdate');
     await act(async () => {
       endTrack(first, a);
-      // Same event: play() already called, no network request before it.
-      expect(play().mock.calls.length).toBe(before + 1);
-      expect(fetchPaths()).toEqual([]);
-      expect(apiPaths()).toEqual([]);
       await flush();
     });
-    expect(first.getAttribute('src')).toBe('/api/music/audius/tracks/next-1/stream');
-    expect(text(container, 'current')).toBe('audius:next-1');
-    expect(text(container, 'queue')).toBe('2');
+    await settle();
+    expect(text(container, 'status')).toBe('ended');
+    expect(first.getAttribute('src')).toBeNull();
+    expect(apiPaths().some((path) => /trending|audius/.test(path))).toBe(false);
+    window.localStorage.removeItem('solco:autoplay');
+  });
+});
+
+describe('coda ripristinata con brani di una fonte rimossa', () => {
+  const removed: MusicPlayerTrack = {
+    qualifiedId: 'audius:old-1',
+    title: 'Vecchio brano',
+    artistName: 'Artista',
+    sourceLabel: 'Solco · Audius',
+    sourceUrl: 'https://audius.co/artista/vecchio-brano',
+    artworkUrl: 'https://audius.co/images/old.jpg',
+    durationSeconds: 180,
+    playbackMode: 'audius',
+  };
+  const removedAlbum: MusicPlayerTrack = {
+    ...removed,
+    qualifiedId: 'audius:old-2',
+    albumId: 'album-1',
+    playbackMode: 'solco',
+  };
+
+  it('li toglie dalla coda e tiene il brano salvato, con il suo punto', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    window.localStorage.setItem(
+      PLAYER_STORAGE_KEY,
+      JSON.stringify({
+        owner: 'u1',
+        queue: [removed, trackA, removedAlbum, trackB],
+        index: 1,
+        position: 120,
+      }),
+    );
+    const { container, first, a } = await mountPlayer();
+    expect(text(container, 'current')).toBe(trackA.qualifiedId);
+    expect(text(container, 'status')).toBe('idle');
+    expect(container.textContent).toContain('Coda · 2 brani');
+    expect(container.textContent).not.toContain('Vecchio brano');
+    // Nessuna immagine o link della fonte rimossa arriva a schermo.
+    expect(container.innerHTML).not.toMatch(/audius/i);
+    await act(async () => {
+      button(container, 'Riproduci Alba').click();
+      await flush();
+    });
+    await settle();
+    expect(first.getAttribute('src')).toBe(STREAM_A);
+    await loadedMetadata(first, a, 200);
+    expect(a.currentTime).toBe(120);
+  });
+
+  it('se il brano salvato era uno di quelli, riparte dal successivo rimasto, dall’inizio', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    window.localStorage.setItem(
+      PLAYER_STORAGE_KEY,
+      JSON.stringify({ owner: 'u1', queue: [trackA, removed, trackB], index: 1, position: 120 }),
+    );
+    const { container, first, a } = await mountPlayer();
+    expect(text(container, 'current')).toBe(trackB.qualifiedId);
+    expect(text(container, 'status')).toBe('idle');
+    await act(async () => {
+      button(container, 'Riproduci Brezza').click();
+      await flush();
+    });
+    await settle();
+    expect(first.getAttribute('src')).toBe('/api/music/jamendo/102/stream');
+    await loadedMetadata(first, a, 200);
+    expect(a.currentTime).toBe(0);
+  });
+
+  it('una coda fatta solo di quei brani non si ripristina (nessun errore, player chiuso)', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    window.localStorage.setItem(
+      PLAYER_STORAGE_KEY,
+      JSON.stringify({ owner: 'u1', queue: [removed, removedAlbum], index: 0, position: 30 }),
+    );
+    const { container } = await mountPlayer();
+    expect(text(container, 'current')).toBe('');
+    expect(text(container, 'status')).toBe('idle');
+    expect(container.querySelector('aside[aria-label="Player musicale Solco"]')).toBeNull();
+    expect(apiPaths().some((path) => /audius/.test(path))).toBe(false);
   });
 });
 

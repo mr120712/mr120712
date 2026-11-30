@@ -5,7 +5,7 @@
 // - L'audio si legge SOLO per il pathname che l'indice dei brani dichiarati ha risolto dall'id
 //   opaco (resolveFeaturedOfflineDownload in featured-search.server): mai un percorso o un URL dal
 //   client, mai un URL pubblico rivelato (il browser riceve solo i byte).
-// - Tetto MAX_DOWNLOAD_BYTES (50 MiB) come Audius e podcast: oltre (dall'elenco, dall'header o
+// - Tetto MAX_DOWNLOAD_BYTES (50 MiB) come i podcast: oltre (dall'elenco, dall'header o
 //   leggendo) → too_large. Il corpo si legge INTERO prima di rispondere: la rotta conta il download
 //   (rimborsando la prenotazione in caso contrario) solo a byte confermati.
 // - Il tipo deve poter essere audio (audio/*, oppure un tipo generico per un file con estensione

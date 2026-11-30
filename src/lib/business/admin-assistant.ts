@@ -3,7 +3,6 @@ import type { ChatMessage } from '@/lib/ai/schema';
 import type { AdminAssistantMessage } from '@/lib/contracts/admin-assistant';
 
 export const ADMIN_ASSISTANT_CONTEXT = `Contesto autorizzato per il pannello amministrativo Solco:
-- La ricerca musicale offre soltanto Audius nella scheda Solco e YouTube. Audius resta disattivata finché accesso, approvazione, quota, termini, territorio e diritti dei metadati non sono documentati.
 - La ricerca YouTube richiede YOUTUBE_DATA_API_KEY nei segreti server-side, YouTube Data API v3 abilitata e quota disponibile. Il playback avviene solo nel player ufficiale visibile.
 - Non sono disponibili strumenti per attivare provider o modificare gate. Non chiedere né suggerire di aggirare prerequisiti o permessi.
 - Non sono disponibili strumenti amministrativi per leggere log, account, cronologie, pagamenti o altre attività. Non dichiarare di averli consultati.

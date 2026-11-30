@@ -232,7 +232,7 @@ describe('decideAlerts', () => {
       version: 1,
       checks: {
         'page:/radio': { failingSince: T0.toISOString(), consecutive: 3, lastAlertAt: null },
-        catalog_audius: {
+        catalog_podcasts: {
           failingSince: T0.toISOString(),
           consecutive: 2,
           lastAlertAt: T0.toISOString(),
@@ -246,7 +246,11 @@ describe('decideAlerts', () => {
     };
     const decision = decideAlerts(
       previous,
-      [row('page:/radio', 'ok'), row('catalog_audius', 'warn'), row('signup_route', 'fail', true)],
+      [
+        row('page:/radio', 'ok'),
+        row('catalog_podcasts', 'warn'),
+        row('signup_route', 'fail', true),
+      ],
       at(1),
     );
     expect(decision.recovered).toEqual([
@@ -257,8 +261,8 @@ describe('decideAlerts', () => {
         wasAlerted: false,
       },
       {
-        id: 'catalog_audius',
-        label: 'Catalogo Audius',
+        id: 'catalog_podcasts',
+        label: 'Catalogo podcast',
         failingSince: T0.toISOString(),
         wasAlerted: true,
       },

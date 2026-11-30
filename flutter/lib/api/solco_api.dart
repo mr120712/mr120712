@@ -166,21 +166,6 @@ class SolcoApi {
 
   // --- Catalogo (GET pubblici / con sessione) ---
 
-  /// Tendenze su Audius dalla Home di Solco: GET /api/music/home.
-  Future<List<AudiusTrack>> trending() async {
-    final res = await _dio.get<dynamic>('/api/music/home');
-    final data = res.data;
-    if (res.statusCode == 200 && data is Map<String, dynamic>) {
-      final trending = data['trending'] as Map<String, dynamic>?;
-      final tracks = (trending?['tracks'] as List?) ?? const [];
-      return tracks
-          .whereType<Map<String, dynamic>>()
-          .map(AudiusTrack.fromJson)
-          .toList();
-    }
-    throw SolcoApiException('Impossibile caricare le tendenze.', statusCode: res.statusCode);
-  }
-
   /// Brani in evidenza (self-hosted) per la Home: GET /api/music/home-tracks → sezioni di FeaturedTrack.
   /// Best-effort: se non arrivano (nessun brano, errore o server), restituisce una lista vuota, così
   /// la Home non si rompe.
@@ -244,24 +229,19 @@ class SolcoApi {
     return null;
   }
 
-  /// Ricerca unificata: GET /api/music/search-all. Mentre si scrive NON si
-  /// interroga YouTube; qui restiamo su Audius (i brani riproducibili subito).
-  Future<List<AudiusTrack>> search(String query) async {
+  /// Ricerca unificata: GET /api/music/search-all. Mentre si scrive NON si interroga
+  /// YouTube (costa quota: ha la sua schermata, con ricerca all'invio); `featured=1`
+  /// chiede anche i brani in evidenza di Solco, accanto a radio e podcast.
+  Future<SearchResults> search(String query) async {
     final q = query.trim();
-    if (q.isEmpty) return const [];
+    if (q.isEmpty) return const SearchResults();
     final res = await _dio.get<dynamic>(
       '/api/music/search-all',
-      queryParameters: {'q': q},
+      queryParameters: {'q': q, 'featured': '1'},
     );
     final data = res.data;
     if (res.statusCode == 200 && data is Map<String, dynamic>) {
-      final sources = data['sources'] as Map<String, dynamic>?;
-      final audius = sources?['audius'] as Map<String, dynamic>?;
-      final tracks = (audius?['tracks'] as List?) ?? const [];
-      return tracks
-          .whereType<Map<String, dynamic>>()
-          .map(AudiusTrack.fromJson)
-          .toList();
+      return SearchResults.fromJson(data);
     }
     throw SolcoApiException('Ricerca non riuscita.', statusCode: res.statusCode);
   }
@@ -368,29 +348,6 @@ class SolcoApi {
     throw SolcoApiException('Trascrizione non disponibile.', statusCode: res.statusCode);
   }
 
-  /// Record Pool: brani royalty-free scaricabili (Audius OML), eventualmente per genere.
-  Future<List<AudiusTrack>> recordPool({String? genre}) async {
-    final res = await _dio.get<dynamic>('/api/music/pool', queryParameters: {
-      if (genre != null && genre.isNotEmpty) 'genre': genre,
-    });
-    final data = res.data;
-    if (res.statusCode == 200 && data is Map<String, dynamic>) {
-      final list = (data['tracks'] as List?) ?? const [];
-      return list.whereType<Map<String, dynamic>>().map(AudiusTrack.fromJson).toList();
-    }
-    throw SolcoApiException('Impossibile caricare il Record Pool.', statusCode: res.statusCode);
-  }
-
-  /// Classici per decennio: playlist curate dal catalogo lecito.
-  Future<ClassicsResult> classics({required String decade}) async {
-    final res = await _dio.get<dynamic>('/api/music/classics', queryParameters: {'decade': decade});
-    final data = res.data;
-    if (res.statusCode == 200 && data is Map<String, dynamic>) {
-      return ClassicsResult.fromJson(data);
-    }
-    throw SolcoApiException('Impossibile caricare i Classici.', statusCode: res.statusCode);
-  }
-
   // --- Libreria (mutazioni: Origin impostato dall'interceptor) ---
 
   /// Registra un ascolto nella cronologia. Best-effort: non deve mai rompere la riproduzione.
@@ -456,9 +413,6 @@ class SolcoApi {
   }
 
   // --- Download offline ("scarica il permesso") ---
-
-  Future<DownloadResult> downloadAudiusTrack(String trackId) =>
-      _download('/api/music/audius/tracks/$trackId/download');
 
   Future<DownloadResult> downloadPodcastEpisode(String podcastId, String episodeKey) =>
       _download('/api/music/podcasts/$podcastId/episodes/$episodeKey/download');

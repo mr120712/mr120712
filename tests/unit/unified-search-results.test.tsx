@@ -1,5 +1,5 @@
-// @polsia:user-owned — Cerca unificata (client): mentre si digita si cercano Audius + radio +
-// podcast SENZA toccare YouTube; all'invio si aggiunge YouTube una sola volta. L'elenco è misto,
+// @polsia:user-owned — Cerca unificata (client): mentre si digita si cercano brani in evidenza,
+// radio e podcast SENZA toccare YouTube; all'invio si aggiunge YouTube una sola volta. L'elenco è misto,
 // deduplicato e filtrabile; ogni riga suona nel player; quando la quota YouTube è finita resta
 // l'avviso con il link «Cerca su YouTube» e le altre fonti. I brani «In evidenza» (catalogo Solco
 // con diritti dichiarati) si mostrano con distintivo e copertina e suonano ESATTAMENTE come in Home.
@@ -49,33 +49,16 @@ import { UnifiedSearchResults } from '@/components/custom/music/unified-search-r
 
 const RESETS_AT = '2026-11-12T08:00:00.000Z';
 
-const audiusTrack = {
-  provider: 'audius',
-  id: 'abc123',
-  qualifiedId: 'audius:abc123',
+// Un brano del catalogo in evidenza di Solco (file pubblico): la fonte dei brani mentre si digita.
+const catalogTrack = {
+  id: 'Classici/Lucio Dalla - Caruso (studio).mp3',
   title: 'Caruso',
-  artistName: 'Lucio Dalla',
-  artistHandle: 'luciodalla',
-  artistId: 'art1',
-  artistQualifiedId: 'audius:art1',
-  artistUrl: 'https://audius.co/luciodalla',
-  trackUrl: 'https://audius.co/luciodalla/caruso',
-  artworkUrl: 'https://example.com/caruso.jpg',
+  artist: 'Lucio Dalla',
+  streamUrl: 'https://store.public.blob.vercel-storage.com/Classici/caruso-studio.mp3',
   durationSeconds: 215,
-  genre: null,
-  mood: null,
-  tags: null,
-  releaseDate: null,
-  license: null,
-  licensorName: null,
-  copyrightNotice: null,
-  producerCopyrightNotice: null,
-  attributionRemovalRequested: false,
-  attributionComplete: true,
-  playbackEligible: true,
-  playbackReason: 'ready',
+  artworkUrl: null,
 };
-// Lo stesso brano su YouTube: alternativa secondaria del brano Audius, mai una riga a sé.
+// Lo stesso brano su YouTube: alternativa secondaria del brano in evidenza, mai una riga a sé.
 const altVideo = {
   provider: 'youtube',
   videoId: 'alt1111alt1',
@@ -117,47 +100,41 @@ const podcast = {
   genre: null,
 };
 
-const audiusEntry = {
-  kind: 'audius',
-  key: 'audius:abc123',
+const catalogEntry = {
+  kind: 'featured',
+  key: `featured:${catalogTrack.id}`,
   score: 100,
-  track: audiusTrack,
+  track: catalogTrack,
   youtubeAlternative: null,
 };
 const radioEntry = { kind: 'radio', key: 'radio:radio1', score: 40, station };
 const podcastEntry = { kind: 'podcast', key: 'podcast:99', score: 40, podcast };
 
-// Mentre si digita: niente YouTube (status skipped), Audius + radio + podcast.
+// Mentre si digita: niente YouTube (status skipped), brani in evidenza + radio + podcast.
 const typingResponse = {
   query: 'caruso',
   youtubeRequested: false,
-  results: [audiusEntry, radioEntry, podcastEntry],
+  results: [catalogEntry, radioEntry, podcastEntry],
   sources: {
-    audius: { status: 'results', tracks: [audiusTrack], artists: [], playlists: [], albums: [] },
+    featured: { status: 'results', tracks: [catalogTrack] },
     youtube: { status: 'skipped', videos: [] },
     radio: { status: 'results', stations: [station] },
     podcasts: { status: 'results', podcasts: [podcast] },
   },
 };
 
-// All'invio: YouTube in tempo reale, brano Audius deduplicato (porta altVideo) + un video a sé.
+// All'invio: YouTube in tempo reale, brano in evidenza deduplicato (porta altVideo) + un video a sé.
 const withYouTube = {
   query: 'caruso',
   youtubeRequested: true,
   results: [
-    {
-      kind: 'audius',
-      key: 'audius:abc123',
-      score: 100,
-      track: audiusTrack,
-      youtubeAlternative: altVideo,
-    },
+    { ...catalogEntry, youtubeAlternative: altVideo },
     { kind: 'youtube', key: 'youtube:solo2222sol', score: 70, video: soloVideo },
     radioEntry,
     podcastEntry,
   ],
   sources: {
-    audius: { status: 'results', tracks: [audiusTrack], artists: [], playlists: [], albums: [] },
+    featured: { status: 'results', tracks: [catalogTrack] },
     youtube: { status: 'results', videos: [altVideo, soloVideo] },
     radio: { status: 'results', stations: [station] },
     podcasts: { status: 'results', podcasts: [podcast] },
@@ -169,9 +146,9 @@ const withYouTube = {
 const quotaOut = {
   query: 'caruso',
   youtubeRequested: true,
-  results: [audiusEntry, radioEntry, podcastEntry],
+  results: [catalogEntry, radioEntry, podcastEntry],
   sources: {
-    audius: { status: 'results', tracks: [audiusTrack], artists: [], playlists: [], albums: [] },
+    featured: { status: 'results', tracks: [catalogTrack] },
     youtube: { status: 'unavailable', videos: [] },
     radio: { status: 'results', stations: [station] },
     podcasts: { status: 'results', podcasts: [podcast] },
@@ -249,7 +226,7 @@ afterEach(async () => {
 });
 
 describe('Cerca unificata: digitazione vs invio', () => {
-  it('mentre si digita cerca Audius + radio + podcast senza NESSUNA richiesta a YouTube', async () => {
+  it('mentre si digita cerca brani in evidenza + radio + podcast senza NESSUNA richiesta a YouTube', async () => {
     vi.useFakeTimers();
     respondWith(withYouTube, typingResponse);
     const container = document.createElement('div');
@@ -284,6 +261,9 @@ describe('Cerca unificata: digitazione vs invio', () => {
     expect(container.textContent).toContain('Caruso');
     expect(container.textContent).toContain('Radio Caruso');
     expect(container.textContent).toContain('Storie di Caruso');
+    // La fonte rimossa non compare: né un distintivo, né una riga, né un testo.
+    expect(container.querySelector('[data-source="audius"]')).toBeNull();
+    expect(container.innerHTML).not.toMatch(/audius/i);
   });
 
   it("all'invio aggiunge YouTube (una sola richiesta con il consenso) e mostra il video", async () => {
@@ -372,9 +352,9 @@ describe('Cerca unificata: riproduzione e deduplica', () => {
     await submitForm(container);
     await flush();
 
-    // Audius → player.
+    // Brano in evidenza → player.
     await act(async () => {
-      button(container, 'Riproduci Caruso')?.click();
+      button(container, 'Riproduci Caruso di Lucio Dalla')?.click();
     });
     // YouTube → player.
     await act(async () => {
@@ -388,7 +368,7 @@ describe('Cerca unificata: riproduzione e deduplica', () => {
     const played = mocks.playTrack.mock.calls.map(
       (call) => (call[0] as { qualifiedId: string }).qualifiedId,
     );
-    expect(played).toContain('audius:abc123');
+    expect(played).toContain(`upload:${catalogTrack.id}`);
     expect(played).toContain('youtube:solo2222sol');
     expect(played).toContain('radio:radio1');
     // Ogni avvio passa il percorso di streaming e una coda.
@@ -400,13 +380,13 @@ describe('Cerca unificata: riproduzione e deduplica', () => {
     expect(container.querySelector('a[href="/podcasts/99"]')).not.toBeNull();
   });
 
-  it('un brano presente su Audius e YouTube compare una sola volta, con «Ascolta su YouTube» come azione secondaria', async () => {
+  it('un brano presente in evidenza e su YouTube compare una sola volta, con «Ascolta su YouTube» come azione secondaria', async () => {
     respondWith(withYouTube, typingResponse);
     const container = await mount('caruso');
     await submitForm(container);
     await flush();
 
-    // 4 risultati = 1 Audius (+ alternativa) + 1 YouTube a sé + 1 radio + 1 podcast: l'alternativa
+    // 4 risultati = 1 in evidenza (+ alternativa) + 1 YouTube a sé + 1 radio + 1 podcast: l'alternativa
     // NON è una quinta riga.
     expect(rows(container)).toHaveLength(4);
     // L'azione secondaria suona il video alternativo (youtube:<id>), senza una riga separata.
@@ -421,21 +401,6 @@ describe('Cerca unificata: riproduzione e deduplica', () => {
       (call) => (call[0] as { qualifiedId: string }).qualifiedId,
     );
     expect(played).toEqual(['youtube:alt1111alt1']);
-  });
-
-  it('ogni riga Audius porta la nota di licenza OML (link alla licenza e al brano)', async () => {
-    respondWith(withYouTube, typingResponse);
-    const container = await mount('caruso');
-    await submitForm(container);
-    await flush();
-
-    // Come nella ricerca per fonte: un brano Audius non viene mai mostrato/riprodotto senza la nota
-    // di licenza OML §1.5 (link alla licenza + link al brano su Audius).
-    expect(container.textContent).toContain('Audius Open Music License');
-    const trackLink = [...container.querySelectorAll<HTMLAnchorElement>('a')].find(
-      (a) => a.getAttribute('href') === 'https://audius.co/luciodalla/caruso',
-    );
-    expect(trackLink).toBeDefined();
   });
 
   it("la riga podcast ha un'unica destinazione principale: niente link sulla copertina", async () => {
@@ -469,7 +434,7 @@ describe('Cerca unificata: chip-filtro', () => {
     await act(async () => {
       chip(container, 'Brani')?.click();
     });
-    // Brani = Audius + YouTube.
+    // Brani = in evidenza + YouTube.
     expect(rows(container)).toHaveLength(2);
 
     await act(async () => {

@@ -1,5 +1,5 @@
 // @polsia:user-owned — "Testo" nel player a schermo intero: il pulsante c'è SOLO per i brani in
-// evidenza, gli upload degli utenti e i file dell'ascoltatore; mai per Audius, YouTube, radio o i
+// evidenza, gli upload degli utenti e i file dell'ascoltatore; mai per Jamendo, YouTube, radio o i
 // brani scaricati. Aperto, il pannello chiede il testo del brano corrente (stessa richiesta per
 // ogni brano idoneo) e si chiude col pulsante (aria-pressed).
 import { act } from 'react';
@@ -74,15 +74,15 @@ const upload = publicUploadToTrack({
   streamUrl: 'https://abc.public.blob.vercel-storage.com/public-uploads/mio.mp3',
   durationSeconds: 120,
 });
-const audius: MusicPlayerTrack = {
-  qualifiedId: 'audius:J7Xb000',
+const jamendo: MusicPlayerTrack = {
+  qualifiedId: 'jamendo:7000',
   title: 'Luci basse',
-  artistName: 'Artista Audius',
+  artistName: 'Artista Indipendente',
   artworkUrl: null,
-  sourceLabel: 'Audius',
+  sourceLabel: 'Jamendo',
   sourceUrl: null,
   durationSeconds: 201,
-  playbackMode: 'audius',
+  playbackMode: 'jamendo',
 };
 const video = videoToTrack({
   videoId: 'dQw4w9WgXcQ',
@@ -266,7 +266,7 @@ describe('player: pulsante "Testo"', () => {
     expect(lyricsCalls()).toEqual([`/api/music/lyrics?upload=${'c'.repeat(25)}`]);
   });
 
-  it('file dell’ascoltatore: pulsante presente; brano scaricato da Audius: assente', async () => {
+  it('file dell’ascoltatore: pulsante presente; copia scaricata in passato da una fonte rimossa: assente', async () => {
     await openFullPlayer(localTrackToPlayerTrack(localTrack()));
     expect(lyricsToggle()).toBeDefined();
     for (const root of roots.splice(0)) await act(async () => root.unmount());
@@ -277,7 +277,7 @@ describe('player: pulsante "Testo"', () => {
   });
 
   it.each([
-    ['Audius', audius],
+    ['Jamendo', jamendo],
     ['YouTube', video],
     ['radio', radio],
   ])('%s: nessun pulsante "Testo" e nessuna richiesta', async (_name, track) => {
@@ -299,7 +299,7 @@ describe('lyricsTargetFor', () => {
       id: 'loc-1',
     });
     for (const track of [
-      audius,
+      jamendo,
       video,
       radio,
       localTrackToPlayerTrack(localTrack('audius-download')),
@@ -328,6 +328,6 @@ describe('lyricsTargetFor', () => {
     ]) {
       expect(lyricsTargetFor({ ...base, qualifiedId: id })).toBeNull();
     }
-    expect(lyricsTargetFor({ ...base, playbackMode: 'audius' })).toBeNull();
+    expect(lyricsTargetFor({ ...base, playbackMode: 'jamendo' })).toBeNull();
   });
 });

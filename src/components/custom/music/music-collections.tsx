@@ -3,7 +3,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { PenLine, Share2, Sparkles } from 'lucide-react';
+import { PenLine, Share2 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -20,7 +20,6 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { EmailVerification } from '@/components/custom/email-verification';
-import { AudiusLicenseNotice } from '@/components/custom/music/audius-license-notice';
 import {
   collectionQueue,
   isCollectionItemCurrent,
@@ -67,6 +66,7 @@ import {
   PLAYLIST_DESCRIPTION_TOO_LONG,
 } from '@/lib/contracts/music';
 import { applyServerErrors } from '@/lib/forms';
+import { REMOVED_SOURCE_MESSAGE } from '@/lib/music/player-messages';
 import {
   normalizePlaylistDescription,
   PLAYLIST_DESCRIPTION_MAX_LENGTH,
@@ -448,9 +448,7 @@ function CollectionItem({
             unoptimized
           />
         ) : (
-          <span>
-            {item.source === 'youtube' ? 'YouTube' : item.source === 'song' ? 'Brano' : 'Audius'}
-          </span>
+          <span>{item.source === 'youtube' ? 'YouTube' : 'Brano'}</span>
         )}
       </div>
       <div className={styles.resultContent}>
@@ -463,7 +461,7 @@ function CollectionItem({
                 ? 'YouTube'
                 : item.source === 'song'
                   ? 'Importato'
-                  : 'Solco · Audius'}
+                  : 'Non più disponibile'}
             </span>
             <h3>
               {item.title ??
@@ -476,7 +474,7 @@ function CollectionItem({
                 (expired
                   ? 'Metadati rimossi dopo la scadenza; il video resta nelle raccolte.'
                   : item.source === 'audius'
-                    ? 'Audius non ha confermato i metadati completi di questo brano.'
+                    ? 'Artista non indicato'
                     : item.source === 'song'
                       ? 'Artista non indicato'
                       : 'Canale YouTube non disponibile.')}
@@ -507,49 +505,9 @@ function CollectionItem({
             </Button>
           </>
         ) : item.source === 'audius' ? (
-          <>
-            <div className={styles.attribution}>
-              <span>Fonte: Audius</span>
-              {item.artistUrl ? (
-                <a href={item.artistUrl} target="_blank" rel="noreferrer">
-                  Profilo artista Audius
-                </a>
-              ) : null}
-              {item.sourceUrl ? (
-                <a href={item.sourceUrl} target="_blank" rel="noreferrer">
-                  Brano su Audius
-                </a>
-              ) : null}
-              {item.title && item.creatorName && item.sourceUrl ? (
-                // OML §1.5: copyright ("© <artist>"), Open Music License link; the track link is
-                // above. Only OML tracks can be saved (collections.server.ts) and the stream
-                // re-checks the licence on every play.
-                <AudiusLicenseNotice
-                  track={{
-                    license: null,
-                    copyrightNotice: null,
-                    licensorName: item.creatorName,
-                    attributionRemovalRequested: false,
-                    title: item.title,
-                    trackUrl: item.sourceUrl,
-                  }}
-                />
-              ) : null}
-            </div>
-            {item.title &&
-            item.creatorName &&
-            item.artworkUrl &&
-            item.artistUrl &&
-            item.sourceUrl ? (
-              <Button type="button" variant="secondary" {...busyPlayProps}>
-                {isCurrentTrack ? (isPlaying ? 'Pausa' : 'Riprendi') : 'Riproduci su Solco'}
-              </Button>
-            ) : (
-              <p className={styles.playbackBlocked}>
-                Audius non ha confermato metadati completi; il brano non viene avviato.
-              </p>
-            )}
-          </>
+          // Voce salvata da una fonte che Solco non offre più: resta in elenco (si può rimuovere),
+          // ma non parte.
+          <p className={styles.playbackBlocked}>{REMOVED_SOURCE_MESSAGE}</p>
         ) : (
           <>
             <div className={styles.attribution}>
@@ -850,25 +808,14 @@ export function MusicCollections({
           </div>
           <h1 className={styles.title}>Preferiti e playlist.</h1>
           <p className={styles.lead}>
-            Le raccolte sono private per account e possono includere brani Audius e video YouTube. I
-            video si aprono solo nel player ufficiale visibile.
+            Le raccolte sono private per account e possono includere video YouTube e brani
+            importati. I video si aprono solo nel player ufficiale visibile.
           </p>
         </>
       )}
 
       <form className={styles.createPlaylist} onSubmit={(event) => void createPlaylist(event)}>
-        {/* «Crea playlist facile» per primo e come azione principale: è il modo più semplice. */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Button asChild>
-            <Link href="/crea-playlist">
-              <Sparkles aria-hidden="true" /> Crea playlist facile
-            </Link>
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            Descrivila, parti da un brano o scegli l’atmosfera: la playlist arriva già piena.
-          </span>
-        </div>
-        <label htmlFor="playlist-name">Oppure crea una playlist vuota</label>
+        <label htmlFor="playlist-name">Crea una playlist vuota</label>
         <div>
           <input
             id="playlist-name"

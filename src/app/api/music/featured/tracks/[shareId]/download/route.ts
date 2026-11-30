@@ -1,5 +1,5 @@
 // @polsia:user-owned — POST /api/music/featured/tracks/<shareId>/download: «Scarica offline» di un
-// "brano in evidenza". Restituisce i BYTE audio (come le rotte di download di Audius e dei podcast)
+// "brano in evidenza". Restituisce i BYTE audio (come la rotta di download dei podcast)
 // SOLO per un brano DICHIARATO in diritti.json la cui voce consente la copia offline (licenza
 // propria o Creative Commons commerciale senza "offline": false, oppure "offline": true; regole in
 // featured-rights.server.ts).

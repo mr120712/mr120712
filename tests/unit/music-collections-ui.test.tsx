@@ -19,14 +19,15 @@ const collections = [
     createdAt: '2026-11-10T00:00:00.000Z',
     items: [
       {
-        id: 'item-audius',
+        // Voce salvata da una fonte rimossa, come la restituisce il server: senza copertina né link.
+        id: 'item-removed',
         source: 'audius' as const,
         sourceId: 'track-71',
-        title: 'Brano Audius',
-        creatorName: 'Artista Audius',
-        artworkUrl: 'https://audius.co/images/cover.jpg',
-        sourceUrl: 'https://audius.co/artista/brano',
-        artistUrl: 'https://audius.co/artista',
+        title: 'Brano salvato',
+        creatorName: 'Artista salvato',
+        artworkUrl: null,
+        sourceUrl: null,
+        artistUrl: null,
         durationSeconds: 180,
         createdAt: '2026-11-10T00:00:00.000Z',
         expiresAt: null,
@@ -84,7 +85,6 @@ async function mount() {
 beforeEach(() => {
   mocks.apiFetch.mockReset().mockImplementation(async (path: string) => {
     if (path === '/api/music/collections') return { collections };
-    if (path === '/api/music/audius/tracks/track-71/playback') return { allowed: true };
     return null;
   });
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
@@ -99,28 +99,25 @@ afterEach(async () => {
 });
 
 describe('raccolte musicali per account', () => {
-  it('riproduce i brani Audius e i video YouTube nel player Solco con il player ufficiale visibile', async () => {
+  it('elenca senza avvio le voci di una fonte rimossa e riproduce i video YouTube nel player ufficiale visibile', async () => {
     const container = await mount();
-    expect(container.textContent).toContain('Brano Audius');
-    expect(container.querySelector('a[href="https://audius.co/artista"]')?.textContent).toContain(
-      'Profilo artista Audius',
-    );
+    expect(container.textContent).toContain('Brano salvato');
     expect(container.textContent).toContain('Brano incompleto');
-    const audiusPlay = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === 'Riproduci su Solco',
+    // Le due voci della fonte rimossa restano in elenco (si possono rimuovere) ma non partono.
+    const removedNotes = [...container.querySelectorAll('p')].filter(
+      (item) => item.textContent === 'Questo brano non è più disponibile su Solco.',
     );
-    if (!audiusPlay) throw new Error('Controllo di riproduzione Audius non trovato.');
-    await act(async () => {
-      audiusPlay.click();
-      await Promise.resolve();
-    });
-    expect(mocks.apiFetch.mock.calls.map(([path]) => path)).toContain(
-      '/api/music/audius/tracks/track-71/playback',
+    expect(removedNotes).toHaveLength(2);
+    expect(container.textContent).not.toMatch(/audius/i);
+    expect(container.querySelector('a[href*="audius"]')).toBeNull();
+    const playButtons = [...container.querySelectorAll<HTMLButtonElement>('button')].filter(
+      (button) => button.textContent?.startsWith('Riproduci'),
     );
-    expect(container.querySelector('audio')?.getAttribute('src')).toBe(
-      '/api/music/audius/tracks/track-71/stream',
-    );
-    expect(container.textContent).not.toContain('Solco Pro');
+    expect(playButtons).toHaveLength(1);
+    expect(mocks.apiFetch.mock.calls.map(([path]) => String(path))).toEqual([
+      '/api/music/collections',
+    ]);
+    expect(container.querySelector('audio')?.getAttribute('src') ?? '').not.toContain('audius');
 
     // YouTube items now play in the global Solco player, inside the official (visible) YouTube player.
     const ytPlayer = {

@@ -13,7 +13,7 @@ export const ListeningStatsSchema = z.object({
   estimatedMinutes: z.number().int().nonnegative(),
   /** Artisti più ascoltati (per numero di ascolti), dal più alto. */
   topArtists: z.array(z.object({ name: z.string().min(1), plays: z.number().int().positive() })),
-  /** Ripartizione degli ascolti per fonte (Audius, YouTube, Radio, Podcast…). */
+  /** Ripartizione degli ascolti per fonte (YouTube, Radio, Podcast…). */
   bySource: z.array(z.object({ label: z.string().min(1), plays: z.number().int().positive() })),
   /** Ultimi brani riprodotti. */
   recent: z.array(

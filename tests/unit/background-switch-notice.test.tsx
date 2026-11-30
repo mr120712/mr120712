@@ -1,6 +1,6 @@
 // @polsia:user-owned — avviso "video fermato": il tocco su "Continua in background solo audio"
 // usa il flusso di "Ascolta in background" e sblocca l'audio nello stesso tocco (iOS). Una ricerca
-// fallita non diventa "non è su Audius"; il focus non cade sulla pagina quando l'avviso si chiude;
+// fallita non diventa "non è disponibile"; il focus non cade sulla pagina quando l'avviso si chiude;
 // una sola ricerca per video anche con due controlli.
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -20,50 +20,19 @@ vi.mock('@/components/custom/music/music-player', () => ({
 }));
 
 const video = { videoId: 'abcdefghijk', title: 'Artista Uno - Notte Chiara', channelTitle: 'X' };
-const audiusTrack = {
-  provider: 'audius',
-  id: 'a1',
-  qualifiedId: 'audius:a1',
+// Brano di prova (non un brano reale) del catalogo in evidenza di Solco.
+const featuredTrack = {
+  id: 'evidenza/Artista Uno - Notte Chiara.mp3',
   title: 'Notte Chiara',
-  artistName: 'Artista Uno',
-  artistHandle: 'artistauno',
-  artistId: 'u1',
-  artistQualifiedId: 'audius:u1',
-  artistUrl: 'https://audius.co/artistauno',
-  trackUrl: 'https://audius.co/artistauno/notte-chiara',
-  artworkUrl: 'https://example.test/a.jpg',
+  artist: 'Artista Uno',
+  streamUrl: 'https://store.public.blob.vercel-storage.com/evidenza/notte-chiara.mp3',
   durationSeconds: 200,
-  genre: null,
-  mood: null,
-  tags: null,
-  releaseDate: null,
-  license: null,
-  licensorName: null,
-  copyrightNotice: null,
-  producerCopyrightNotice: null,
-  attributionRemovalRequested: false,
-  attributionComplete: true,
-  playbackEligible: true,
-  playbackReason: 'ready',
+  artworkUrl: null,
 };
 
 function searchBody(tracks: unknown[]) {
   return {
-    source: 'audius',
-    outcome: tracks.length ? 'results' : 'no_results',
-    tracks,
-    artists: [],
-    playlists: [],
-    albums: [],
-    videos: [],
-    sourceStatus: {
-      id: 'audius',
-      label: 'Audius',
-      active: true,
-      searchOutcome: 'results',
-      summary: 'ok',
-      prerequisite: 'ok',
-    },
+    featured: { status: tracks.length ? 'results' : 'empty', tracks, configured: true },
   };
 }
 
@@ -71,11 +40,11 @@ const roots: ReturnType<typeof createRoot>[] = [];
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const wait = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
-/** How the Audius search answers: 'offline' rejects, a number is an HTTP error status. */
+/** How the catalogue search answers: 'offline' rejects, a number is an HTTP error status. */
 type SearchMode = 'ok' | 'offline' | number;
 
 async function mount(
-  audiusTracks: unknown[],
+  featuredTracks: unknown[],
   options: { search?: () => SearchMode; withButton?: boolean; gate?: Promise<void> } = {},
 ) {
   vi.resetModules();
@@ -83,19 +52,12 @@ async function mount(
     'fetch',
     vi.fn(async (url: string) => {
       const path = String(url);
-      if (path.includes('source-status')) {
-        return new Response(JSON.stringify({ sources: [{ id: 'audius', active: true }] }));
-      }
       if (path.includes('/api/music/jamendo')) {
         return new Response(JSON.stringify({ outcome: 'not_configured', tracks: [] }));
       }
-      if (path.includes('/api/music/background-sources')) {
-        return new Response(
-          JSON.stringify({
-            featured: { status: 'empty', tracks: [] },
-            audiocom: { status: 'disconnected', tracks: [] },
-          }),
-        );
+      // Controllo di disponibilità: il catalogo Solco è configurato.
+      if (path.endsWith('/api/music/background-sources?q=test')) {
+        return new Response(JSON.stringify(searchBody([])));
       }
       mocks.order.push('search');
       await options.gate;
@@ -104,7 +66,7 @@ async function mount(
       if (typeof mode === 'number') {
         return new Response(JSON.stringify({ error: 'rate_limited' }), { status: mode });
       }
-      return new Response(JSON.stringify(searchBody(audiusTracks)));
+      return new Response(JSON.stringify(searchBody(featuredTracks)));
     }),
   );
   const notice = await import('@/components/custom/music/background-switch-notice');
@@ -172,7 +134,7 @@ afterEach(async () => {
 
 describe('avviso al ritorno su Solco', () => {
   it('spiega la pausa senza rubare il focus, con un testo annunciato (role status)', async () => {
-    const { container, text } = await mount([audiusTrack]);
+    const { container, text } = await mount([featuredTrack]);
     expect(noticeText(container)).toBe(
       'Il video si è fermato perché sei uscito dall’app. YouTube non permette l’ascolto in background.',
     );
@@ -192,8 +154,8 @@ describe('avviso al ritorno su Solco', () => {
     expect(button(container, 'Chiudi l’avviso sul video in pausa')).toBeTruthy();
   });
 
-  it('il tocco principale sblocca l’audio nello stesso tocco e avvia lo stesso brano su Audius', async () => {
-    const { container, onDismiss } = await mount([audiusTrack]);
+  it('il tocco principale sblocca l’audio nello stesso tocco e avvia lo stesso brano dal catalogo Solco', async () => {
+    const { container, onDismiss } = await mount([featuredTrack]);
     const primary = button(container, 'Continua in background solo audio');
     await act(async () => {
       primary.click();
@@ -207,14 +169,17 @@ describe('avviso al ritorno su Solco', () => {
     expect(mocks.order[0]).toBe('prime');
     expect(mocks.order).toContain('search');
     expect(mocks.playTrack).toHaveBeenCalledWith(
-      expect.objectContaining({ qualifiedId: 'audius:a1', playbackMode: 'audius' }),
-      '/api/music/audius/tracks/a1/stream',
+      expect.objectContaining({
+        qualifiedId: `upload:${featuredTrack.id}`,
+        playbackMode: 'upload',
+      }),
+      featuredTrack.streamUrl,
       expect.any(Array),
     );
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it('se il brano non è su Audius lo dice e offre di riprendere o aprire su YouTube', async () => {
+  it('se il brano non c’è in versione audio lo dice e offre di riprendere o aprire su YouTube', async () => {
     const { container, onDismiss } = await mount([]);
     await act(async () => {
       button(container, 'Continua in background solo audio').click();
@@ -241,7 +206,7 @@ describe('avviso al ritorno su Solco', () => {
   });
 
   it('si chiude con la X e "Riprendi il video" riprende il video', async () => {
-    const { container, onDismiss, onResume } = await mount([audiusTrack]);
+    const { container, onDismiss, onResume } = await mount([featuredTrack]);
     await act(async () => button(container, 'Chiudi l’avviso sul video in pausa').click());
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(onResume).not.toHaveBeenCalled();
@@ -253,10 +218,10 @@ describe('avviso al ritorno su Solco', () => {
     expect(mocks.playTrack).not.toHaveBeenCalled();
   });
 
-  it('una ricerca fallita (rete, 429, 5xx) non dice "non è su Audius" e lascia riprovare', async () => {
+  it('una ricerca fallita (rete, 429, 5xx) non dice "non è disponibile" e lascia riprovare', async () => {
     for (const failure of ['offline', 429, 503] as const) {
       let mode: SearchMode = failure;
-      const { container, onDismiss } = await mount([audiusTrack], { search: () => mode });
+      const { container, onDismiss } = await mount([featuredTrack], { search: () => mode });
       await act(async () => {
         button(container, 'Continua in background solo audio').click();
         await flush();
@@ -284,7 +249,7 @@ describe('avviso al ritorno su Solco', () => {
   });
 
   it('chiudendo l’avviso con il focus dentro, il focus va al controllo del player', async () => {
-    const { container, onDismiss, onResume, target } = await mount([audiusTrack]);
+    const { container, onDismiss, onResume, target } = await mount([featuredTrack]);
     const close = button(container, 'Chiudi l’avviso sul video in pausa');
     close.focus();
     await act(async () => close.click());
@@ -297,7 +262,7 @@ describe('avviso al ritorno su Solco', () => {
     expect(onResume).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(target);
 
-    // After a successful switch to Audius too.
+    // After a successful switch to the audio version too.
     const primary = button(container, 'Continua in background solo audio');
     primary.focus();
     await act(async () => {
@@ -310,7 +275,7 @@ describe('avviso al ritorno su Solco', () => {
   });
 
   it('senza focus nell’avviso, chiuderlo non sposta il focus', async () => {
-    const { container, target } = await mount([audiusTrack]);
+    const { container, target } = await mount([featuredTrack]);
     await act(async () => button(container, 'Chiudi l’avviso sul video in pausa').click());
     expect(document.activeElement).not.toBe(target);
   });
@@ -320,7 +285,7 @@ describe('avviso al ritorno su Solco', () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const { container, onDismiss } = await mount([audiusTrack], { withButton: true, gate });
+    const { container, onDismiss } = await mount([featuredTrack], { withButton: true, gate });
     const listen = container.querySelector<HTMLButtonElement>(
       'button[aria-label="Ascolta Artista Uno - Notte Chiara in background"]',
     );

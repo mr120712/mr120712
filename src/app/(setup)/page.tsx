@@ -23,8 +23,6 @@ import { Suspense } from 'react';
 import { GuideHomeCard } from '@/components/custom/guide/guide-home-card';
 import { InstallAppBanner } from '@/components/custom/install-app-banner';
 import { AiSearchShortcut } from '@/components/custom/music/ai-search-shortcut';
-import { AudioComFeaturedSections } from '@/components/custom/music/audiocom-featured-sections';
-import { AudiusSection } from '@/components/custom/music/audius-section';
 import { FunPlaylistsRow } from '@/components/custom/music/fun-playlist-tile';
 import { HomeTracksSection } from '@/components/custom/music/home-tracks-section';
 import { JamendoSection } from '@/components/custom/music/jamendo-section';
@@ -36,7 +34,6 @@ import { PodcastHomeRow } from '@/components/custom/music/podcast-home-row';
 import { PublicUploadsHomeSection } from '@/components/custom/music/public-uploads-home-section';
 import { RadioHomeRow } from '@/components/custom/music/radio-home-row';
 import { RecentlyPlayedRow } from '@/components/custom/music/recently-played-row';
-import { RecommendationsRow } from '@/components/custom/music/recommendations-row';
 import { TikTokClips } from '@/components/custom/music/tiktok-clips';
 import { YouTubeCharts } from '@/components/custom/music/youtube-charts';
 import { AppTopBar } from '@/components/custom/site-nav';
@@ -98,12 +95,7 @@ export default function HomePage() {
           da sola se non ce ne sono. */}
       <HomeTracksSection />
 
-      {/* «In evidenza da audio.com»: le collection scelte in /admin/audiocom (brani con licenza CC
-          nel player di Solco, gli altri nel player ufficiale di audio.com). Si nasconde da sola. */}
-      <AudioComFeaturedSections />
-
       <RecentlyPlayedRow />
-      <RecommendationsRow />
 
       {/* "La tua musica" offline, versione compatta: ascolto rapido; gestione completa in Libreria. */}
       <LocalMusicHomeCard />
@@ -117,7 +109,6 @@ export default function HomePage() {
             disegnata; stesse fonti lecite dei generi. In testa al feed, così si vedono subito. */}
         <FunPlaylistsRow />
         <YouTubeCharts />
-        <AudiusSection />
         <TikTokClips />
         <JamendoSection />
         <RadioHomeRow />

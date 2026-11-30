@@ -23,7 +23,6 @@ import {
   type MonitorCheckStatus,
 } from '@/lib/contracts/monitoring';
 import { prisma } from '@/lib/db';
-import { getAudiusTrending } from '@/lib/music/audius-source.server';
 import { listJamendoTracks } from '@/lib/music/jamendo.server';
 import { readYouTubeApiKey } from '@/lib/music/music-api.server';
 import { searchPodcasts } from '@/lib/music/podcasts.server';
@@ -76,7 +75,6 @@ export type CheckDeps = {
    * never searches YouTube itself (a search is the scarcest call of the API).
    */
   youtubeSearchHealth: () => Promise<YouTubeSearchHealth>;
-  audiusTrending: () => Promise<CatalogOutcome & { tracks: readonly unknown[] }>;
   radioStations: (fetcher: Fetcher) => Promise<CatalogOutcome & { stations: readonly unknown[] }>;
   podcastSearch: (fetcher: Fetcher) => Promise<CatalogOutcome & { podcasts: readonly unknown[] }>;
   jamendoTracks: (fetcher: Fetcher) => Promise<CatalogOutcome & { tracks: readonly unknown[] }>;
@@ -126,7 +124,6 @@ export function defaultCheckDeps(): CheckDeps {
       ]);
       return { usage, lastSearchAt: newest?.createdAt ?? null };
     },
-    audiusTrending: getAudiusTrending,
     radioStations: (fetcher) => listStations({ country: 'IT', limit: 5 }, fetcher),
     podcastSearch: (fetcher) => searchPodcasts('musica', fetcher),
     jamendoTracks: (fetcher) => listJamendoTracks({}, fetcher),
@@ -403,7 +400,7 @@ const checkYouTubeQuota: Check = async (deps) => {
 
 /**
  * Reads today's search budget and the newest saved search; spends no quota. Out of searches is a
- * warning, not a failure: search keeps working with saved results, Audius and the YouTube link.
+ * warning, not a failure: search keeps working with saved results and the YouTube link.
  */
 const checkYouTubeSearch: Check = async (deps) => {
   if (!deps.youtubeApiKey().trim()) {
@@ -429,14 +426,6 @@ const checkYouTubeSearch: Check = async (deps) => {
     return warn(`Nessuna nuova ricerca YouTube riuscita nelle ultime 72 ore (${counts})`);
   }
   return ok(`${counts}; ultima ricerca nuova: ${formatRome(lastSearchAt)}`);
-};
-
-const checkAudius: Check = async (deps) => {
-  const result = await deps.audiusTrending();
-  if (result.outcome === 'inactive') return warn('Non configurato (AUDIUS_API_KEY)');
-  if (result.tracks.length > 0) return ok(`${result.tracks.length} brani di tendenza`);
-  if (result.outcome === 'unavailable') return fail('Audius non risponde o limita le richieste');
-  return fail('Audius non restituisce brani di tendenza');
 };
 
 const checkRadio: Check = async (deps) => {
@@ -749,7 +738,6 @@ export const MONITOR_CHECK_FUNCTIONS: Record<MonitorCheckId, Check> = {
   google_signin: checkGoogleSignin,
   youtube_quota: checkYouTubeQuota,
   youtube_search: checkYouTubeSearch,
-  audius: checkAudius,
   radio: checkRadio,
   podcasts: checkPodcasts,
   jamendo: checkJamendo,

@@ -100,7 +100,7 @@ export function botInviteLink(): string | null {
 export function botInviteText(link: string): string {
   return (
     '🎧 <b>Continua su Solco nel bot</b>\n' +
-    'Cerca musica Creative Commons, ricevi il tuo codice invito e apri la Mini App — tutto dentro Telegram.\n\n' +
+    'Cerca radio e podcast, ricevi il tuo codice invito e apri la Mini App — tutto dentro Telegram.\n\n' +
     `👉 Apri il bot: ${link}`
   );
 }

@@ -1,19 +1,20 @@
-// @polsia:user-owned — GET /api/music/background-sources: le due fonti in più di «Ascolta in
-// background» (brani in evidenza e audio.com), ognuna col suo stato; mai in cache condivisa.
+// @polsia:user-owned — GET /api/music/background-sources: la prima fonte di «Ascolta in
+// background» (brani in evidenza), col suo stato e se lo store è configurato; mai in cache
+// condivisa.
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   searchFeaturedTracks: vi.fn(),
-  searchAudioCom: vi.fn(),
   enforceRateLimit: vi.fn(),
+  env: { BLOB_READ_WRITE_TOKEN: 'tok_test' as string | undefined },
 }));
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/lib/env', () => ({ env: mocks.env }));
 vi.mock('@/lib/music/featured-search.server', () => ({
   searchFeaturedTracks: mocks.searchFeaturedTracks,
 }));
-vi.mock('@/lib/music/audiocom.server', () => ({ searchAudioCom: mocks.searchAudioCom }));
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: vi.fn(async () => null) } } }));
 vi.mock('@/lib/business/rate-limit.server', () => ({
   enforceRateLimit: mocks.enforceRateLimit,
@@ -38,31 +39,34 @@ function get(query: string) {
 }
 
 beforeEach(() => {
+  mocks.env.BLOB_READ_WRITE_TOKEN = 'tok_test';
   mocks.enforceRateLimit.mockReset().mockResolvedValue(null);
   mocks.searchFeaturedTracks
     .mockReset()
     .mockResolvedValue({ outcome: 'results', tracks: [featured] });
-  mocks.searchAudioCom.mockReset().mockResolvedValue({ status: 'disconnected', tracks: [] });
 });
 
 describe('GET /api/music/background-sources', () => {
-  it('risponde con le due fonti, ognuna col suo stato, senza cache condivisa', async () => {
+  it('risponde con i brani in evidenza e il loro stato, senza cache condivisa', async () => {
     const response = await get('artista%20uno%20notte%20chiara');
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     const body = BackgroundSourcesResponseSchema.parse(await response.json());
-    expect(body.featured).toEqual({ status: 'results', tracks: [featured] });
-    expect(body.audiocom).toEqual({ status: 'disconnected', tracks: [] });
-    expect(mocks.searchAudioCom).toHaveBeenCalledWith('artista uno notte chiara', {
-      identity: 'ip:192.0.2.9',
-    });
+    expect(body.featured).toEqual({ status: 'results', tracks: [featured], configured: true });
   });
 
-  it('una fonte in errore non nasconde l’altra', async () => {
-    mocks.searchAudioCom.mockRejectedValue(new Error('boom'));
+  it('la fonte in errore risponde «unavailable», non un errore della route', async () => {
+    mocks.searchFeaturedTracks.mockRejectedValue(new Error('boom'));
     const body = BackgroundSourcesResponseSchema.parse(await (await get('notte')).json());
-    expect(body.featured.status).toBe('results');
-    expect(body.audiocom).toEqual({ status: 'unavailable', tracks: [] });
+    // Un errore passeggero non dice che lo store non è configurato.
+    expect(body.featured).toEqual({ status: 'unavailable', tracks: [], configured: true });
+  });
+
+  it('senza lo store dei brani in evidenza dice «non configurato» (il pulsante non si mostra)', async () => {
+    mocks.env.BLOB_READ_WRITE_TOKEN = undefined;
+    mocks.searchFeaturedTracks.mockResolvedValue({ outcome: 'unavailable', tracks: [] });
+    const body = BackgroundSourcesResponseSchema.parse(await (await get('notte')).json());
+    expect(body.featured).toEqual({ status: 'unavailable', tracks: [], configured: false });
   });
 
   it('senza ricerca o oltre 80 caratteri risponde 400 e non interroga le fonti', async () => {
@@ -75,6 +79,6 @@ describe('GET /api/music/background-sources', () => {
     mocks.enforceRateLimit.mockResolvedValue(new Response(null, { status: 429 }));
     const response = await get('notte');
     expect(response.status).toBe(429);
-    expect(mocks.searchAudioCom).not.toHaveBeenCalled();
+    expect(mocks.searchFeaturedTracks).not.toHaveBeenCalled();
   });
 });

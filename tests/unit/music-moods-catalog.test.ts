@@ -3,8 +3,6 @@ import { Brain, CloudRain, Dumbbell, Heart, Moon, PartyPopper, Waves, Zap } from
 import { describe, expect, it } from 'vitest';
 import { findGenre } from '@/lib/music/genre-catalog';
 import {
-  AUDIUS_GENRES,
-  AUDIUS_MOODS,
   findMood,
   isMoodId,
   MOOD_ICON_NAMES,
@@ -41,20 +39,6 @@ describe('catalogo dei mood', () => {
     for (const mood of moodCatalog) expect(mood.id).toMatch(/^[a-z]+$/);
   });
 
-  it('usa solo mood e generi Audius verificati, da 2 a 4 ciascuno, senza doppioni', () => {
-    for (const mood of moodCatalog) {
-      const { moods, genres } = mood.audius;
-      expect(moods.length, mood.id).toBeGreaterThanOrEqual(2);
-      expect(moods.length, mood.id).toBeLessThanOrEqual(4);
-      expect(genres.length, mood.id).toBeGreaterThanOrEqual(2);
-      expect(genres.length, mood.id).toBeLessThanOrEqual(4);
-      expect(new Set(moods).size, mood.id).toBe(moods.length);
-      expect(new Set(genres).size, mood.id).toBe(genres.length);
-      for (const value of moods) expect(AUDIUS_MOODS, mood.id).toContain(value);
-      for (const value of genres) expect(AUDIUS_GENRES, mood.id).toContain(value);
-    }
-  });
-
   it('ogni mood ha un’icona lucide reale e diversa, una descrizione di una riga e le ricerche', () => {
     expect(new Set(moodCatalog.map((mood) => mood.icon)).size).toBe(moodCatalog.length);
     for (const mood of moodCatalog) {
@@ -77,22 +61,6 @@ describe('catalogo dei mood', () => {
       for (const slug of mood.genreSlugs)
         expect(findGenre(slug), `${mood.id}: ${slug}`).not.toBeNull();
     }
-  });
-
-  it('usa i generi Audius misurati dal vivo (più brani OML riproducibili, più artisti)', () => {
-    const genres = (id: string) => findMood(id)?.audius.genres;
-    expect(genres('allenamento')).toEqual(['Dubstep', 'Drum & Bass', 'Trap']);
-    expect(genres('romantico')).toEqual(['R&B/Soul', 'Jazz', 'Acoustic']);
-    expect(genres('malinconia')).toEqual(['Alternative', 'Acoustic', 'Ambient']);
-    // Mostly "All rights reserved" in these moods: they took the places of playable tracks.
-    expect(genres('allenamento')).not.toContain('Hip-Hop/Rap');
-    expect(genres('romantico')).not.toContain('Pop');
-    expect(genres('malinconia')).not.toContain('R&B/Soul');
-    // Notte: calm and dark, not the club remixes of Cool/Deep House/Electronic, nor Relax's Peaceful.
-    expect(findMood('notte')?.audius).toEqual({
-      moods: ['Brooding', 'Melancholy'],
-      genres: ['Ambient', 'Downtempo'],
-    });
   });
 
   it('cerca podcast pertinenti (verificato sulla directory iTunes italiana)', () => {

@@ -71,7 +71,6 @@ import {
   FREE_MONTHLY_PLAYS,
   freeMonthlyLimit,
   isValidPlayId,
-  permitRecordsPlay,
   playQuotaClass,
   romeMonth,
 } from '@/lib/business/play-quota';
@@ -103,11 +102,11 @@ describe('limite di ascolti per gli account free', () => {
     const user = { id: 'free-user' };
     const now = new Date('2026-11-20T10:00:00Z');
     for (let i = 0; i < FREE_MONTHLY_PLAYS; i += 1) {
-      const decision = await consumePlay(user, `audius:track${1000 + i}`, now);
+      const decision = await consumePlay(user, `podcast:1~track${1000 + i}`, now);
       expect(decision.allowed).toBe(true);
     }
     // Same track again within 30 minutes: allowed, not counted.
-    expect(await consumePlay(user, 'audius:track1039', now)).toMatchObject({
+    expect(await consumePlay(user, 'podcast:1~track1039', now)).toMatchObject({
       allowed: true,
       counted: false,
     });
@@ -129,7 +128,7 @@ describe('limite di ascolti per gli account free', () => {
     const user = { id: 'yt-user' };
     const now = new Date('2026-11-20T10:00:00Z');
     for (let i = 0; i < FREE_MONTHLY_PLAYS; i += 1) {
-      await consumePlay(user, `audius:track${2000 + i}`, now);
+      await consumePlay(user, `podcast:1~track${2000 + i}`, now);
     }
     // A stale YouTube row from before the exemption is ignored by the monthly count.
     mocks.plays.push({
@@ -138,7 +137,7 @@ describe('limite di ascolti per gli account free', () => {
       month: romeMonth(now),
       createdAt: now,
     });
-    expect(await consumePlay(user, 'audius:another', now)).toMatchObject({
+    expect(await consumePlay(user, 'podcast:1~another', now)).toMatchObject({
       allowed: false,
       used: 40,
     });
@@ -160,7 +159,7 @@ describe('limite di ascolti per gli account free', () => {
     const now = new Date('2026-11-20T10:00:00Z');
     expect(countsTowardFreeQuota('radio:station-1')).toBe(false);
     expect(countsTowardFreeQuota('youtube:dQw4w9WgXcQ')).toBe(false);
-    expect(countsTowardFreeQuota('audius:track')).toBe(true);
+    expect(countsTowardFreeQuota('podcast:1~track')).toBe(true);
     expect(countsTowardFreeQuota('podcast:1~ep')).toBe(true);
     for (let i = 0; i < FREE_MONTHLY_PLAYS; i += 1) {
       await consumePlay(user, `podcast:${3000 + i}~ep`, now);
@@ -193,7 +192,7 @@ describe('limite di ascolti per gli account free', () => {
     const user = { id: 'jamendo-user' };
     const now = new Date();
     for (let i = 0; i < FREE_MONTHLY_PLAYS; i += 1) {
-      await consumePlay(user, `audius:track${4000 + i}`, now);
+      await consumePlay(user, `podcast:1~track${4000 + i}`, now);
     }
     // A saved Jamendo track (library, queue, history) asks the player's permit first.
     mocks.user.mockResolvedValueOnce(user);
@@ -208,7 +207,7 @@ describe('limite di ascolti per gli account free', () => {
     expect(await response.json()).toEqual({ allowed: true, used: 40, limit: FREE_MONTHLY_PLAYS });
     expect(mocks.plays.filter((p) => p.qualifiedId.startsWith('jamendo:'))).toHaveLength(0);
 
-    // With the commercial licence confirmed, Jamendo counts like Audius and podcasts.
+    // With the commercial licence confirmed, Jamendo counts like podcasts.
     vi.stubEnv('JAMENDO_COMMERCIAL_LICENSE', 'confirmed');
     expect(await consumePlay(user, 'jamendo:1532771', now)).toMatchObject({
       allowed: false,
@@ -223,7 +222,7 @@ describe('limite di ascolti per gli account free', () => {
 
   it('Premium non registra ascolti e accetta solo id validi', async () => {
     mocks.premium.mockResolvedValue(true);
-    expect(await consumePlay({ id: 'paid' }, 'audius:paid-track')).toMatchObject({
+    expect(await consumePlay({ id: 'paid' }, 'podcast:1~paid-track')).toMatchObject({
       allowed: true,
       counted: false,
     });
@@ -233,68 +232,11 @@ describe('limite di ascolti per gli account free', () => {
   });
 });
 
-describe('brani di audio.com (audiocom:<id>) nel limite Free', () => {
-  it('id valido solo con l’id numerico di audio.com; l’id storico upload:audiocom~ no', () => {
-    expect(isValidPlayId('audiocom:123')).toBe(true);
-    expect(isValidPlayId(`audiocom:${'9'.repeat(24)}`)).toBe(true);
-    for (const invalid of [
-      'audiocom:',
-      'audiocom:abc',
-      'audiocom:12a',
-      `audiocom:${'9'.repeat(25)}`,
-      'audiocom:../1',
-      'upload:audiocom~123',
-    ]) {
+describe('id storici di audio.com (fonte rimossa)', () => {
+  it('non sono più id del permesso: né audiocom:<id> né upload:audiocom~<id>', () => {
+    for (const invalid of ['audiocom:123', 'audiocom:abc', 'upload:audiocom~123']) {
       expect(isValidPlayId(invalid), invalid).toBe(false);
     }
-  });
-
-  it('contano come Audius e podcast; gli upload pubblici restano esclusi', () => {
-    expect(countsTowardFreeQuota('audiocom:123')).toBe(true);
-    expect(countsTowardFreeQuota(`upload:${'c'.repeat(25)}`)).toBe(false);
-    expect(countsTowardFreeQuota('upload:audiocom~123')).toBe(false);
-  });
-
-  it('solo per audio.com il permesso del player registra l’ascolto', () => {
-    expect(permitRecordsPlay('audiocom:123')).toBe(true);
-    for (const other of [
-      'audius:track',
-      'podcast:1~ep',
-      'radio:station-1',
-      'youtube:dQw4w9WgXcQ',
-      'jamendo:1532771',
-      `upload:${'c'.repeat(25)}`,
-      'upload:audiocom~123',
-    ]) {
-      expect(permitRecordsPlay(other), other).toBe(false);
-    }
-  });
-
-  it('il 41° ascolto del mese di audio.com è bloccato; riascoltare entro 30 minuti non conta', async () => {
-    const user = { id: 'audiocom-user' };
-    const now = new Date('2026-11-20T10:00:00Z');
-    for (let i = 0; i < FREE_MONTHLY_PLAYS - 1; i += 1) {
-      expect((await consumePlay(user, `audius:track${5000 + i}`, now)).allowed).toBe(true);
-    }
-    expect(await consumePlay(user, 'audiocom:111', now)).toMatchObject({
-      allowed: true,
-      counted: true,
-      used: FREE_MONTHLY_PLAYS,
-    });
-    expect(await consumePlay(user, 'audiocom:111', now)).toMatchObject({
-      allowed: true,
-      counted: false,
-    });
-    expect(await consumePlay(user, 'audiocom:222', now)).toMatchObject({
-      allowed: false,
-      reason: 'monthly_limit',
-      used: FREE_MONTHLY_PLAYS,
-    });
-    expect(mocks.plays.filter((p) => p.qualifiedId.startsWith('audiocom:'))).toHaveLength(1);
-    expect(await consumePlay(null, 'audiocom:222', now)).toMatchObject({
-      allowed: false,
-      reason: 'login_required',
-    });
   });
 });
 
@@ -318,16 +260,13 @@ describe('brani in evidenza (upload:<pathname>): conteggio Free a parte, 30 avvi
     expect(playQuotaClass('upload:public-uploads/x.mp3')).toBe('exempt');
     expect(playQuotaClass('youtube:dQw4w9WgXcQ')).toBe('exempt');
     expect(playQuotaClass('radio:station-1')).toBe('exempt');
-    expect(playQuotaClass('audius:track')).toBe('catalog');
+    expect(playQuotaClass('podcast:1~track')).toBe('catalog');
     expect(playQuotaClass('podcast:1~ep')).toBe('catalog');
-    expect(playQuotaClass('audiocom:123')).toBe('catalog');
     expect(freeMonthlyLimit('featured')).toBe(FEATURED_FREE_MONTHLY_PLAYS);
     expect(freeMonthlyLimit('catalog')).toBe(FREE_MONTHLY_PLAYS);
     expect(FEATURED_FREE_MONTHLY_PLAYS).toBe(30);
 
     expect(countsTowardFreeQuota(featured)).toBe(true);
-    // La route di stream dei brani in evidenza registra l'ascolto: il permesso verifica soltanto.
-    expect(permitRecordsPlay(featured)).toBe(false);
     expect(isValidPlayId(featured)).toBe(true);
     expect(isValidPlayId('upload:Rock/mia canzone.M4A')).toBe(true);
     for (const invalid of [
@@ -375,9 +314,9 @@ describe('brani in evidenza (upload:<pathname>): conteggio Free a parte, 30 avvi
     const now = new Date('2026-11-20T10:00:00Z');
     // Il catalogo è già esaurito: non tocca i brani in evidenza.
     for (let i = 0; i < FREE_MONTHLY_PLAYS; i += 1) {
-      expect((await consumePlay(user, `audius:track${7000 + i}`, now)).allowed).toBe(true);
+      expect((await consumePlay(user, `podcast:1~track${7000 + i}`, now)).allowed).toBe(true);
     }
-    expect(await consumePlay(user, 'audius:track-extra', now)).toMatchObject({
+    expect(await consumePlay(user, 'podcast:1~track-extra', now)).toMatchObject({
       allowed: false,
       reason: 'monthly_limit',
       limit: FREE_MONTHLY_PLAYS,
@@ -404,7 +343,7 @@ describe('brani in evidenza (upload:<pathname>): conteggio Free a parte, 30 avvi
     });
     expect(featuredRows()).toHaveLength(FEATURED_FREE_MONTHLY_PLAYS);
     // Il conteggio del catalogo non è cambiato per i 30 avvii in evidenza.
-    expect(await consumePlay(user, 'audius:track-extra', now)).toMatchObject({
+    expect(await consumePlay(user, 'podcast:1~track-extra', now)).toMatchObject({
       allowed: false,
       used: FREE_MONTHLY_PLAYS,
     });
@@ -457,8 +396,8 @@ describe('brani in evidenza (upload:<pathname>): conteggio Free a parte, 30 avvi
       used: FEATURED_FREE_MONTHLY_PLAYS,
       limit: FEATURED_FREE_MONTHLY_PLAYS,
     });
-    // Un brano Audius segue il suo conteggio: libero.
-    expect(await (await permit('audius:still-free')).json()).toEqual({
+    // Un episodio di podcast segue il suo conteggio: libero.
+    expect(await (await permit('podcast:1~still-free')).json()).toEqual({
       allowed: true,
       used: 1,
       limit: FREE_MONTHLY_PLAYS,

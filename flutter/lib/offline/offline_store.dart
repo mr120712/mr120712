@@ -7,8 +7,9 @@ import '../api/models.dart';
 import '../api/solco_api.dart';
 
 /// Gestisce i brani scaricati sul dispositivo: i file audio su disco e un indice
-/// JSON dei metadati. Scarica solo ciò che le licenze permettono (Audius
-/// scaricabile, episodi podcast), riusando le rotte "scarica il permesso".
+/// JSON dei metadati. Scarica solo ciò che le licenze permettono (episodi
+/// podcast), riusando le rotte "scarica il permesso". Le copie scaricate in
+/// passato da una fonte rimossa restano nell'indice e si riascoltano dal file.
 class OfflineStore {
   OfflineStore(this._api, this.dir);
   final SolcoApi _api;
@@ -45,12 +46,7 @@ class OfflineStore {
   /// non è scaricabile o il backend rifiuta (403/429/…).
   Future<DownloadedTrack> download(PlayableItem item) async {
     final DownloadResult result;
-    if (item.playbackMode == 'audius') {
-      final id = item.qualifiedId.startsWith('audius:')
-          ? item.qualifiedId.substring(7)
-          : item.qualifiedId;
-      result = await _api.downloadAudiusTrack(id);
-    } else if (item.playbackMode == 'podcast') {
+    if (item.playbackMode == 'podcast') {
       final rest = item.qualifiedId.startsWith('podcast:')
           ? item.qualifiedId.substring(8)
           : item.qualifiedId;
@@ -63,8 +59,7 @@ class OfflineStore {
     }
 
     final meta = result.meta;
-    final source = (meta['source'] as String?) ??
-        (item.playbackMode == 'podcast' ? 'podcast-download' : 'audius-download');
+    final source = (meta['source'] as String?) ?? 'podcast-download';
     final downloadKey = (meta['downloadKey'] as String?) ?? item.qualifiedId;
     final attribution = meta['attribution'] as Map<String, dynamic>?;
     final fileName = '${_safeName(downloadKey)}.${_extForMime(result.contentType)}';

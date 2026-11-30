@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { AiMusicSearch } from '@/components/custom/music/ai-music-search';
-import { AudiusSection } from '@/components/custom/music/audius-section';
 import { ListenInSolco } from '@/components/custom/music/listen-in-solco';
 import { SearchExtras } from '@/components/custom/music/search-extras';
 import {
@@ -205,7 +204,6 @@ export function YouTubeSearchPage({
               </>
             )}
           </section>
-          <AudiusSection key={`audius-${query}`} query={query} />
           <SearchExtras key={query} query={query} />
         </>
       )}

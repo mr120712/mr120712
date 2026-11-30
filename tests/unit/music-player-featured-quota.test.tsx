@@ -3,8 +3,8 @@
 // PRIMA di far partire lo stream del proxy: oltre il limite compare il messaggio del conteggio dei
 // brani in evidenza (senza invito a Premium) e nessun audio parte; sotto il limite l'audio parte e
 // il contatore dice «Ascolti gratuiti dei brani in evidenza questo mese: X di 30». I due conteggi
-// non si mescolano. Senza rete verso il permesso l'audio parte lo stesso: decide la route di stream
-// (a differenza di audio.com). Gli upload pubblici (cuid) non chiedono nulla.
+// non si mescolano. Senza rete verso il permesso l'audio parte lo stesso: decide la route di stream.
+// Gli upload pubblici (cuid) non chiedono nulla.
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -49,22 +49,23 @@ const upload = publicUploadToTrack({
   streamUrl: 'https://abc.public.blob.vercel-storage.com/public-uploads/mio.mp3',
   durationSeconds: 120,
 });
-const audius: MusicPlayerTrack = {
-  qualifiedId: 'audius:J7Xb000',
+// Un brano del conteggio del catalogo (40 al mese): un episodio di podcast.
+const episode: MusicPlayerTrack = {
+  qualifiedId: 'podcast:123~ep1',
   title: 'Luci basse',
-  artistName: 'Artista Audius',
+  artistName: 'Show',
   artworkUrl: null,
-  sourceLabel: 'Audius',
-  sourceUrl: 'https://audius.co/x/luci-basse',
+  sourceLabel: 'Podcast',
+  sourceUrl: null,
   durationSeconds: 180,
   streamUrl: null,
-  playbackMode: 'audius',
+  playbackMode: 'podcast',
 };
 
 const queues: Record<string, MusicPlayerTrack[]> = {
   'Avvia in evidenza': [featured],
   'Avvia upload': [upload],
-  'Avvia Audius': [audius],
+  'Avvia podcast': [episode],
 };
 
 function Probe() {
@@ -279,7 +280,8 @@ describe('brano in evidenza: il permesso prima dell’audio, con il suo conteggi
     expect(notice?.textContent).toContain(
       'Hai usato i 30 ascolti gratuiti dei brani in evidenza di questo mese',
     );
-    expect(notice?.textContent).toContain('Puoi continuare con brani Audius, podcast, radio');
+    expect(notice?.textContent).toContain('Puoi continuare con podcast, radio e video YouTube.');
+    expect(notice?.textContent).not.toMatch(/audius/i);
     expect(notice?.textContent).not.toContain('Premium');
     expect(notice?.querySelector('a')).toBeNull();
     // Il conteggio del catalogo resta quello di /api/music/access.
@@ -324,10 +326,10 @@ describe('brano in evidenza: il permesso prima dell’audio, con il suo conteggi
     expect(text(container, 'featured-plays')).toBe('8');
     expect(text(container, 'plays')).toBe('3');
 
-    await start(container, 'Avvia Audius');
+    await start(container, 'Avvia podcast');
     await settle();
-    expect(permits).toEqual([FEATURED_ID, 'audius:J7Xb000']);
-    expect(first.getAttribute('src')).toBe(trackStreamPath(audius));
+    expect(permits).toEqual([FEATURED_ID, 'podcast:123~ep1']);
+    expect(first.getAttribute('src')).toBe(trackStreamPath(episode));
     expect(text(container, 'plays')).toBe('12');
     expect(text(container, 'featured-plays')).toBe('8');
     expect(container.textContent).toContain('Ascolti gratuiti questo mese: 12 di 40.');
@@ -376,5 +378,24 @@ describe('brano in evidenza: il permesso prima dell’audio, con il suo conteggi
     expect(first.getAttribute('src')).toBe(upload.streamUrl);
     expect(play()).toHaveBeenCalledTimes(1);
     expect(container.textContent).not.toContain('Ascolti gratuiti');
+  });
+});
+
+describe('id storici di audio.com (fonte rimossa)', () => {
+  it('una coda o una raccolta salvata con quei brani non li riproduce: nessun percorso', () => {
+    for (const qualifiedId of ['audiocom:111', 'upload:audiocom~111']) {
+      expect(
+        trackStreamPath({
+          qualifiedId,
+          title: 'Brano salvato',
+          artistName: 'Artista',
+          sourceLabel: 'audio.com',
+          sourceUrl: null,
+          playbackMode: 'upload',
+          streamUrl: 'https://cdn.example.com/brano.mp3',
+        }),
+        qualifiedId,
+      ).toBeNull();
+    }
   });
 });

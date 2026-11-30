@@ -209,7 +209,8 @@ function addCollection(
   return row;
 }
 
-function addAudius(
+/** Un elemento salvato qualunque (un video, senza scadenza dei metadati salvo indicazione). */
+function addSaved(
   id: string,
   collectionId: string,
   title: string,
@@ -218,13 +219,13 @@ function addAudius(
   const row: ItemRow = {
     id,
     collectionId,
-    source: 'audius',
+    source: 'youtube',
     sourceId: `trk-${id}`,
     title,
     creatorName: 'Artista',
-    artworkUrl: `https://audius.co/images/${id}.jpg`,
-    sourceUrl: `https://audius.co/artista/${id}`,
-    artistUrl: 'https://audius.co/artista',
+    artworkUrl: `https://covers.example/images/${id}.jpg`,
+    sourceUrl: `https://media.example/artista/${id}`,
+    artistUrl: null,
     durationSeconds: 200,
     createdAt: new Date(t0 + ++clock * 1000),
     expiresAt: null,
@@ -242,7 +243,7 @@ function addYouTube(
   extra: Partial<ItemRow> = {},
 ): ItemRow {
   const videoId = `${id}xxxxxxxxxxx`.slice(0, 11);
-  return addAudius(id, collectionId, title, {
+  return addSaved(id, collectionId, title, {
     source: 'youtube',
     sourceId: videoId,
     creatorName: 'Canale',
@@ -379,9 +380,9 @@ describe('GET /api/music/library/search: solo le righe di chi chiama', () => {
       description: 'Notte privata',
     });
     addCollection('fav-b', 'account-b', 'Preferiti', { kind: 'favorites' });
-    addAudius('i-mine', mine.id, 'Notte stellata');
-    addAudius('i-theirs', theirs.id, 'Notte di B', { creatorName: 'Segreto' });
-    addAudius('i-theirs-fav', 'fav-b', 'Notte nei Preferiti di B', { sourceId: 'fav-b-track' });
+    addSaved('i-mine', mine.id, 'Notte stellata');
+    addSaved('i-theirs', theirs.id, 'Notte di B', { creatorName: 'Segreto' });
+    addSaved('i-theirs-fav', 'fav-b', 'Notte nei Preferiti di B', { sourceId: 'fav-b-track' });
 
     const body = await search('notte');
     expect(body.collections.map((collection) => collection.id)).toEqual(['pl-mine']);
@@ -414,10 +415,10 @@ describe('GET /api/music/library/search: solo le righe di chi chiama', () => {
       description: '  Brani per la strada.  ',
     });
     // Ordine della Libreria: più recenti prima. 5 copertine diverse + una ripetuta → 4 nel mosaico.
-    for (const index of [1, 2, 3, 4, 5]) addAudius(`r${index}`, road.id, `Strada ${index}`);
-    addAudius('r6', road.id, 'Strada copia', { artworkUrl: 'https://audius.co/images/r5.jpg' });
-    addAudius('r7', road.id, 'Senza copertina', { artworkUrl: null });
-    addAudius('f1', fav.id, 'Preferito');
+    for (const index of [1, 2, 3, 4, 5]) addSaved(`r${index}`, road.id, `Strada ${index}`);
+    addSaved('r6', road.id, 'Strada copia', { artworkUrl: 'https://covers.example/images/r5.jpg' });
+    addSaved('r7', road.id, 'Senza copertina', { artworkUrl: null });
+    addSaved('f1', fav.id, 'Preferito');
 
     const preferiti = await search('preferiti');
     expect(preferiti.collections).toEqual([
@@ -427,7 +428,7 @@ describe('GET /api/music/library/search: solo le righe di chi chiama', () => {
         kind: 'favorites',
         description: null,
         itemCount: 1,
-        covers: ['https://audius.co/images/f1.jpg'],
+        covers: ['https://covers.example/images/f1.jpg'],
       },
     ]);
 
@@ -440,10 +441,10 @@ describe('GET /api/music/library/search: solo le righe di chi chiama', () => {
         description: 'Brani per la strada.',
         itemCount: 7,
         covers: [
-          'https://audius.co/images/r5.jpg',
-          'https://audius.co/images/r4.jpg',
-          'https://audius.co/images/r3.jpg',
-          'https://audius.co/images/r2.jpg',
+          'https://covers.example/images/r5.jpg',
+          'https://covers.example/images/r4.jpg',
+          'https://covers.example/images/r3.jpg',
+          'https://covers.example/images/r2.jpg',
         ],
       },
     ]);
@@ -457,9 +458,9 @@ describe('GET /api/music/library/search: solo le righe di chi chiama', () => {
 describe('GET /api/music/library/search: confronto e tetti', () => {
   it('non distingue maiuscole e accenti, in entrambe le direzioni', async () => {
     const pl = addCollection('pl-why', 'account-a', 'PERCHÉ NO');
-    addAudius('i-why', pl.id, 'Perché', { creatorName: 'Ligabue' });
-    addAudius('i-cafe', pl.id, 'Caffe nero', { creatorName: 'Città Vuota' });
-    addAudius('i-other', pl.id, 'Altro brano', { creatorName: 'Nessuno' });
+    addSaved('i-why', pl.id, 'Perché', { creatorName: 'Ligabue' });
+    addSaved('i-cafe', pl.id, 'Caffe nero', { creatorName: 'Città Vuota' });
+    addSaved('i-other', pl.id, 'Altro brano', { creatorName: 'Nessuno' });
 
     const plain = await search('perche');
     expect(plain.collections.map((collection) => collection.name)).toEqual(['PERCHÉ NO']);
@@ -475,9 +476,9 @@ describe('GET /api/music/library/search: confronto e tetti', () => {
 
   it('trova un brano anche con «Artista Titolo» e «Artista - Titolo» (la query dei link di condivisione)', async () => {
     const pl = addCollection('pl-it', 'account-a', 'Italiana');
-    addAudius('why', pl.id, 'Perché', { creatorName: 'Ligabue' });
-    addAudius('alba', pl.id, 'Albachiara', { creatorName: 'Vasco Rossi' });
-    addAudius('anon', pl.id, 'Senza artista', { creatorName: null });
+    addSaved('why', pl.id, 'Perché', { creatorName: 'Ligabue' });
+    addSaved('alba', pl.id, 'Albachiara', { creatorName: 'Vasco Rossi' });
+    addSaved('anon', pl.id, 'Senza artista', { creatorName: null });
 
     // Ordine titolo-artista (c'era già) e artista-titolo, anche col trattino e senza accenti.
     for (const query of [
@@ -520,23 +521,48 @@ describe('GET /api/music/library/search: confronto e tetti', () => {
     expect(featuredRelevance({ title: 'Luna', artist: null }, 'solco luna')).toBe(100);
   });
 
+  it('elementi di una fonte rimossa: restano nei risultati, senza copertina né link', async () => {
+    const pl = addCollection('pl-old', 'account-a', 'Vecchi ascolti');
+    addSaved('old', pl.id, 'Notte antica', {
+      source: 'audius',
+      sourceId: 'trk-old',
+      artworkUrl: 'https://audius.co/images/old.jpg',
+      sourceUrl: 'https://audius.co/artista/old',
+      artistUrl: 'https://audius.co/artista',
+    });
+    addSaved('new', pl.id, 'Notte nuova');
+
+    const body = await search('notte');
+    expect(body.tracks.find((track) => track.id === 'old')).toMatchObject({
+      source: 'audius',
+      title: 'Notte antica',
+      artworkUrl: null,
+      sourceUrl: null,
+      artistUrl: null,
+    });
+    const playlist = await search('vecchi ascolti');
+    // Il mosaico non usa mai la copertina di quell'elemento.
+    expect(playlist.collections[0]?.covers).toEqual(['https://covers.example/images/new.jpg']);
+    expect(JSON.stringify([body, playlist])).not.toContain('audius.co');
+  });
+
   it('ordina per rilevanza (uguale > inizia con > contiene) e restituisce i campi per il player', async () => {
     const pl = addCollection('pl-1', 'account-a', 'Mix');
-    addAudius('contains', pl.id, 'La mia luna piena');
-    addAudius('starts', pl.id, 'Luna rossa');
-    addAudius('equal', pl.id, 'Luna');
+    addSaved('contains', pl.id, 'La mia luna piena');
+    addSaved('starts', pl.id, 'Luna rossa');
+    addSaved('equal', pl.id, 'Luna');
 
     const body = await search('luna');
     expect(body.tracks.map((track) => track.id)).toEqual(['equal', 'starts', 'contains']);
     expect(body.tracks[0]).toEqual({
       id: 'equal',
-      source: 'audius',
+      source: 'youtube',
       sourceId: 'trk-equal',
       title: 'Luna',
       creatorName: 'Artista',
-      artworkUrl: 'https://audius.co/images/equal.jpg',
-      sourceUrl: 'https://audius.co/artista/equal',
-      artistUrl: 'https://audius.co/artista',
+      artworkUrl: 'https://covers.example/images/equal.jpg',
+      sourceUrl: 'https://media.example/artista/equal',
+      artistUrl: null,
       durationSeconds: 200,
       collectionId: 'pl-1',
       collectionName: 'Mix',
@@ -549,9 +575,9 @@ describe('GET /api/music/library/search: confronto e tetti', () => {
     const fav = addCollection('fav-a', 'account-a', 'Preferiti', { kind: 'favorites' });
     const one = addCollection('pl-1', 'account-a', 'Uno');
     const two = addCollection('pl-2', 'account-a', 'Due');
-    addAudius('in-one', one.id, 'Volare', { sourceId: 'same' });
-    addAudius('in-two', two.id, 'Volare', { sourceId: 'same' });
-    addAudius('in-fav', fav.id, 'Volare', { sourceId: 'same' });
+    addSaved('in-one', one.id, 'Volare', { sourceId: 'same' });
+    addSaved('in-two', two.id, 'Volare', { sourceId: 'same' });
+    addSaved('in-fav', fav.id, 'Volare', { sourceId: 'same' });
 
     const body = await search('volare');
     expect(body.tracks).toHaveLength(1);
@@ -566,8 +592,8 @@ describe('GET /api/music/library/search: confronto e tetti', () => {
   it(`al massimo ${LIBRARY_SEARCH_COLLECTION_LIMIT} raccolte e ${LIBRARY_SEARCH_TRACK_LIMIT} brani`, async () => {
     for (let index = 0; index < 9; index += 1) {
       const pl = addCollection(`pl-${index}`, 'account-a', `Estate ${index}`);
-      addAudius(`a-${index}`, pl.id, `Estate brano ${index}`);
-      addAudius(`b-${index}`, pl.id, `Estate altro ${index}`);
+      addSaved(`a-${index}`, pl.id, `Estate brano ${index}`);
+      addSaved(`b-${index}`, pl.id, `Estate altro ${index}`);
     }
     const body = await search('estate');
     expect(body.collections).toHaveLength(LIBRARY_SEARCH_COLLECTION_LIMIT);
@@ -619,7 +645,7 @@ describe('GET /api/music/library/search: conservazione dei metadati YouTube', ()
 describe('GET /api/music/search-all resta pubblico', () => {
   it('con la sessione non legge la Libreria e la risposta non porta dati dell’utente', async () => {
     addCollection('pl-a', 'account-a', 'Ambient notturno', { description: 'Solo mia' });
-    addAudius('i-a', 'pl-a', 'Ambient segreto');
+    addSaved('i-a', 'pl-a', 'Ambient segreto');
     mocks.getSession.mockResolvedValue({ user: { id: 'account-a' } });
     mocks.searchMusic.mockResolvedValue({
       outcome: 'no_results',
@@ -658,7 +684,7 @@ describe('GET /api/music/search-all resta pubblico', () => {
 
     expect(memory.dbCalls).toBe(0);
     expect(Object.keys(raw).sort()).toEqual(['query', 'results', 'sources', 'youtubeRequested']);
-    expect(Object.keys(raw.sources).sort()).toEqual(['audius', 'podcasts', 'radio', 'youtube']);
+    expect(Object.keys(raw.sources).sort()).toEqual(['podcasts', 'radio', 'youtube']);
     expect(body.results.map((result) => result.kind)).toEqual(['radio']);
     const text = JSON.stringify(raw);
     for (const leak of ['notturno', 'Solo mia', 'segreto', 'pl-a', 'account-a']) {

@@ -52,10 +52,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const body = {
     source: 'youtube' as const,
     outcome: result.outcome,
-    tracks: [],
-    artists: [],
-    playlists: [],
-    albums: [],
     videos: result.videos,
     sourceStatus: {
       id: 'youtube' as const,

@@ -78,7 +78,7 @@ describe('guida per l’agente di assistenza', () => {
     for (const section of sections) expect(section.text.length, section.id).toBeGreaterThan(40);
     const problems = sections.find((section) => section.id === 'problemi')?.text ?? '';
     expect(problems).toContain('Domanda: Non arriva l’email per cambiare la password');
-    expect(problems).toContain('Impostazioni (/impostazioni)');
+    expect(problems).toContain('Piani (/piani)');
     expect(problems).not.toContain('Torna all’indice');
   });
 });

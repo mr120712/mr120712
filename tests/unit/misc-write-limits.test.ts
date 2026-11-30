@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
   requireSolcoPro: vi.fn(),
   persistPurchase: vi.fn(),
   getReadiness: vi.fn(),
-  requireRightsAdmin: vi.fn(),
   deleteAccountData: vi.fn(),
   transaction: vi.fn(),
   listeningFindMany: vi.fn(),
@@ -19,16 +18,6 @@ const mocks = vi.hoisted(() => ({
   preferenceUpsert: vi.fn(),
   selectionFindUnique: vi.fn(),
   selectionUpsert: vi.fn(),
-  sourceFindUnique: vi.fn(),
-  sourceUpdate: vi.fn(),
-}));
-
-const { rightsHeaders } = vi.hoisted(() => ({
-  rightsHeaders: {
-    'Cache-Control': 'private, no-store, no-cache, must-revalidate',
-    Pragma: 'no-cache',
-    Vary: 'Cookie',
-  },
 }));
 
 vi.mock('server-only', () => ({}));
@@ -43,18 +32,6 @@ vi.mock('@/lib/business/solco-pro-entitlement', () => ({
   persistVerifiedSolcoProPurchase: mocks.persistPurchase,
   getSolcoProReadiness: mocks.getReadiness,
 }));
-vi.mock('@/lib/music/rights-admin.server', () => ({
-  requireVerifiedMusicRightsAdmin: mocks.requireRightsAdmin,
-  musicRightsPrivateHeaders: rightsHeaders,
-}));
-vi.mock('@/lib/music/audius-source.server', () => ({ getAudiusAlbumCatalogDetail: vi.fn() }));
-vi.mock('@/lib/music/private-audio-source.server', () => ({
-  InvalidPrivateAudioSource: class InvalidPrivateAudioSource extends Error {},
-  InvalidPrivateEvidenceFile: class InvalidPrivateEvidenceFile extends Error {},
-  PrivateAudioStorageUnavailable: class PrivateAudioStorageUnavailable extends Error {},
-  inspectPrivateAudioSource: vi.fn(),
-  inspectPrivateEvidenceFile: vi.fn(),
-}));
 vi.mock('@/lib/business/account-deletion', () => ({ deleteAccountData: mocks.deleteAccountData }));
 vi.mock('@/lib/music/public-uploads.server', () => ({ deletePublicUploadBlobs: vi.fn() }));
 vi.mock('@/lib/db', () => ({
@@ -67,13 +44,10 @@ vi.mock('@/lib/db', () => ({
     },
     solcoProPreference: { findUnique: mocks.preferenceFindUnique, upsert: mocks.preferenceUpsert },
     solcoPlanSelection: { findUnique: mocks.selectionFindUnique, upsert: mocks.selectionUpsert },
-    musicPlaybackSource: { findUnique: mocks.sourceFindUnique, update: mocks.sourceUpdate },
   },
 }));
 
 import { DELETE as deleteAccount } from '@/app/api/account/route';
-import { PATCH as updateRights } from '@/app/api/admin/music-rights/[sourceId]/route';
-import { POST as registerRights } from '@/app/api/admin/music-rights/route';
 import { PATCH as updateListening } from '@/app/api/listening-entries/[entryId]/route';
 import { POST as createListening, GET as getDiary } from '@/app/api/listening-entries/route';
 import { GET as getOverview, PATCH as updateOverview } from '@/app/api/solco-pro/overview/route';
@@ -119,7 +93,6 @@ const listening = {
 };
 
 const entryParams = { params: Promise.resolve({ entryId: 'entry-1' }) };
-const sourceParams = { params: Promise.resolve({ sourceId: 'source-1' }) };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -127,12 +100,11 @@ beforeEach(() => {
   mocks.requireAuth.mockResolvedValue(user);
   mocks.enforceRateLimit.mockResolvedValue(null);
   mocks.requireSolcoPro.mockResolvedValue({ allowed: true, user, entitlement: null });
-  mocks.requireRightsAdmin.mockResolvedValue({ allowed: true, user: { id: 'admin-1' } });
   mocks.listeningFindMany.mockResolvedValue([]);
   mocks.preferenceFindUnique.mockResolvedValue(null);
 });
 
-describe('account e diritti musicali: corpo limitato', () => {
+describe('account: corpo limitato', () => {
   it('rifiuta un corpo troppo grande prima di cancellare l’account', async () => {
     const response = await deleteAccount(
       jsonRequest('/api/account', 'DELETE', JSON.stringify({ confirmation: 'x' }), 64 * 1024),
@@ -149,30 +121,6 @@ describe('account e diritti musicali: corpo limitato', () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: 'confirmation_required' });
     expect(mocks.transaction).not.toHaveBeenCalled();
-  });
-
-  it('rifiuta registrazioni e azioni sui diritti troppo grandi, con intestazioni private', async () => {
-    const registration = await registerRights(
-      jsonRequest('/api/admin/music-rights', 'POST', '{}', 64 * 1024),
-    );
-    expect(registration.status).toBe(413);
-    expect(await registration.json()).toEqual({ error: 'payload_too_large' });
-    expect(registration.headers.get('cache-control')).toBe(rightsHeaders['Cache-Control']);
-
-    const action = await updateRights(
-      jsonRequest('/api/admin/music-rights/source-1', 'PATCH', '{}', 8 * 1024),
-      sourceParams,
-    );
-    expect(action.status).toBe(413);
-    expect(action.headers.get('vary')).toBe('Cookie');
-    expect(mocks.sourceFindUnique).not.toHaveBeenCalled();
-
-    const malformed = await updateRights(
-      jsonRequest('/api/admin/music-rights/source-1', 'PATCH', '{'),
-      sourceParams,
-    );
-    expect(malformed.status).toBe(400);
-    expect(await malformed.json()).toEqual({ error: 'invalid_json' });
   });
 });
 

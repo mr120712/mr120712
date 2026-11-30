@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const source = url.searchParams.get('source');
   const query = url.searchParams.get('q')?.trim() ?? '';
-  if (source !== 'audius' && source !== 'youtube') {
+  if (source !== 'youtube') {
     return NextResponse.json({ error: 'invalid_source' }, { status: 400, headers: privateHeaders });
   }
   if (!query || query.length > 80) {
@@ -23,7 +23,7 @@ export async function GET(request: Request) {
       { status: 400, headers: privateHeaders },
     );
   }
-  if (source === 'youtube' && url.searchParams.get('youtubeConsent') !== 'accepted') {
+  if (url.searchParams.get('youtubeConsent') !== 'accepted') {
     return NextResponse.json(
       { error: 'youtube_consent_required' },
       { status: 403, headers: privateHeaders },
@@ -56,15 +56,8 @@ export async function GET(request: Request) {
       YouTubeMusicSearchResponseSchema.parse({
         source,
         outcome: 'unavailable',
-        tracks: [],
-        artists: [],
-        playlists: [],
-        albums: [],
         videos: [],
-        sourceStatus: {
-          ...status,
-          ...(source === 'youtube' ? { unavailableReason: 'api_error' } : {}),
-        },
+        sourceStatus: { ...status, unavailableReason: 'api_error' },
       }),
       { status: 200, headers: privateHeaders },
     );

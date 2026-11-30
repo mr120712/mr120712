@@ -19,7 +19,7 @@ export default function PrivacyPage() {
       <article className={styles.content}>
         <p className={styles.eyebrow}>Solco · Privacy</p>
         <h1 className={styles.title}>Informativa privacy</h1>
-        <p className={styles.updated}>Aggiornata il 28 novembre 2026</p>
+        <p className={styles.updated}>Aggiornata il 30 novembre 2026</p>
 
         <p className={styles.notice}>
           Questa informativa descrive i trattamenti che Solco fa davvero, funzione per funzione,
@@ -53,7 +53,7 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong>Preferiti e playlist:</strong> identificativo, fonte e metadati necessari a
-                mostrare brani Audius o video YouTube nelle raccolte private dell’account. Puoi
+                mostrare video YouTube e brani importati nelle raccolte private dell’account. Puoi
                 rimuovere gli elementi o le playlist. I metadati YouTube vengono rimossi dopo 29
                 giorni; l’identificativo video resta nella raccolta per consentire l’apertura
                 successiva nel player ufficiale.
@@ -70,9 +70,9 @@ export default function PrivacyPage() {
                 anteprime già comparse in chat o social restano conservate da quelle app. La
                 descrizione compare anche nell’anteprima del link nelle chat e sui social; se la
                 modifichi o la togli, le anteprime già mostrate restano come le hanno conservate
-                quelle app. L’anteprima usa solo copertine Audius, mai miniature di YouTube. Le
-                pagine delle playlist condivise non vengono indicizzate dai motori di ricerca. I
-                Preferiti restano sempre privati.
+                quelle app. L’anteprima non usa mai miniature di YouTube. Le pagine delle playlist
+                condivise non vengono indicizzate dai motori di ricerca. I Preferiti restano sempre
+                privati.
               </li>
               <li>
                 <strong>Profili e community:</strong> nome, ruolo fan o artista e relazioni di
@@ -82,36 +82,23 @@ export default function PrivacyPage() {
                 resi pubblici e non condivide il diario d’ascolto tramite queste liste.
               </li>
               <li>
-                <strong>Ricerche musicali:</strong> la stessa query viene cercata su Audius; dopo il
-                consenso esplicito viene inviata anche alla YouTube Data API v3. I risultati sono
-                consultabili nelle schede «Solco» e «YouTube». YouTube restituisce titolo, canale,
-                descrizione, data e attribuzione disponibili. Per risparmiare la quota di YouTube i
-                risultati di una ricerca (testo cercato e metadati dei video, senza dati
-                dell’account) vengono salvati nel database e riusati per chiunque faccia la stessa
-                ricerca: per 24 ore come risultati attuali; dopo, solo se YouTube non si può
-                interrogare, come «Risultati salvati il …» con la loro data, purché siano stati
-                ricevuti o ricontrollati con YouTube negli ultimi 7 giorni (il ricontrollo toglie i
-                video eliminati, privati o non più disponibili in Italia e aggiorna titoli e
-                canali). Vengono cancellati 28 giorni dopo la ricerca, in ogni caso entro 29. Le
-                classifiche YouTube per paese vengono riusate per 2 ore e, se YouTube non risponde,
-                mostrate al massimo fino a 24 ore dopo che YouTube le ha inviate; la pulizia
-                giornaliera le cancella entro il giorno successivo. Per limitare le ricerche
-                giornaliere Solco conta le ricerche YouTube di ogni account o, senza accesso,
-                dell’indirizzo IP della connessione (salvati come hash); la pulizia giornaliera
-                cancella i contatori fermi da 2 giorni. Le ricerche REST e le tendenze Audius
-                vengono richieste quando è configurata AUDIUS_API_KEY lato server; la chiave non
-                viene esposta al browser. Se la credenziale manca o la fonte non risponde, Solco
-                mostra uno stato non configurato o non disponibile senza risultati sostitutivi. Se
-                Audius conferma l’accesso allo stream, Solco inoltra l’audio al player senza
-                archiviarlo e senza richiedere Solco Pro.
-              </li>
-              <li>
-                <strong>Ricerca su audio.com:</strong> quando invii una ricerca (Invio o «Cerca», o
-                apri un link di ricerca) il testo cercato viene inviato dal server di Solco ad
-                audio.com per trovare brani, con l’account di Solco: nessun dato personale, nessun
-                dato del tuo account e nessun indirizzo IP. I risultati restano per pochi minuti
-                nella memoria del server. Se ascolti un brano di audio.com, nel player di Solco o
-                nel player ufficiale di audio.com, è il tuo browser a collegarsi ad audio.com.
+                <strong>Ricerche musicali:</strong> la query viene cercata fra i brani in evidenza
+                di Solco, le radio e i podcast; dopo il consenso esplicito viene inviata anche alla
+                YouTube Data API v3. YouTube restituisce titolo, canale, descrizione, data e
+                attribuzione disponibili. Per risparmiare la quota di YouTube i risultati di una
+                ricerca (testo cercato e metadati dei video, senza dati dell’account) vengono
+                salvati nel database e riusati per chiunque faccia la stessa ricerca: per 24 ore
+                come risultati attuali; dopo, solo se YouTube non si può interrogare, come
+                «Risultati salvati il …» con la loro data, purché siano stati ricevuti o
+                ricontrollati con YouTube negli ultimi 7 giorni (il ricontrollo toglie i video
+                eliminati, privati o non più disponibili in Italia e aggiorna titoli e canali).
+                Vengono cancellati 28 giorni dopo la ricerca, in ogni caso entro 29. Le classifiche
+                YouTube per paese vengono riusate per 2 ore e, se YouTube non risponde, mostrate al
+                massimo fino a 24 ore dopo che YouTube le ha inviate; la pulizia giornaliera le
+                cancella entro il giorno successivo. Per limitare le ricerche giornaliere Solco
+                conta le ricerche YouTube di ogni account o, senza accesso, dell’indirizzo IP della
+                connessione (salvati come hash); la pulizia giornaliera cancella i contatori fermi
+                da 2 giorni.
               </li>
               <li>
                 <strong>Cronologia di ascolto:</strong> con l’accesso, Solco registra i brani che
@@ -132,20 +119,10 @@ export default function PrivacyPage() {
                   : ' Al momento la libreria pubblica dei brani caricati e questa classifica non sono attive: non si registrano nuovi ascolti e non si possono caricare nuovi brani.'}
               </li>
               <li>
-                <strong>Brani consigliati («Potrebbe piacerti»):</strong> i consigli sono calcolati
-                sui server di Solco dai tuoi ascolti su Solco (le voci YouTube servono solo a non
-                riproporti un brano già ascoltato), dai Preferiti, dalle playlist (non quelle
-                importate da Spotify) e dal diario, e non vengono mai mostrati ad altri; puoi
-                spegnerli in Impostazioni («Consigli personalizzati», su ogni dispositivo) e vedrai
-                solo i brani popolari su Solco. «Piace alla community» usa solo conteggi aggregati
-                (brani ascoltati da almeno 3 persone, ricalcolati una volta al giorno), mai i dati
-                di una singola persona. I consigli preparati restano in cache al massimo 2 giorni e
-                vengono cancellati quando cancelli la cronologia; i brani che segni «Non mi
-                interessa» restano salvati (al massimo 300) finché non elimini l’account. Con
-                Premium, al massimo una volta al giorno, i nomi di alcuni artisti che ascolti di più
-                e i tuoi generi preferiti (mai titoli o canali YouTube né dati di Spotify) vengono
-                inviati ad Anthropic (modello Claude) per suggerire brani, che vengono cercati su
-                YouTube solo quando li ascolti.
+                <strong>Brani consigliati («Potrebbe piacerti»):</strong> la funzione non è più
+                attiva e Solco non prepara più consigli. Quelli già preparati vengono cancellati
+                entro 2 giorni, o quando cancelli la cronologia; i brani che avevi segnato «Non mi
+                interessa» restano salvati (al massimo 300) finché non elimini l’account.
               </li>
               <li>
                 <strong>Assistenza automatizzata:</strong> i messaggi della chat di supporto (le
@@ -178,26 +155,24 @@ export default function PrivacyPage() {
             <p>
               I dati account e il diario servono a fornire le funzioni richieste dall’utente; le
               ricerche servono a mostrare risultati di catalogo; le domande alla chat servono a
-              restituire assistenza; cronologia, Preferiti, playlist e diario servono anche a
-              preparare i tuoi brani consigliati, se non li hai spenti in Impostazioni. La base
-              giuridica è l’esecuzione del servizio che hai richiesto (art. 6, par. 1, lett. b del
-              GDPR) per account, Libreria, diario e consigli; il legittimo interesse del titolare
-              (lett. f) per la sicurezza, i limiti d’uso e le statistiche aggregate senza dati
-              personali; il consenso (lett. a) per le funzioni che te lo chiedono espressamente.
+              restituire assistenza. La base giuridica è l’esecuzione del servizio che hai richiesto
+              (art. 6, par. 1, lett. b del GDPR) per account, Libreria e diario; il legittimo
+              interesse del titolare (lett. f) per la sicurezza, i limiti d’uso e le statistiche
+              aggregate senza dati personali; il consenso (lett. a) per le funzioni che te lo
+              chiedono espressamente.
             </p>
           </section>
 
           <section>
             <h2>Destinatari e servizi esterni</h2>
             <p>
-              Il codice usa Better Auth e il database dell’app per account, diario e raccolte, l’API
-              REST Audius quando è configurata la credenziale server-side, YouTube Data API v3 dopo
-              consenso esplicito per la ricerca e il player ufficiale YouTube incorporato per la
-              riproduzione selezionata, Anthropic (Claude) per la chat di assistenza e, come
-              riserva, il proxy AI di Polsia. La query e i metadati richiesti sono ricevuti da
-              YouTube al momento della ricerca; al caricamento del player YouTube può ricevere dal
-              browser dati tecnici e di utilizzo. Solco non estrae o archivia media YouTube. Puoi
-              consultare la{' '}
+              Il codice usa Better Auth e il database dell’app per account, diario e raccolte,
+              YouTube Data API v3 dopo consenso esplicito per la ricerca e il player ufficiale
+              YouTube incorporato per la riproduzione selezionata, Anthropic (Claude) per la chat di
+              assistenza e, come riserva, il proxy AI di Polsia. La query e i metadati richiesti
+              sono ricevuti da YouTube al momento della ricerca; al caricamento del player YouTube
+              può ricevere dal browser dati tecnici e di utilizzo. Solco non estrae o archivia media
+              YouTube. Puoi consultare la{' '}
               <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">
                 Privacy Policy Google
               </a>{' '}
@@ -220,22 +195,6 @@ export default function PrivacyPage() {
                 rel="noreferrer"
               >
                 Norme per gli sviluppatori YouTube
-              </a>
-              . Per Audius consulta i{' '}
-              <a href="https://audius.co/documents/TermsOfUse.pdf" target="_blank" rel="noreferrer">
-                Termini di utilizzo Audius
-              </a>{' '}
-              e la{' '}
-              <a href="https://docs.audius.co/api/" target="_blank" rel="noreferrer">
-                documentazione API REST Audius
-              </a>{' '}
-              e l’
-              <a
-                href="https://audius.co/documents/PrivacyPolicy.pdf"
-                target="_blank"
-                rel="noreferrer"
-              >
-                informativa privacy Audius
               </a>
               . I pagamenti dei piani Premium avvengono sulle pagine sicure di Stripe o di PayPal:
               Solco riceve solo la conferma del pagamento e l’identificativo dell’abbonamento, mai i
@@ -260,26 +219,16 @@ export default function PrivacyPage() {
             <p>
               Ricerca con l’AI (inclusa in Premium): la descrizione che scrivi viene inviata ad
               Anthropic (modello Claude) tramite la sua API per preparare le ricerche. Le ricerche
-              risultanti vengono poi eseguite sulle fonti di Solco: YouTube (Google), Audius,
-              Jamendo, Radio Browser e la ricerca podcast di Apple (iTunes). Non inviamo ad
-              Anthropic il tuo nome, la tua email o altri dati dell’account. Il piano preparato (le
-              ricerche e la frase di presentazione) resta salvato nel database di Solco per al
-              massimo 7 giorni, legato al tuo account e cancellato insieme all’account; solo i piani
-              degli esempi già pronti sono condivisi tra gli utenti. Consulta l’
+              risultanti vengono poi eseguite sulle fonti di Solco: YouTube (Google), Jamendo, Radio
+              Browser e la ricerca podcast di Apple (iTunes). Non inviamo ad Anthropic il tuo nome,
+              la tua email o altri dati dell’account. Il piano preparato (le ricerche e la frase di
+              presentazione) resta salvato nel database di Solco per al massimo 7 giorni, legato al
+              tuo account e cancellato insieme all’account; solo i piani degli esempi già pronti
+              sono condivisi tra gli utenti. Consulta l’
               <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noreferrer">
                 informativa privacy di Anthropic
               </a>
               .
-            </p>
-            <p>
-              Crea playlist con l’AI (inclusa in Premium): quando chiedi una proposta all’AI, la
-              descrizione che scrivi, oppure l’artista o il brano di partenza, l’atmosfera scelta e
-              i titoli dei brani già nella bozza vengono inviati ad Anthropic (modello Claude)
-              tramite la sua API per proporre altri brani. Non inviamo il tuo nome, la tua email o
-              altri dati dell’account. Solco non conserva la richiesta né la risposta: la bozza
-              resta solo nel tuo browser (nella scheda aperta) finché non la salvi come playlist
-              nella Libreria, dove resta finché non la elimini o elimini l’account. I brani proposti
-              dall’AI vengono cercati su YouTube solo quando li ascolti.
             </p>
             <p>
               Spotify: dalla Libreria puoi collegare il tuo account Spotify per trasferire in Solco

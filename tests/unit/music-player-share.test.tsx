@@ -1,6 +1,6 @@
-// @polsia:user-owned — "Condividi" nel player: per un brano Audius il link porta il suo id (au) e
-// l'immagine allegata al menu del telefono è la scheda ?au=<id>; per un video YouTube nessun id e
-// la scheda ?t=…&a=… dello stesso brano. "Sfida un amico": il quiz /quiz del brano (solo con
+// @polsia:user-owned — "Condividi" nel player: il link porta titolo e artista (mai un id di una
+// fonte) e l'immagine allegata al menu del telefono è la scheda ?t=…&a=… dello stesso brano, per
+// un brano audio come per un video YouTube. "Sfida un amico": il quiz /quiz del brano (solo con
 // titolo e artista), con la domanda nel testo e mai la risposta.
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -19,15 +19,15 @@ import {
 import { searchParamsRecord } from '@/lib/business/social-share';
 import { songQuizFromParams } from '@/lib/business/song-quiz';
 
-const audius: MusicPlayerTrack = {
-  qualifiedId: 'audius:J7Xb000',
+const song: MusicPlayerTrack = {
+  qualifiedId: 'jamendo:7000',
   title: 'Luci basse',
-  artistName: 'Artista Audius',
+  artistName: 'Artista Indipendente',
   artworkUrl: null,
-  sourceLabel: 'Audius',
+  sourceLabel: 'Jamendo',
   sourceUrl: null,
   durationSeconds: 201,
-  playbackMode: 'audius',
+  playbackMode: 'jamendo',
 };
 
 const video = videoToTrack({
@@ -88,7 +88,7 @@ async function openMenu(ariaLabel: string) {
 
 async function openShareMenu(track: MusicPlayerTrack) {
   await openFullPlayer(track);
-  await openMenu(`Condividi ${track === audius ? 'Luci basse' : 'Canzone Finta'}`);
+  await openMenu(`Condividi ${track === song ? 'Luci basse' : 'Canzone Finta'}`);
 }
 
 /** Il link di Telegram del menu aperto. */
@@ -162,17 +162,20 @@ afterEach(async () => {
 });
 
 describe('player: "Condividi"', () => {
-  it('brano Audius: link con au=<id> e scheda ?au=<id>', async () => {
-    await openShareMenu(audius);
+  it('brano audio: link con titolo e artista, nessun id di una fonte, scheda ?t=…&a=…', async () => {
+    await openShareMenu(song);
     const link = new URL(sharedLink());
     expect(link.pathname).toBe('/search');
-    expect(link.searchParams.get('au')).toBe('J7Xb000');
+    expect(link.searchParams.has('au')).toBe(false);
     expect(link.searchParams.get('t')).toBe('Luci basse');
+    expect(link.searchParams.get('a')).toBe('Artista Indipendente');
     expect(link.searchParams.has('img')).toBe(false);
-    expect(imageRequests()).toEqual(['/search/anteprima.jpg?au=J7Xb000']);
+    expect(imageRequests()).toEqual([
+      '/search/anteprima.jpg?t=Luci%20basse&a=Artista%20Indipendente',
+    ]);
   });
 
-  it('video YouTube: nessun id Audius, scheda ?t=…&a=… dello stesso brano', async () => {
+  it('video YouTube: scheda ?t=…&a=… dello stesso brano', async () => {
     await openShareMenu(video);
     const link = new URL(sharedLink());
     expect(link.searchParams.has('au')).toBe(false);
@@ -183,27 +186,26 @@ describe('player: "Condividi"', () => {
 });
 
 describe('player: "Sfida un amico"', () => {
-  it('brano Audius: quiz /quiz con il codice e au=<id>, scheda ?au=<id>, nessuna risposta', async () => {
-    await openFullPlayer(audius);
+  it('brano audio: quiz /quiz con il solo codice, scheda ?t=<titolo>, nessuna risposta', async () => {
+    await openFullPlayer(song);
     await openMenu('Sfida un amico: chi interpreta Luci basse?');
     const link = new URL(sharedLink());
     expect(link.pathname).toBe('/quiz');
-    expect([...link.searchParams.keys()]).toEqual(['c', 'au']);
+    expect([...link.searchParams.keys()]).toEqual(['c']);
     expect(songQuizFromParams(searchParamsRecord(link.searchParams))).toEqual({
       title: 'Luci basse',
-      artist: 'Artista Audius',
-      audiusId: 'J7Xb000',
+      artist: 'Artista Indipendente',
     });
     expect(telegramParams().get('text')).toBe(
       'Sai chi interpreta «Luci basse»? Gira la carta su Solco.',
     );
     for (const anchor of document.querySelectorAll<HTMLAnchorElement>('[role="menu"] a')) {
-      expect(decodeURIComponent(anchor.href)).not.toContain('Artista Audius');
+      expect(decodeURIComponent(anchor.href)).not.toContain('Artista Indipendente');
     }
-    expect(imageRequests()).toEqual(['/quiz/anteprima.jpg?au=J7Xb000']);
+    expect(imageRequests()).toEqual(['/quiz/anteprima.jpg?t=Luci%20basse']);
   });
 
-  it('video YouTube: quiz senza id Audius, scheda ?t=<titolo> senza l’artista', async () => {
+  it('video YouTube: quiz con il solo codice, scheda ?t=<titolo> senza l’artista', async () => {
     await openFullPlayer(video);
     await openMenu('Sfida un amico: chi interpreta Canzone Finta?');
     const link = new URL(sharedLink());
@@ -211,7 +213,6 @@ describe('player: "Sfida un amico"', () => {
     expect(songQuizFromParams(searchParamsRecord(link.searchParams))).toEqual({
       title: 'Canzone Finta',
       artist: 'Artista Finto',
-      audiusId: null,
     });
     expect(imageRequests()).toEqual(['/quiz/anteprima.jpg?t=Canzone%20Finta']);
   });
@@ -233,9 +234,9 @@ describe('player: "Sfida un amico"', () => {
     },
   );
 
-  it('brano Audius «Artista - Titolo»: la domanda senza la parte con l’artista', async () => {
+  it('brano «Artista - Titolo»: la domanda senza la parte con l’artista', async () => {
     await openFullPlayer({
-      ...audius,
+      ...song,
       title: 'Skrillex - Bangarang (feat. Sirah)',
       artistName: 'Skrillex',
     });
@@ -249,7 +250,7 @@ describe('player: "Sfida un amico"', () => {
   });
 
   it('brano senza artista: "Condividi" sì, "Sfida un amico" no', async () => {
-    await openFullPlayer({ ...audius, artistName: '' });
+    await openFullPlayer({ ...song, artistName: '' });
     expect(document.querySelector('button[aria-label="Condividi Luci basse"]')).not.toBeNull();
     expect(document.querySelector('button[aria-label^="Sfida un amico"]')).toBeNull();
   });

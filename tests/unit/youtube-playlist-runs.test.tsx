@@ -119,14 +119,14 @@ const one = video('a', 'Video uno');
 const two = video('b', 'Video due');
 const three = video('c', 'Video tre');
 const four = video('f', 'Video quattro');
-const audius: MusicPlayerTrack = {
-  qualifiedId: 'audius:track-a',
+const audioTrack: MusicPlayerTrack = {
+  qualifiedId: 'jamendo:4242',
   title: 'Alba',
   artistName: 'Artista Uno',
-  sourceLabel: 'Audius',
-  sourceUrl: 'https://audius.co/artistauno/alba',
+  sourceLabel: 'Jamendo',
+  sourceUrl: 'https://www.jamendo.com/track/4242',
   durationSeconds: 200,
-  playbackMode: 'audius',
+  playbackMode: 'jamendo',
 };
 const song: MusicPlayerTrack = {
   qualifiedId: `song:${'d'.repeat(32)}`,
@@ -137,7 +137,7 @@ const song: MusicPlayerTrack = {
   playbackMode: 'song',
 };
 const queues: Record<string, MusicPlayerTrack[]> = {
-  'Avvia sequenza': [one, two, three, audius],
+  'Avvia sequenza': [one, two, three, audioTrack],
   'Avvia con brano importato': [one, two, song, four],
   'Avvia solo video': [one, two, three],
 };
@@ -250,8 +250,8 @@ beforeEach(() => {
                   thumbnailUrl: null,
                 },
               }
-            : path.includes('source-status')
-              ? { sources: [{ id: 'audius', active: true }] }
+            : path.startsWith('/api/music/background-sources')
+              ? { featured: { status: 'empty', tracks: [], configured: true } }
               : {};
       return new Response(JSON.stringify(body));
     }),
@@ -296,7 +296,7 @@ describe('player condiviso: sequenze di video YouTube come playlist', () => {
     // The visible official player, created on the chosen video.
     expect(player.options.videoId).toBe(id('a'));
     expect(container.querySelector('[data-youtube-official-frame]')).not.toBeNull();
-    // The Audius item after the third video ends the run.
+    // The audio track after the third video ends the run.
     expect(player.loadPlaylist).toHaveBeenCalledTimes(1);
     expect(player.loadPlaylist).toHaveBeenCalledWith([id('a'), id('b'), id('c')], 0, 0);
     expect(player.loadVideoById).not.toHaveBeenCalled();
@@ -368,7 +368,7 @@ describe('player condiviso: sequenze di video YouTube come playlist', () => {
     expect(player.loadVideoById).not.toHaveBeenCalled();
   });
 
-  it('la fine dell’ultimo video della sequenza passa al brano Audius successivo', async () => {
+  it('la fine dell’ultimo video della sequenza passa al brano audio successivo', async () => {
     const container = await mountPlayer();
     const player = await startQueue(container, 'Avvia sequenza');
     await player.state(PLAYING);
@@ -386,7 +386,7 @@ describe('player condiviso: sequenze di video YouTube come playlist', () => {
     await act(flush);
     expect(now(container)).toBe('3|Alba');
     expect(container.querySelector('audio')?.getAttribute('src')).toBe(
-      '/api/music/audius/tracks/track-a/stream',
+      '/api/music/jamendo/4242/stream',
     );
     expect(player.pauseVideo).toHaveBeenCalled();
     // The official player goes away with the last video of the queue.
@@ -444,7 +444,7 @@ describe('player condiviso: sequenze di video YouTube come playlist', () => {
     const notice = container.querySelector<HTMLElement>('[data-background-switch-notice]');
     expect(notice?.textContent).toContain(NOTICE);
     expect(notice?.closest('[data-youtube-official-frame]')).not.toBeNull();
-    expect(button(container, 'Continua in background con Audius')).toBeTruthy();
+    expect(button(container, 'Continua in background solo audio')).toBeTruthy();
     // Resuming is the listener's choice: nothing started by itself.
     expect(player.playVideo).not.toHaveBeenCalled();
   });
@@ -503,7 +503,7 @@ describe('player condiviso: sequenze di video YouTube come playlist', () => {
     await setHidden(false);
     const notice = container.querySelector<HTMLElement>('[data-background-switch-notice]');
     expect(notice?.textContent).toContain(NOTICE);
-    expect(button(container, 'Continua in background con Audius')).toBeTruthy();
+    expect(button(container, 'Continua in background solo audio')).toBeTruthy();
   });
 
   it('un video della sequenza preparato ma non avviato (CUED) lascia il tasto play attivo', async () => {
@@ -553,7 +553,7 @@ describe('player condiviso: sequenze di video YouTube come playlist', () => {
 
   it('“successivo” dalla schermata di blocco non avvia video: riparte al ritorno nella playlist', async () => {
     const container = await mountPlayer();
-    // Only videos: with an Audius item later in the queue, a hidden "next" would pick that one.
+    // Only videos: with an audio track later in the queue, a hidden "next" would pick that one.
     const player = await startQueue(container, 'Avvia solo video');
     await player.state(PLAYING);
     await setHidden(true);

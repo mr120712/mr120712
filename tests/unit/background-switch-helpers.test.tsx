@@ -8,9 +8,8 @@ import {
   youtubeWatchUrl,
 } from '@/lib/music/background-switch';
 import {
-  failureLink,
   failureMessage,
-  LICENSE_NOT_ALLOWED_MESSAGE,
+  REMOVED_SOURCE_MESSAGE,
   showsFreePlayCounter,
 } from '@/lib/music/player-messages';
 
@@ -18,7 +17,8 @@ function denied(reason: string, extra: Record<string, unknown> = {}) {
   return new Error(reason, { cause: { allowed: false, reason, ...extra } });
 }
 
-const audius = { playbackMode: 'audius', sourceUrl: 'https://audius.co/artista/brano' };
+// Un brano salvato in passato da una fonte rimossa (non più riproducibile).
+const removed = { playbackMode: 'audius' };
 
 describe('avviso al ritorno: solo dopo una pausa dovuta alla pagina nascosta', () => {
   it('mostra l’avviso per il video fermato, se è ancora quello corrente', () => {
@@ -56,21 +56,13 @@ describe('avviso al ritorno: solo dopo una pausa dovuta alla pagina nascosta', (
 });
 
 describe('messaggi di errore del player', () => {
-  it('licenza non consentita: si ascolta solo su Audius, con il link al brano', () => {
-    const message = failureMessage(denied('license_not_allowed'), audius);
-    expect(message).toBe(
-      "L'artista ha scelto una licenza diversa: questo brano si ascolta solo su Audius.",
-    );
-    expect(message).toBe(LICENSE_NOT_ALLOWED_MESSAGE);
-    expect(failureLink(message, audius)).toEqual({
-      href: 'https://audius.co/artista/brano',
-      label: 'Ascolta su Audius',
-    });
-    // No link without a safe Audius page, or for other messages.
-    expect(failureLink(message, { ...audius, sourceUrl: null })).toBeNull();
-    expect(failureLink(message, { ...audius, sourceUrl: 'javascript:alert(1)' })).toBeNull();
-    expect(failureLink(message, { ...audius, sourceUrl: 'https://evil.example/x' })).toBeNull();
-    expect(failureLink('Altro errore', audius)).toBeNull();
+  it('fonte rimossa: un messaggio chiaro e neutro, mai il nome della fonte', () => {
+    expect(REMOVED_SOURCE_MESSAGE).toBe('Questo brano non è più disponibile su Solco.');
+    for (const error of [denied('license_not_allowed'), denied('not_streamable'), null]) {
+      const message = failureMessage(error, removed);
+      expect(message).toBe('Questo brano non è disponibile al momento.');
+      expect(message).not.toMatch(/audius/i);
+    }
   });
 
   it('Jamendo è spento: messaggio neutro, nessuna promessa Premium', () => {
@@ -80,27 +72,23 @@ describe('messaggi di errore del player', () => {
       expect(message).toBe('Questo brano non è disponibile al momento.');
       expect(message).not.toMatch(/Premium|Jamendo/);
     }
-    expect(failureMessage(denied('premium_required'), audius)).not.toMatch(/Premium|Jamendo/);
+    expect(failureMessage(denied('premium_required'), removed)).not.toMatch(/Premium|Jamendo/);
   });
 
   it('mantiene i messaggi esistenti per gli altri motivi', () => {
-    expect(failureMessage(denied('pro_required'), audius)).toContain('Solco Pro');
-    expect(failureMessage(denied('not_streamable'), audius)).toBe(
-      'Audius non autorizza lo streaming di questo brano.',
-    );
-    expect(failureMessage(denied('rate_limited', { retryAfterSeconds: 12 }), audius)).toContain(
-      '12 secondi',
-    );
     expect(failureMessage(null, { playbackMode: 'radio' })).toContain('stazione radio');
     expect(failureMessage(null, { playbackMode: 'podcast' })).toContain('episodio');
-    expect(failureMessage(new Error('rete'), audius)).toContain('Nessun audio');
+    expect(failureMessage(null, { playbackMode: 'upload' })).toContain('Il file di questo brano');
+    expect(failureMessage(new Error('rete'), { playbackMode: 'jamendo' })).toBe(
+      'Questo brano non è disponibile al momento.',
+    );
   });
 });
 
 describe('contatore "Ascolti gratuiti": solo per le fonti che lo usano', () => {
-  it('Audius e podcast sì; radio e YouTube no', () => {
-    expect(showsFreePlayCounter('audius')).toBe(true);
-    expect(showsFreePlayCounter('solco')).toBe(true);
+  it('podcast sì; radio, YouTube e le fonti rimosse no', () => {
+    expect(showsFreePlayCounter('audius')).toBe(false);
+    expect(showsFreePlayCounter('solco')).toBe(false);
     expect(showsFreePlayCounter('podcast')).toBe(true);
     expect(showsFreePlayCounter('radio')).toBe(false);
     expect(showsFreePlayCounter('youtube')).toBe(false);
@@ -109,13 +97,13 @@ describe('contatore "Ascolti gratuiti": solo per le fonti che lo usano', () => {
     expect(showsFreePlayCounter(undefined)).toBe(false);
   });
 
-  it('audio.com e brani in evidenza sì (decide l’id); gli upload pubblici, con lo stesso stream, no', () => {
-    expect(showsFreePlayCounter('upload', 'audiocom:111')).toBe(true);
+  it('brani in evidenza sì (decide l’id); gli upload pubblici, con lo stesso stream, no', () => {
     expect(showsFreePlayCounter('upload', `upload:${'c'.repeat(25)}`)).toBe(false);
     // Brano in evidenza della Home: ha il suo conteggio Free (30 avvii al mese).
     expect(showsFreePlayCounter('upload', 'upload:Pop/A - B.mp3')).toBe(true);
+    // Id storici di audio.com (fonte rimossa): nessun contatore.
     expect(showsFreePlayCounter('upload', 'upload:audiocom~111')).toBe(false);
-    expect(showsFreePlayCounter('upload', 'audiocom:not-a-number')).toBe(false);
+    expect(showsFreePlayCounter('upload', 'audiocom:111')).toBe(false);
     expect(showsFreePlayCounter('upload')).toBe(false);
   });
 });

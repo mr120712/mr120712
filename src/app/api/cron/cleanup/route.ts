@@ -10,8 +10,8 @@
 // della scheda Visitatori (impronte giornaliere, nessun dato personale) oltre 90 giorni.
 // Infine le trascrizioni IA dei testi conservate cifrate e non usate da 180 giorni (a lotti
 // limitati; se la loro pulizia fallisce si riprova il giorno dopo, senza fermare le altre) e i
-// consigli personali in cache («Potrebbe piacerti») più vecchi di 2 giorni; poi ricalcola la
-// classifica aggregata «Piace alla community» (solo conteggi, mai chi ha ascoltato).
+// consigli personali rimasti in cache («Potrebbe piacerti», funzione rimossa) più vecchi di 2
+// giorni.
 // A fine lavoro salva il battito 'cleanup', letto dal controllo "Pulizia giornaliera".
 // Vercel invia "Authorization: Bearer <CRON_SECRET>"; senza segreto valido risponde 401.
 import 'server-only';
@@ -22,10 +22,7 @@ import { prisma } from '@/lib/db';
 import { CLEANUP_HEARTBEAT } from '@/lib/monitoring/checks.server';
 import { recordHeartbeat } from '@/lib/monitoring/monitor.server';
 import { expireYouTubeCollectionMetadata } from '@/lib/music/collections.server';
-import {
-  purgeStaleRecommendations,
-  refreshRecommendationCommunity,
-} from '@/lib/music/recommendations-cache.server';
+import { purgeStaleRecommendations } from '@/lib/music/recommendations-cache.server';
 import { FOUND_TTL_MS } from '@/lib/music/song-resolve.server';
 import { purgeStaleTranscriptions } from '@/lib/music/transcription-cache.server';
 import { deleteOldYouTubeQuotaUsage } from '@/lib/music/youtube-budget.server';
@@ -113,14 +110,12 @@ export async function GET(request: Request) {
     }),
     // Trascrizioni cifrate non riusate da 180 giorni: al massimo un lotto per esecuzione, mai throw.
     purgeStaleTranscriptions(now),
-    // Consigli personali in cache oltre 2 giorni: mai throw (come le trascrizioni).
+    // Consigli personali rimasti in cache oltre 2 giorni: mai throw (come le trascrizioni).
     purgeStaleRecommendations(now),
     // Visite della scheda Visitatori (impronte giornaliere, nessun dato personale) oltre 90 giorni.
     prisma.siteVisit.deleteMany({
       where: { createdAt: { lt: new Date(now.getTime() - SITE_VISIT_MAX_AGE_MS) } },
     }),
-    // Classifica «Piace alla community» (conteggi aggregati) letta dai consigli: mai throw.
-    refreshRecommendationCommunity(now),
   ]);
   // Primi ascolti attribuiti alle campagne, stessa conservazione delle visite: mai throw.
   try {

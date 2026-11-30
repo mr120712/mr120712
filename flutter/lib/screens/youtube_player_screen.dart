@@ -37,7 +37,7 @@ class _YouTubePlayerScreenState extends ConsumerState<YouTubePlayerScreen> {
         strictRelatedVideos: true,
       ),
     );
-    // Quando parte YouTube, metti in pausa il lettore audio (Audius/radio/podcast).
+    // Quando parte YouTube, metti in pausa il lettore audio (brani in evidenza/radio/podcast).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(playerProvider)?.player.pause();
     });

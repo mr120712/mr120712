@@ -14,7 +14,6 @@ vi.mock('@/lib/features', () => ({ publicUploadsEnabled: () => state.featureOn }
 vi.mock('@/components/custom/site-nav', () => ({ AppTopBar: () => null }));
 vi.mock('@/components/custom/install-app-banner', () => ({ InstallAppBanner: () => null }));
 vi.mock('@/components/custom/music/ai-search-shortcut', () => ({ AiSearchShortcut: () => null }));
-vi.mock('@/components/custom/music/audius-section', () => ({ AudiusSection: () => null }));
 vi.mock('@/components/custom/music/jamendo-section', () => ({ JamendoSection: () => null }));
 vi.mock('@/components/custom/music/home-tracks-section', () => ({ HomeTracksSection: () => null }));
 vi.mock('@/components/custom/music/live-music-search', () => ({ LiveMusicSearch: () => null }));

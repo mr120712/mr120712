@@ -9,7 +9,6 @@
 import { Pause, Play } from 'lucide-react';
 import Link from 'next/link';
 import { useId, useMemo } from 'react';
-import { AudiusLicenseNotice } from '@/components/custom/music/audius-license-notice';
 import {
   collectionItemToTrack,
   collectionQueue,
@@ -121,22 +120,6 @@ function TrackRow({
           </Link>
           {otherCollections(track.otherCollectionCount)}
         </span>
-        {track.source === 'audius' && track.creatorName && track.sourceUrl ? (
-          // Licenza OML §1.5 come nella Libreria e nelle altre righe Audius della ricerca: copyright
-          // («© <artista>»), link alla licenza e al brano. Un brano Audius non suona senza
-          // attribuzione; si salvano solo brani OML e lo stream ricontrolla la licenza a ogni ascolto.
-          <AudiusLicenseNotice
-            track={{
-              license: null,
-              copyrightNotice: null,
-              licensorName: track.creatorName,
-              attributionRemovalRequested: false,
-              title: track.title,
-              trackUrl: track.sourceUrl,
-            }}
-            showTrackLink
-          />
-        ) : null}
       </div>
       <div className={discover.rowActions}>
         {playable ? (

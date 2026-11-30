@@ -209,7 +209,7 @@ describe('menu, sitemap e llms.txt con la libreria spenta', () => {
     const item = enabledItems.find((entry) => entry.href === '/pubblica');
     expect(item).toEqual({ label: 'Pubblica', href: '/pubblica', group: 'primary', order: 3 });
     const hrefs = enabledItems.map((entry) => entry.href);
-    expect(hrefs.indexOf('/pubblica')).toBe(hrefs.indexOf('/classici') + 1);
+    expect(hrefs.indexOf('/pubblica')).toBe(hrefs.indexOf('/statistiche') + 1);
     expect(enabledItems).toHaveLength(navItems.length + 1);
   });
 });

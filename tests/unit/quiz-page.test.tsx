@@ -83,9 +83,7 @@ describe('metadati di /quiz', () => {
   });
 
   it('og:url: il percorso canonico del quiz, lo stesso della paginetta in modalità attacco', async () => {
-    const link = String(
-      songQuizUrl({ title: 'Luci basse', artist: 'Artista Audius', audiusId: TRACK_ID }, BASE),
-    );
+    const link = String(songQuizUrl({ title: 'Luci basse', artist: 'Artista Uno' }, BASE));
     // Parametri in più (es. fbclid) non entrano nell'og:url.
     const metadata = await metadataFor({ ...paramsOf(link), fbclid: 'abc' });
     const url = (metadata.openGraph as { url?: string } | undefined)?.url;
@@ -96,16 +94,15 @@ describe('metadati di /quiz', () => {
     expect(linkPreviewFor(new URL(`${BASE}/quiz?c=rotto`), BASE).url).toBe(`${BASE}/quiz`);
   });
 
-  it('brano Audius: l’immagine porta solo l’id', async () => {
-    const link = songQuizUrl(
-      { title: 'Luci basse', artist: 'Artista Audius', audiusId: TRACK_ID },
-      BASE,
-    );
-    const metadata = await metadataFor(paramsOf(link));
+  it('vecchio link con &au=<id> (fonte rimossa): stesso quiz, l’id non entra in og:url né nell’immagine', async () => {
+    const link = String(songQuizUrl({ title: 'Luci basse', artist: 'Artista Uno' }, BASE));
+    const metadata = await metadataFor({ ...paramsOf(link), au: TRACK_ID });
+    expect((metadata.openGraph as { url?: string } | undefined)?.url).toBe(link.slice(BASE.length));
     expect(JSON.stringify(metadata.openGraph)).toContain(
-      JSON.stringify(`/quiz/anteprima.jpg?au=${TRACK_ID}`),
+      JSON.stringify('/quiz/anteprima.jpg?t=Luci%20basse'),
     );
-    expect(JSON.stringify(metadata)).not.toContain('Artista Audius');
+    expect(JSON.stringify(metadata)).not.toContain(TRACK_ID);
+    expect(JSON.stringify(metadata)).not.toContain('Artista Uno');
   });
 
   it('link senza un quiz valido: i metadati generici del quiz', async () => {
@@ -122,15 +119,15 @@ describe('metadati di /quiz', () => {
   });
 
   it('l’immagine allegata da «Sfida un amico» è identica all’og:image della pagina', async () => {
-    const cases: Array<[string, string, string | null]> = [
-      ['Albachiara', 'Vasco Rossi', null],
-      ['Luci basse', 'Artista Audius', TRACK_ID],
-      ['  Help!  (Remastered) ', 'The   Beatles', null],
-      [`${'Ж'.repeat(119)}😀😀`, 'Ω'.repeat(90), null],
-      ['Brano www.evil.example', 'Artista', null],
+    const cases: Array<[string, string]> = [
+      ['Albachiara', 'Vasco Rossi'],
+      ['Luci basse', 'Artista Uno'],
+      ['  Help!  (Remastered) ', 'The   Beatles'],
+      [`${'Ж'.repeat(119)}😀😀`, 'Ω'.repeat(90)],
+      ['Brano www.evil.example', 'Artista'],
     ];
-    for (const [title, artist, audiusId] of cases) {
-      const link = songQuizUrl({ title, artist, audiusId }, BASE);
+    for (const [title, artist] of cases) {
+      const link = songQuizUrl({ title, artist }, BASE);
       const metadata = await metadataFor(paramsOf(link));
       const images = (metadata.openGraph as { images?: Array<{ url: string }> } | undefined)
         ?.images;
@@ -161,17 +158,14 @@ describe('la carta del quiz', () => {
   });
 
   it('sul retro: «Ascolta su Solco», link diretti ai social senza JavaScript, «Crea la tua sfida»', async () => {
-    const link = songQuizUrl(
-      { title: 'Luci basse', artist: 'Artista Audius', audiusId: TRACK_ID },
-      BASE,
-    );
+    const link = songQuizUrl({ title: 'Luci basse', artist: 'Artista Uno' }, BASE);
     const { doc, html } = await renderPage(paramsOf(link));
     const back = doc.querySelector('details > summary + *');
     const anchors = [...(back?.querySelectorAll('a') ?? [])];
     const listen = anchors.find((anchor) => anchor.textContent?.includes('Ascolta su Solco'));
     const own = anchors.find((anchor) => anchor.textContent?.includes('Crea la tua sfida'));
-    // La ricerca del brano su questo stesso sito (percorso relativo), con il suo id Audius.
-    const search = new URL(songShareUrl('Luci basse', 'Artista Audius', BASE, TRACK_ID));
+    // La ricerca del brano su questo stesso sito (percorso relativo).
+    const search = new URL(songShareUrl('Luci basse', 'Artista Uno', BASE));
     expect(listen?.getAttribute('href')).toBe(`${search.pathname}${search.search}`);
     expect(listen?.getAttribute('href')?.startsWith('/search?q=')).toBe(true);
     // «Crea la tua sfida» apre il mazzo dei tuoi ascolti, l'unico con «Sfida un amico».
@@ -189,7 +183,7 @@ describe('la carta del quiz', () => {
     expect(telegram.searchParams.get('text')).toBe(
       'Sai chi interpreta «Luci basse»? Gira la carta su Solco.',
     );
-    for (const href of social) expect(decodeURIComponent(href)).not.toContain('Artista Audius');
+    for (const href of social) expect(decodeURIComponent(href)).not.toContain('Artista Uno');
   });
 
   it('con JavaScript: «Sfida un amico» compare dopo l’idratazione, senza errori', async () => {

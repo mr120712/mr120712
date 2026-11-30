@@ -120,6 +120,8 @@ export type JamendoListResponse = z.infer<typeof JamendoListResponseSchema>;
 
 // ---------- Libreria ----------
 export const PlaybackModeSchema = z.enum([
+  // 'audius' e 'solco' (e gli id `audius:<id>` qui sotto): solo ascolti salvati in passato da una
+  // fonte rimossa, ancora elencati in cronologia ma non più riproducibili.
   'audius',
   'solco',
   'radio',

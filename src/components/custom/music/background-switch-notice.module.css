@@ -190,7 +190,7 @@
     height: 16px;
   }
 
-  /* "Continua con Audius" / "Riprendi": the full label stays the accessible name. */
+  /* "Continua in background" / "Riprendi": the full label stays the accessible name. */
   .inDock .longLabel {
     position: absolute;
     width: 1px;

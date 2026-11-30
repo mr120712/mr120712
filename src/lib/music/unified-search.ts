@@ -1,26 +1,20 @@
 // @polsia:user-owned — fusione, ordinamento e deduplica dell'elenco misto della ricerca unificata.
 // Funzioni pure (nessun accesso a rete o DB): la route interroga ogni fonte con le funzioni già
 // esistenti e passa qui i risultati per costruire l'unico elenco ordinato. Testabili da sole.
-import type { AudioComTrack } from '@/lib/contracts/audiocom';
 import type { HomeTrack } from '@/lib/contracts/home-tracks';
 import type { Podcast, RadioStation } from '@/lib/contracts/library';
-import type { AudiusTrackSearchResult, YouTubeVideoSearchResult } from '@/lib/contracts/music';
+import type { YouTubeVideoSearchResult } from '@/lib/contracts/music';
 import { UNIFIED_RANKED_LIMIT, type UnifiedResult } from '@/lib/contracts/unified-search';
-import { isAudioComPlayable } from '@/lib/music/audiocom-license';
 
 /**
  * Priorità della fonte: spareggio quando due voci hanno la stessa rilevanza. Prima il catalogo di
- * Solco (brani in evidenza con diritti dichiarati), poi Audius riproducibile, poi i brani di
- * audio.com riproducibili in Solco (licenza CC ammessa), YouTube, i brani di audio.com che si
- * ascoltano solo nel player ufficiale di audio.com, radio e podcast. Resta sotto 10: il punteggio
- * composito è rilevanza * 10 + priorità (l'ordine relativo delle fonti di prima non cambia).
+ * Solco (brani in evidenza con diritti dichiarati), poi YouTube, radio e
+ * podcast. Resta sotto 10: il punteggio composito è rilevanza * 10 + priorità (l'ordine relativo
+ * delle fonti di prima non cambia).
  */
 const SOURCE_PRIORITY = {
   featured: 6,
-  audius: 5,
-  audiocomPlayable: 4,
   youtube: 3,
-  audiocomEmbed: 2,
   radio: 1,
   podcast: 0,
 } as const;
@@ -137,38 +131,21 @@ export function songTokens(value: string): string[] {
 }
 
 /**
- * Stesso brano su Audius e YouTube: ogni token significativo di "titolo + artista" Audius compare
- * nel "titolo + canale" YouTube (i titoli YouTube spesso contengono artista e titolo insieme).
- * Serve almeno 2 token Audius, per non fondere brani dal titolo troppo generico.
+ * Stesso brano in catalogo e su YouTube: ogni token significativo di "titolo + artista" del brano
+ * compare nel "titolo + canale" YouTube (i titoli YouTube spesso contengono artista e titolo
+ * insieme). Serve almeno 2 token del brano, per non fondere brani dal titolo troppo generico.
  */
 export function isSameSong(
-  audius: { title: string; artist: string },
+  song: { title: string; artist: string },
   youtube: { title: string; channelTitle: string },
 ): boolean {
-  const audiusTokens = new Set([...songTokens(audius.title), ...songTokens(audius.artist)]);
-  if (audiusTokens.size < 2) return false;
+  const wanted = new Set([...songTokens(song.title), ...songTokens(song.artist)]);
+  if (wanted.size < 2) return false;
   const youtubeTokens = new Set([
     ...songTokens(youtube.title),
     ...songTokens(youtube.channelTitle),
   ]);
-  for (const token of audiusTokens) if (!youtubeTokens.has(token)) return false;
-  return true;
-}
-
-/**
- * Stesso brano fra un brano in evidenza e un brano Audius: entrambi hanno titolo e artista puliti
- * (niente "Official Video" o nome del canale), quindi i token significativi devono coincidere in
- * tutte e due le direzioni. Servono almeno 2 token, come per Audius/YouTube.
- */
-export function isSameRecording(
-  left: { title: string; artist: string },
-  right: { title: string; artist: string },
-): boolean {
-  const leftTokens = new Set([...songTokens(left.title), ...songTokens(left.artist)]);
-  if (leftTokens.size < 2) return false;
-  const rightTokens = new Set([...songTokens(right.title), ...songTokens(right.artist)]);
-  if (rightTokens.size !== leftTokens.size) return false;
-  for (const token of leftTokens) if (!rightTokens.has(token)) return false;
+  for (const token of wanted) if (!youtubeTokens.has(token)) return false;
   return true;
 }
 
@@ -176,9 +153,6 @@ export type UnifiedRankInput = {
   query: string;
   /** Brani in evidenza già filtrati per diritti dichiarati (assenti per chi non li chiede). */
   featuredTracks?: readonly HomeTrack[];
-  audiusTracks: readonly AudiusTrackSearchResult[];
-  /** Brani di audio.com (assenti per chi non li chiede). */
-  audiocomTracks?: readonly AudioComTrack[];
   youtubeVideos: readonly YouTubeVideoSearchResult[];
   stations: readonly RadioStation[];
   podcasts: readonly Podcast[];
@@ -189,12 +163,8 @@ export type UnifiedRankInput = {
  * Costruisce l'elenco misto: deduplica i brani presenti in più fonti, assegna la rilevanza, ordina
  * per rilevanza e poi per priorità di fonte (ordine originale come ultimo spareggio, così l'ordine
  * interno di ciascuna fonte è preservato). Deduplica, dalla fonte più importante:
- * - un brano in evidenza resta e porta come alternativa lo stesso brano su YouTube; lo stesso
- *   brano su Audius non compare una seconda volta (solo se il brano in evidenza ha un artista);
- * - un brano Audius resta e porta il video come alternativa; il video non compare una seconda volta;
- * - un brano di audio.com uguale a un brano in evidenza (con artista) o a un brano Audius
- *   riproducibile non compare (resta la fonte più importante); altrimenti resta e porta come
- *   alternativa lo stesso brano su YouTube.
+ * - un brano in evidenza resta e porta come alternativa lo stesso brano su YouTube (solo se il
+ *   brano in evidenza ha un artista); il video non compare una seconda volta.
  * I doppioni restano comunque nelle sezioni per fonte (`sources`).
  */
 export function rankUnifiedResults(input: UnifiedRankInput): UnifiedResult[] {
@@ -209,47 +179,12 @@ export function rankUnifiedResults(input: UnifiedRankInput): UnifiedResult[] {
     return alternative ?? null;
   };
 
-  // Prima il catalogo Solco: assorbe il video e il brano Audius dello stesso brano.
-  const absorbedAudiusIds = new Set<string>();
+  // Prima il catalogo Solco: assorbe il video dello stesso brano.
   const featuredEntries = (input.featuredTracks ?? []).map((track) => {
     // Senza artista il solo titolo non basta a dire "stesso brano" (il video di un altro artista
     // con lo stesso titolo verrebbe assorbito e nascosto): nessuna alternativa, nessun doppione.
     if (!track.artist?.trim()) return { track, alternative: null };
-    const song = { title: track.title, artist: track.artist };
-    const twin = input.audiusTracks.find(
-      (audius) =>
-        !absorbedAudiusIds.has(audius.id) &&
-        isSameRecording(song, { title: audius.title, artist: audius.artistName }),
-    );
-    if (twin) absorbedAudiusIds.add(twin.id);
-    return { track, alternative: findAlternative(song) };
-  });
-
-  const audiusEntries = input.audiusTracks
-    .filter((track) => !absorbedAudiusIds.has(track.id))
-    .map((track) => ({
-      track,
-      alternative: findAlternative({ title: track.title, artist: track.artistName }),
-    }));
-
-  // audio.com dopo il catalogo Solco e Audius: lo stesso brano già presente là non si ripete. Conta
-  // solo un brano Audius che si può ascoltare: se il gemello Audius non è riproducibile, la voce di
-  // audio.com resta (altrimenti per quel brano rimarrebbe solo una riga senza ascolto).
-  const knownRecordings = [
-    ...featuredEntries
-      .filter(({ track }) => Boolean(track.artist?.trim()))
-      .map(({ track }) => ({ title: track.title, artist: track.artist ?? '' })),
-    ...audiusEntries
-      .filter(({ track }) => track.playbackEligible)
-      .map(({ track }) => ({ title: track.title, artist: track.artistName })),
-  ];
-  const seenAudioComIds = new Set<string>();
-  const audiocomEntries = (input.audiocomTracks ?? []).flatMap((track) => {
-    if (seenAudioComIds.has(track.id)) return [];
-    seenAudioComIds.add(track.id);
-    const song = { title: track.title, artist: track.authorName };
-    if (knownRecordings.some((known) => isSameRecording(known, song))) return [];
-    return [{ track, alternative: findAlternative(song) }];
+    return { track, alternative: findAlternative({ title: track.title, artist: track.artist }) };
   });
 
   const entries: Array<{ result: UnifiedResult; priority: number }> = [];
@@ -261,36 +196,6 @@ export function rankUnifiedResults(input: UnifiedRankInput): UnifiedResult[] {
         kind: 'featured',
         key: `featured:${track.id}`,
         score: featuredRelevance(track, input.query),
-        track,
-        youtubeAlternative: alternative,
-      },
-    });
-  }
-
-  for (const { track, alternative } of audiusEntries) {
-    entries.push({
-      priority: SOURCE_PRIORITY.audius,
-      result: {
-        kind: 'audius',
-        key: `audius:${track.id}`,
-        score: relevanceScore([track.title, track.artistName], input.query),
-        track,
-        youtubeAlternative: alternative,
-      },
-    });
-  }
-
-  for (const { track, alternative } of audiocomEntries) {
-    entries.push({
-      priority: isAudioComPlayable(track)
-        ? SOURCE_PRIORITY.audiocomPlayable
-        : SOURCE_PRIORITY.audiocomEmbed,
-      result: {
-        kind: 'audiocom',
-        key: `audiocom:${track.id}`,
-        // Stessa scala di Audius e YouTube (relevanceScore): niente bonus «Artista Titolo» che
-        // metterebbe una voce solo-embed davanti a un brano Audius riproducibile.
-        score: relevanceScore([track.title, track.authorName], input.query),
         track,
         youtubeAlternative: alternative,
       },

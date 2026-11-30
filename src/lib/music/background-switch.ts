@@ -1,6 +1,6 @@
 // @polsia:user-owned — avviso al ritorno su Solco: un video YouTube che suonava si è fermato
 // perché la pagina o l'app è stata nascosta (le norme YouTube vietano l'ascolto in background).
-// Al ritorno si propone, una sola volta per video, di continuare lo stesso brano su Audius.
+// Al ritorno si propone, una sola volta per video, di continuare lo stesso brano in una versione solo audio.
 // Il passaggio avviene solo con un tocco dell'utente, mai in automatico.
 
 /** At most this many videos are remembered as "notice already shown" per page session. */

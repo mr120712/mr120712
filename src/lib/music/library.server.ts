@@ -10,6 +10,15 @@ import {
 } from '@/lib/music/youtube-history.server';
 
 const HISTORY_LIMIT = 50;
+/**
+ * Ascolti salvati in passato da una fonte rimossa (id `audius:<id>`): restano in cronologia con
+ * titolo e artista, ma senza copertina né link (nessuna richiesta a quella fonte) e con questa
+ * etichetta al posto del nome della fonte. Non sono più riproducibili.
+ */
+export const REMOVED_SOURCE_LABEL = 'Non più disponibile';
+export function isRemovedSourceId(qualifiedId: string) {
+  return qualifiedId.startsWith('audius:');
+}
 /** Righe massime per utente: oltre il limite non se ne creano di nuove e le letture restano limitate. */
 export const LIBRARY_LIMITS = {
   stations: 500,
@@ -96,21 +105,22 @@ export async function getLibrary(userId: string): Promise<LibraryResponse> {
       name: folder.name,
       playlistIds: playlists.filter((item) => item.folderId === folder.id).map((item) => item.id),
     })),
-    history: visibleHistory.map(
-      (entry): HistoryEntry => ({
+    history: visibleHistory.map((entry): HistoryEntry => {
+      const removed = isRemovedSourceId(entry.qualifiedId);
+      return {
         qualifiedId: entry.qualifiedId,
         playbackMode: entry.playbackMode as HistoryEntry['playbackMode'],
         title: entry.title,
         artistName: entry.artistName,
-        artworkUrl: entry.artworkUrl,
-        sourceLabel: entry.sourceLabel,
-        sourceUrl: entry.sourceUrl,
+        artworkUrl: removed ? null : entry.artworkUrl,
+        sourceLabel: removed ? REMOVED_SOURCE_LABEL : entry.sourceLabel,
+        sourceUrl: removed ? null : entry.sourceUrl,
         albumId: entry.albumId,
         durationSeconds: entry.durationSeconds,
         playCount: entry.playCount,
         lastPlayedAt: entry.lastPlayedAt.toISOString(),
-      }),
-    ),
+      };
+    }),
     hidden: hidden.map((item) => ({
       kind: item.kind as LibraryResponse['hidden'][number]['kind'],
       itemId: item.itemId,
@@ -188,7 +198,7 @@ export async function applyLibraryMutation(userId: string, action: LibraryMutati
     case 'clear_history':
       await prisma.userPlaybackHistory.deleteMany({ where: { userId } });
       await prisma.youTubeHistoryFetch.deleteMany({ where: { userId } });
-      // I consigli preparati da quella cronologia («Potrebbe piacerti») vanno via con lei.
+      // I consigli preparati in passato da quella cronologia vanno via con lei.
       await clearRecommendationCache(userId);
       return;
     case 'save_station': {

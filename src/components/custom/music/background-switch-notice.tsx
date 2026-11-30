@@ -87,7 +87,7 @@ export function useReturnNotice(currentVideoId: string | null) {
     };
   }, []);
 
-  // The notice belongs to one video: another item (or the Audius switch) removes it.
+  // The notice belongs to one video: another item (or the background switch) removes it.
   useEffect(() => {
     setNoticeVideoId((value) => (value !== null && value !== currentVideoId ? null : value));
   }, [currentVideoId]);

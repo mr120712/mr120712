@@ -2,7 +2,7 @@
 // object URL del Blob in IndexedDB. Nessuna richiesta al server (permessi, ascolti Free, cronologia,
 // premi, accesso), nessun link "Ascolta altrove" con i loro tag, Media Session completa, salto dei
 // file spariti, object URL revocati al cambio di brano e allo smontaggio, coda mista locale →
-// Audius, file rimossi dal dispositivo che lasciano coda e memoria.
+// in streaming, file rimossi dal dispositivo che lasciano coda e memoria.
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -104,24 +104,24 @@ const localA = localTrackToPlayerTrack(fileA);
 const localB = localTrackToPlayerTrack(fileB);
 const localC = localTrackToPlayerTrack(fileC);
 const localGone = localTrackToPlayerTrack(fileGone);
-const audius: MusicPlayerTrack = {
-  qualifiedId: 'audius:track-x',
-  title: 'Brano Audius',
-  artistName: 'Artista Audius',
-  sourceLabel: 'Audius',
+const streamed: MusicPlayerTrack = {
+  qualifiedId: 'jamendo:777',
+  title: 'Brano in streaming',
+  artistName: 'Artista in streaming',
+  sourceLabel: 'Jamendo',
   sourceUrl: null,
   durationSeconds: 200,
-  playbackMode: 'audius',
+  playbackMode: 'jamendo',
 };
 
 const queues: Record<string, MusicPlayerTrack[]> = {
   'Avvia locali': [localA, localB],
   'Avvia senza durata': [localC],
   'Avvia mancante': [localGone, localB],
-  'Avvia misto': [localA, audius],
-  'Misto mancante': [localGone, audius],
-  'Avvia audius': [audius],
-  'Audius poi locali': [audius, localA, localB],
+  'Avvia misto': [localA, streamed],
+  'Misto mancante': [localGone, streamed],
+  'Avvia streaming': [streamed],
+  'Streaming poi locali': [streamed, localA, localB],
 };
 
 function Probe() {
@@ -433,20 +433,20 @@ describe('brani locali: conversione e coda salvata', () => {
       playbackMode: 'local',
     });
     expect(JSON.stringify(saved)).not.toContain('Mattino');
-    expect(persistedQueueItem(audius)).toBe(audius);
+    expect(persistedQueueItem(streamed)).toBe(streamed);
   });
 
   it('al ripristino rilegge i tag da IndexedDB e toglie i file spariti', async () => {
-    const saved = [localGone, audius, localB].map(persistedQueueItem);
+    const saved = [localGone, streamed, localB].map(persistedQueueItem);
     const read = vi.fn(async (id: string) => (id === fileB.id ? fileB : null));
     // The current item (the gone file) is dropped: the item after it starts, from the beginning.
     expect(await restoreLocalItems(saved, 0, read)).toEqual({
-      items: [audius, localB],
+      items: [streamed, localB],
       index: 0,
       sameTrack: false,
     });
     expect(await restoreLocalItems(saved, 2, read)).toEqual({
-      items: [audius, localB],
+      items: [streamed, localB],
       index: 1,
       sameTrack: true,
     });
@@ -455,7 +455,7 @@ describe('brani locali: conversione e coda salvata', () => {
       throw new Error('IndexedDB non disponibile');
     });
     expect(await restoreLocalItems(saved, 1, broken)).toEqual({
-      items: [audius],
+      items: [streamed],
       index: 0,
       sameTrack: true,
     });
@@ -651,7 +651,7 @@ describe('player: brani locali', () => {
     expect(full?.querySelector('img')?.getAttribute('src')).toBe(urlOf('artwork', fileA.id));
   });
 
-  it('coda mista: il file locale non chiede nulla, il brano Audius dopo chiede il permesso', async () => {
+  it('coda mista: il file locale non chiede nulla, il brano in streaming dopo parte dal suo stream', async () => {
     const { container, first, a } = await mountPlayer();
     await start(container, 'Avvia misto');
     expect(text(container, 'status')).toBe('playing');
@@ -664,15 +664,12 @@ describe('player: brani locali', () => {
       await flush();
     });
     await settle();
-    expect(text(container, 'current')).toBe(audius.qualifiedId);
-    expect(first.getAttribute('src')).toBe('/api/music/audius/tracks/track-x/stream');
+    expect(text(container, 'current')).toBe(streamed.qualifiedId);
+    expect(first.getAttribute('src')).toBe('/api/music/jamendo/777/stream');
 
-    const plays = fetchMock.mock.calls.filter(([url]) => String(url) === '/api/music/plays');
-    expect(plays).toHaveLength(1);
-    expect(JSON.parse(String((plays[0]?.[1] as RequestInit).body))).toEqual({
-      qualifiedId: audius.qualifiedId,
-    });
-    expect(requestedPaths()).toContain('/api/music/audius/tracks/track-x/playback');
+    // Uno stream aperto parte nello stesso tocco: il limite Free lo applica la sua route di
+    // stream, senza un permesso a parte né verifiche dei diritti per brano.
+    expect(requestedPaths().some((path) => path.includes('/playback'))).toBe(false);
     // Nothing sent anywhere names the local file.
     expect(requestedPaths().some((path) => path.includes('local'))).toBe(false);
     expect(sentBodies()).not.toMatch(/local:|Mattino|Artista di casa|Album sul telefono/);
@@ -690,8 +687,8 @@ describe('player: brani locali e servizi di Solco', () => {
     expect(mocks.apiFetch).not.toHaveBeenCalled();
 
     // Control: a streamed track is recorded and asks for its permit.
-    recordPlay(audius);
-    await requestPlayPermit(audius.qualifiedId);
+    recordPlay(streamed);
+    await requestPlayPermit(streamed.qualifiedId);
     expect(mocks.apiFetch).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['/api/music/plays']);
   });
@@ -716,8 +713,8 @@ describe('player: brani locali e servizi di Solco', () => {
     return fetchMock.mock.calls.filter(([url]) => String(url) === '/api/rewards');
   }
 
-  it('premi: un ospite registrato che ascolta un brano Audius per 130 s manda i minuti', async () => {
-    const ticks = await listenFor('Avvia audius', 130);
+  it('premi: un ospite registrato che ascolta un brano in streaming per 130 s manda i minuti', async () => {
+    const ticks = await listenFor('Avvia streaming', 130);
     expect(ticks.length).toBeGreaterThan(0);
   });
 
@@ -733,7 +730,7 @@ describe('player: file mancanti e file rimossi', () => {
   it('un brano che suona fa ripartire il conteggio dei file mancanti (nuova coda dalla Libreria)', async () => {
     const { container, first, a } = await mountPlayer();
     await start(container, 'Misto mancante');
-    expect(text(container, 'current')).toBe(audius.qualifiedId);
+    expect(text(container, 'current')).toBe(streamed.qualifiedId);
     await playedFor(first, a, 40);
     expect(text(container, 'status')).toBe('playing');
 
@@ -783,20 +780,20 @@ describe('player: file mancanti e file rimossi', () => {
     expect(library.state.handles.every((handle) => handle.revoked)).toBe(true);
   });
 
-  it('«Rimuovi tutti» toglie i file locali dalla coda, il brano Audius continua', async () => {
+  it('«Rimuovi tutti» toglie i file locali dalla coda, il brano in streaming continua', async () => {
     const { container, first } = await mountPlayer();
-    await start(container, 'Audius poi locali');
-    expect(text(container, 'current')).toBe(audius.qualifiedId);
+    await start(container, 'Streaming poi locali');
+    expect(text(container, 'current')).toBe(streamed.qualifiedId);
     expect(text(container, 'status')).toBe('playing');
     await act(async () => {
       button(container, 'Dimentica tutti').click();
       await flush();
     });
-    expect(text(container, 'queue')).toBe(audius.qualifiedId);
+    expect(text(container, 'queue')).toBe(streamed.qualifiedId);
     expect(text(container, 'index')).toBe('0');
-    expect(text(container, 'current')).toBe(audius.qualifiedId);
+    expect(text(container, 'current')).toBe(streamed.qualifiedId);
     expect(text(container, 'status')).toBe('playing');
-    expect(first.getAttribute('src')).toBe('/api/music/audius/tracks/track-x/stream');
+    expect(first.getAttribute('src')).toBe('/api/music/jamendo/777/stream');
   });
 
   it('con "ripeti brano" non prepara il file successivo', async () => {

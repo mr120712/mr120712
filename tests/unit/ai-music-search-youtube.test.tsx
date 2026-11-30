@@ -14,7 +14,6 @@ vi.mock('next/link', () => ({
     <a href={href}>{children}</a>
   ),
 }));
-vi.mock('@/components/custom/music/audius-section', () => ({ AudiusSection: () => null }));
 vi.mock('@/components/custom/music/jamendo-section', () => ({ JamendoSection: () => null }));
 vi.mock('@/components/custom/music/radio-station-tile', () => ({ StationTile: () => null }));
 vi.mock('@/components/custom/music/youtube-video-list', () => ({
@@ -47,10 +46,6 @@ function everyoneOut(): YouTubeMusicSearchResponse {
   return {
     source: 'youtube',
     outcome: 'unavailable',
-    tracks: [],
-    artists: [],
-    playlists: [],
-    albums: [],
     videos: [],
     sourceStatus: {
       id: 'youtube',

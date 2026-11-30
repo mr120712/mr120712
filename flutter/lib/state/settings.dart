@@ -6,8 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 class Settings {
   const Settings({this.autoplay = true});
 
-  /// Autoplay continuo: a coda finita, la musica continua da sola con brani
-  /// popolari su Solco (non vale per radio e podcast). Predefinito: attivo.
+  /// Autoplay continuo: a coda finita, la musica continua da sola con altri brani
+  /// in evidenza su Solco (non vale per radio e podcast). Predefinito: attivo.
   final bool autoplay;
 
   Settings copyWith({bool? autoplay}) => Settings(autoplay: autoplay ?? this.autoplay);

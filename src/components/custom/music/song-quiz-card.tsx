@@ -57,7 +57,7 @@ export function SongQuizCard({ quiz }: { quiz: SongQuiz | null }) {
 
   // «Ascolta su Solco»: la ricerca del brano (chi non ha un account passa dall'accesso e ritrova
   // la stessa ricerca). Sta sul retro, quindi può contenere l'artista.
-  const listenHref = sitePath(songShareUrl(quiz.title, quiz.artist, undefined, quiz.audiusId));
+  const listenHref = sitePath(songShareUrl(quiz.title, quiz.artist));
   // «Sfida un amico»: lo stesso quiz, sempre sul sito pubblico, con la stessa scheda di anteprima.
   const challenge = songQuizShare(quiz);
 

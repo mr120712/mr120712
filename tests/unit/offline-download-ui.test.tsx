@@ -1,6 +1,6 @@
 // @polsia:user-owned — "Scarica per offline" (UI parte 2): la playlist scarica SOLO gli elementi
-// consentiti e segnala gli online-only; avanzamento; stati login/limite/dimensione; un brano Audius
-// scaricato mostra l'avviso OML. Store e fetch sono finti: nessun download vero, nessun IndexedDB.
+// consentiti e segnala gli online-only; avanzamento; stati login/limite/dimensione; una copia
+// scaricata in passato da una fonte rimossa mostra ancora i crediti salvati. Store e fetch sono finti: nessun download vero, nessun IndexedDB.
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,21 +32,30 @@ import { OfflineDownloadButton } from '@/components/custom/music/offline-downloa
 
 const OML_URL = 'https://openaudiofoundation.org/open-music-license.pdf';
 
-const audiusMeta: OfflineDownloadMeta = {
-  source: 'audius-download',
-  downloadKey: 'audius:track-71',
-  title: 'Brano OML',
-  artist: 'Artista',
-  album: null,
+const episodeMeta: OfflineDownloadMeta = {
+  source: 'podcast-download',
+  downloadKey: 'podcast:71~ep-71',
+  title: 'Episodio uno',
+  artist: 'Autrice',
+  album: 'Il podcast',
   durationSeconds: 180,
   mimeType: 'audio/mpeg',
   attribution: {
-    sourceName: 'Audius',
-    sourceUrl: 'https://audius.co/artista/brano-oml',
-    licenseName: 'Audius Open Music License',
-    licenseUrl: OML_URL,
-    creditLine: '© 2025 Artista',
+    sourceName: 'Il podcast',
+    sourceUrl: 'https://podcast.example/episodio-uno',
+    licenseName: null,
+    licenseUrl: null,
+    creditLine: '© 2025 Autrice',
   },
+};
+
+/** Crediti salvati sul dispositivo con una copia scaricata in passato da una fonte rimossa. */
+const legacyAttribution = {
+  sourceName: 'Audius',
+  sourceUrl: 'https://audius.co/artista/brano-oml',
+  licenseName: 'Audius Open Music License',
+  licenseUrl: OML_URL,
+  creditLine: '© 2025 Artista',
 };
 
 function okResponse(meta: OfflineDownloadMeta, bytes = new Uint8Array([1, 2, 3, 4])) {
@@ -64,22 +73,22 @@ function errResponse(status: number, body: Record<string, unknown>) {
   });
 }
 
-const audiusTarget: OfflineDownloadTarget = {
-  id: 'item-audius',
-  title: 'Brano OML',
-  endpoint: { kind: 'audius', trackId: 'track-71' },
+const episodeTarget: OfflineDownloadTarget = {
+  id: 'item-episode',
+  title: 'Episodio uno',
+  endpoint: { kind: 'podcast', podcastId: '71', episodeKey: 'ep-71' },
 };
 
 function collectionItem(overrides: Partial<MusicCollectionItem>): MusicCollectionItem {
   return {
     id: 'x',
-    source: 'audius',
-    sourceId: 'track-71',
+    source: 'youtube',
+    sourceId: 'dQw4w9WgXcQ',
     title: 'Brano',
     creatorName: 'Artista',
-    artworkUrl: 'https://audius.co/cover.jpg',
-    sourceUrl: 'https://audius.co/artista/brano',
-    artistUrl: 'https://audius.co/artista',
+    artworkUrl: null,
+    sourceUrl: null,
+    artistUrl: null,
     durationSeconds: 180,
     createdAt: '2026-11-10T00:00:00.000Z',
     expiresAt: null,
@@ -88,20 +97,18 @@ function collectionItem(overrides: Partial<MusicCollectionItem>): MusicCollectio
 }
 
 describe('piano di download di una raccolta', () => {
-  it('rende scaricabili solo gli Audius completi e lascia online YouTube, i brani importati e gli Audius incompleti', () => {
+  it('nessun elemento di una raccolta si scarica: YouTube, brani importati e fonte rimossa restano online, ciascuno con la sua nota', () => {
     const plan = collectionDownloadPlan([
-      collectionItem({ id: 'a', source: 'audius', sourceId: 'track-71' }),
       collectionItem({ id: 'y', source: 'youtube', sourceId: 'dQw4w9WgXcQ' }),
       collectionItem({ id: 's', source: 'song', sourceId: 'a'.repeat(32) }),
-      collectionItem({ id: 'inc', source: 'audius', sourceId: 'track-72', sourceUrl: null }),
+      collectionItem({ id: 'old', source: 'audius', sourceId: 'track-71' }),
     ]);
-    expect(plan.downloadable.map((target) => target.id)).toEqual(['a']);
-    expect(plan.downloadable[0]?.endpoint).toEqual({ kind: 'audius', trackId: 'track-71' });
-    // Un brano importato (source 'song') con titolo+artista si prova a risolvere su Audius.
-    expect(plan.resolvable).toEqual([{ id: 's', title: 'Brano', artist: 'Artista' }]);
-    const onlineIds = plan.onlineOnly.map((item) => item.id);
-    expect(onlineIds).toEqual(['y', 'inc']);
+    expect(plan.downloadable).toEqual([]);
+    expect(plan).not.toHaveProperty('resolvable');
+    expect(plan.onlineOnly.map((item) => item.id)).toEqual(['y', 's', 'old']);
     expect(plan.onlineOnly[0]?.reason).toContain('YouTube');
+    expect(plan.onlineOnly[1]?.reason).toContain('importato');
+    expect(plan.onlineOnly[2]?.reason).toBe('Questo brano non è più disponibile su Solco.');
   });
 });
 
@@ -109,7 +116,7 @@ describe('runner: scarica i soli elementi consentiti', () => {
   it('salva il brano con i metadati dell’header e segnala l’avanzamento n di m', async () => {
     mocks.addDownloaded.mockResolvedValue({ ok: true, track: { id: 'local-1' } });
     const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) =>
-      okResponse(audiusMeta),
+      okResponse(episodeMeta),
     );
     const progress: Array<{ processed: number; total: number }> = [];
     const second: OfflineDownloadTarget = {
@@ -117,7 +124,7 @@ describe('runner: scarica i soli elementi consentiti', () => {
       title: 'Secondo',
       endpoint: { kind: 'podcast', podcastId: '42', episodeKey: 'ep-1' },
     };
-    const result = await runOfflineDownloadBatch([audiusTarget, second], {
+    const result = await runOfflineDownloadBatch([episodeTarget, second], {
       fetcher,
       addDownloaded: mocks.addDownloaded,
       onProgress: ({ processed, total }) => progress.push({ processed, total }),
@@ -127,18 +134,18 @@ describe('runner: scarica i soli elementi consentiti', () => {
       { processed: 1, total: 2 },
       { processed: 2, total: 2 },
     ]);
-    expect(result.saved.map((target) => target.id)).toEqual(['item-audius', 'item-2']);
-    expect(fetcher.mock.calls[0]?.[0]).toBe('/api/music/audius/tracks/track-71/download');
+    expect(result.saved.map((target) => target.id)).toEqual(['item-episode', 'item-2']);
+    expect(fetcher.mock.calls[0]?.[0]).toBe('/api/music/podcasts/71/episodes/ep-71/download');
     expect(fetcher.mock.calls[1]?.[0]).toBe('/api/music/podcasts/42/episodes/ep-1/download');
     // L'attribuzione con accenti/© viaggia dall'header allo store senza corrompersi.
     expect(mocks.addDownloaded).toHaveBeenCalledWith(
       expect.objectContaining({
-        downloadKey: 'audius:track-71',
-        source: 'audius-download',
-        title: 'Brano OML',
+        downloadKey: 'podcast:71~ep-71',
+        source: 'podcast-download',
+        title: 'Episodio uno',
         attribution: expect.objectContaining({
-          creditLine: '© 2025 Artista',
-          licenseName: 'Audius Open Music License',
+          creditLine: '© 2025 Autrice',
+          sourceName: 'Il podcast',
         }),
       }),
     );
@@ -147,11 +154,11 @@ describe('runner: scarica i soli elementi consentiti', () => {
 
   it('un brano già nella libreria conta come già presente, non come nuovo', async () => {
     mocks.addDownloaded.mockResolvedValue({ ok: false, reason: 'duplicate' });
-    const result = await runOfflineDownloadBatch([audiusTarget], {
-      fetcher: async () => okResponse(audiusMeta),
+    const result = await runOfflineDownloadBatch([episodeTarget], {
+      fetcher: async () => okResponse(episodeMeta),
       addDownloaded: mocks.addDownloaded,
     });
-    expect(result.already.map((target) => target.id)).toEqual(['item-audius']);
+    expect(result.already.map((target) => target.id)).toEqual(['item-episode']);
     expect(result.saved).toHaveLength(0);
   });
 
@@ -159,7 +166,7 @@ describe('runner: scarica i soli elementi consentiti', () => {
     const fetcher = vi.fn(async () =>
       errResponse(401, { error: 'unauthorized', message: 'Accesso richiesto.' }),
     );
-    const result = await runOfflineDownloadBatch([audiusTarget, audiusTarget], {
+    const result = await runOfflineDownloadBatch([episodeTarget, episodeTarget], {
       fetcher,
       addDownloaded: mocks.addDownloaded,
     });
@@ -170,7 +177,7 @@ describe('runner: scarica i soli elementi consentiti', () => {
   });
 
   it('oltre il limite giornaliero riporta il messaggio del server e si ferma', async () => {
-    const result = await runOfflineDownloadBatch([audiusTarget, audiusTarget], {
+    const result = await runOfflineDownloadBatch([episodeTarget, episodeTarget], {
       fetcher: async () =>
         errResponse(429, {
           error: 'rate_limited',
@@ -184,7 +191,7 @@ describe('runner: scarica i soli elementi consentiti', () => {
   });
 
   it('un brano oltre i 50 MB non ferma il lotto: resta tra i non riusciti', async () => {
-    const result = await runOfflineDownloadBatch([audiusTarget], {
+    const result = await runOfflineDownloadBatch([episodeTarget], {
       fetcher: async () => errResponse(413, { error: 'too_large', message: '> 50 MB' }),
       addDownloaded: mocks.addDownloaded,
     });
@@ -192,12 +199,12 @@ describe('runner: scarica i soli elementi consentiti', () => {
     expect(result.failed[0]?.message).toContain('50 MB');
   });
 
-  it('un Audius che l’artista non ha reso scaricabile torna tra gli online-only', async () => {
-    const outcome = await downloadOne(audiusTarget, {
+  it('un elemento che il server non lascia scaricare torna tra gli online-only', async () => {
+    const outcome = await downloadOne(episodeTarget, {
       fetcher: async () =>
         errResponse(403, {
           error: 'not_downloadable',
-          message: 'L’artista non ha reso scaricabile questo brano.',
+          message: 'Questo episodio non è scaricabile.',
         }),
       addDownloaded: mocks.addDownloaded,
     });
@@ -243,7 +250,7 @@ afterEach(async () => {
 
 describe('OfflineDownloadButton', () => {
   const plan = {
-    downloadable: [audiusTarget],
+    downloadable: [episodeTarget],
     onlineOnly: [
       {
         id: 'yt',
@@ -251,12 +258,11 @@ describe('OfflineDownloadButton', () => {
         reason: 'I brani di YouTube si possono solo ascoltare in streaming.',
       },
     ],
-    resolvable: [],
   };
 
   it('scarica gli elementi consentiti e mostra la nota online-only per gli altri', async () => {
     mocks.addDownloaded.mockResolvedValue({ ok: true, track: { id: 'local-1' } });
-    mocks.fetch.mockResolvedValue(okResponse(audiusMeta));
+    mocks.fetch.mockResolvedValue(okResponse(episodeMeta));
     const container = await render(
       <OfflineDownloadButton label="Brani misti" plan={plan} signedIn />,
     );
@@ -276,7 +282,7 @@ describe('OfflineDownloadButton', () => {
     });
 
     expect(mocks.fetch).toHaveBeenCalledWith(
-      '/api/music/audius/tracks/track-71/download',
+      '/api/music/podcasts/71/episodes/ep-71/download',
       expect.objectContaining({ method: 'POST' }),
     );
     expect(mocks.addDownloaded).toHaveBeenCalledTimes(1);
@@ -297,7 +303,7 @@ describe('OfflineDownloadButton', () => {
     const container = await render(
       <OfflineDownloadButton
         label="Solo YouTube"
-        plan={{ downloadable: [], onlineOnly: plan.onlineOnly, resolvable: [] }}
+        plan={{ downloadable: [], onlineOnly: plan.onlineOnly }}
         signedIn
       />,
     );
@@ -306,26 +312,26 @@ describe('OfflineDownloadButton', () => {
   });
 
   const notDownloadable: OfflineDownloadTarget = {
-    id: 'item-audius-2',
-    title: 'Brano non scaricabile',
-    endpoint: { kind: 'audius', trackId: 'track-72' },
+    id: 'item-episode-2',
+    title: 'Episodio non scaricabile',
+    endpoint: { kind: 'podcast', podcastId: '71', episodeKey: 'ep-72' },
   };
 
-  it('dopo un lotto elenca con un motivo i candidati Audius che il server lascia solo in streaming', async () => {
+  it('dopo un lotto elenca con un motivo i candidati che il server lascia solo in streaming', async () => {
     mocks.addDownloaded.mockResolvedValue({ ok: true, track: { id: 'local-1' } });
-    // track-71 è scaricabile; track-72 l'artista non l'ha reso scaricabile → 403 not_downloadable.
+    // ep-71 è scaricabile; ep-72 il server non lo lascia scaricare → 403 not_downloadable.
     mocks.fetch.mockImplementation(async (url: string) =>
-      url === '/api/music/audius/tracks/track-72/download'
+      url === '/api/music/podcasts/71/episodes/ep-72/download'
         ? errResponse(403, {
             error: 'not_downloadable',
-            message: 'L’artista non ha reso scaricabile questo brano.',
+            message: 'Questo episodio non è scaricabile.',
           })
-        : okResponse(audiusMeta),
+        : okResponse(episodeMeta),
     );
     const container = await render(
       <OfflineDownloadButton
-        label="Brani Audius"
-        plan={{ downloadable: [audiusTarget, notDownloadable], onlineOnly: [], resolvable: [] }}
+        label="Episodi"
+        plan={{ downloadable: [episodeTarget, notDownloadable], onlineOnly: [] }}
         signedIn
       />,
     );
@@ -341,21 +347,21 @@ describe('OfflineDownloadButton', () => {
     // Uno salvato, uno riportato tra i soli-streaming: entrambi resi conto, nessuno sparito.
     expect(container.textContent).toContain('1 brano disponibile offline');
     expect(container.textContent).toContain('resta solo in streaming');
-    expect(container.textContent).toContain('Brano non scaricabile');
-    expect(container.textContent).toContain('L’artista non ha reso scaricabile questo brano.');
+    expect(container.textContent).toContain('Episodio non scaricabile');
+    expect(container.textContent).toContain('Questo episodio non è scaricabile.');
   });
 
   it('se il server lascia TUTTO solo in streaming, spiega perché invece del solo "Nessun brano scaricato"', async () => {
     mocks.fetch.mockResolvedValue(
       errResponse(403, {
         error: 'not_downloadable',
-        message: 'L’artista non ha reso scaricabile questo brano.',
+        message: 'Questo episodio non è scaricabile.',
       }),
     );
     const container = await render(
       <OfflineDownloadButton
-        label="Audius non scaricabili"
-        plan={{ downloadable: [notDownloadable], onlineOnly: [], resolvable: [] }}
+        label="Episodi non scaricabili"
+        plan={{ downloadable: [notDownloadable], onlineOnly: [] }}
         signedIn
       />,
     );
@@ -370,21 +376,24 @@ describe('OfflineDownloadButton', () => {
 
     expect(mocks.addDownloaded).not.toHaveBeenCalled();
     expect(container.textContent).toContain('restano solo in streaming');
-    expect(container.textContent).toContain('L’artista non ha reso scaricabile questo brano.');
+    expect(container.textContent).toContain('Questo episodio non è scaricabile.');
     // Non deve restare la nota nuda e priva di spiegazione.
     expect(container.textContent).not.toContain('Nessun brano scaricato.');
   });
 });
 
 describe('DownloadedTrackCredit', () => {
-  it('un brano Audius scaricato mostra copyright, OML e link al brano', async () => {
+  it('una copia scaricata in passato da una fonte rimossa mostra i crediti salvati, con etichette neutre', async () => {
     const container = await render(
       <DownloadedTrackCredit
         source="audius-download"
-        attribution={audiusMeta.attribution}
+        attribution={legacyAttribution}
         title="Brano OML"
       />,
     );
+    // Nessuna richiesta di rete: solo testo e link da toccare.
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    expect(container.querySelector('img, audio, iframe')).toBeNull();
     expect(container.textContent).toContain('© 2025 Artista');
     expect(container.textContent).toContain('Audius Open Music License');
     const omlLink = container.querySelector<HTMLAnchorElement>(`a[href="${OML_URL}"]`);
@@ -392,7 +401,7 @@ describe('DownloadedTrackCredit', () => {
     expect(omlLink?.rel).toContain('noopener');
     expect(
       container.querySelector('a[href="https://audius.co/artista/brano-oml"]')?.textContent,
-    ).toContain('Brano su Audius');
+    ).toContain('Pagina originale del brano');
   });
 
   it('un file locale non porta nessun credito', async () => {

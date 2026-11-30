@@ -201,8 +201,6 @@ import {
 import {
   generateShareId,
   getSharedPlaylistMetaDescription,
-  isShareableCoverUrl,
-  sharedPlaylistCovers,
   sharedPlaylistMetaDescription,
 } from '@/lib/music/shared-playlists.server';
 import { publicSiteUrl } from '@/lib/public-links';
@@ -275,14 +273,17 @@ function addItem(
   return row;
 }
 
-/** A playlist owned by "owner" with an Audius track, a fresh and an expired YouTube video. */
+/**
+ * A playlist owned by "owner" with a track saved from a removed source (legacy row with its old
+ * links), a fresh and an expired YouTube video.
+ */
 function seedPlaylist() {
   const playlist = addCollection({ userId: 'owner', name: 'Viaggio notturno' });
   addItem(playlist.id, {
     source: 'audius',
     sourceId: 'track-71',
     title: 'Luci basse',
-    creatorName: 'Artista Audius',
+    creatorName: 'Artista Vecchio',
     artworkUrl: 'https://audius.co/content/abc/480x480.jpg',
     sourceUrl: 'https://audius.co/artista/luci-basse',
     artistUrl: 'https://audius.co/artista',
@@ -536,6 +537,23 @@ describe('lettura pubblica di una playlist condivisa', () => {
     }
   });
 
+  it('un brano di una fonte rimossa resta elencato con titolo e artista, senza copertina né link', async () => {
+    const playlist = await sharedPlaylist();
+    const body = await (await readShared(playlist.shareId as string)).json();
+    const legacy = body.items.find((item: { sourceId: string }) => item.sourceId === 'track-71');
+    expect(legacy).toEqual({
+      source: 'audius',
+      sourceId: 'track-71',
+      title: 'Luci basse',
+      creatorName: 'Artista Vecchio',
+      artworkUrl: null,
+      sourceUrl: null,
+      artistUrl: null,
+      durationSeconds: 201,
+    });
+    expect(JSON.stringify(body)).not.toContain('audius.co');
+  });
+
   it('omette i metadati YouTube scaduti come nella Libreria, senza scrivere nel database', async () => {
     const playlist = await sharedPlaylist();
     const body = await (await readShared(playlist.shareId as string)).json();
@@ -745,43 +763,6 @@ describe('aiuti delle playlist condivise', () => {
     expect(sharedPlaylistOwnerName('\u202eLuca\u0000 Verdi')).toBe('Luca');
     // Nothing visible left: the generic label, never an empty-looking name.
     expect(sharedPlaylistOwnerName('\u200d\u200c Verdi')).toBe(SHARED_PLAYLIST_OWNER_FALLBACK);
-  });
-
-  it('scarica per l’anteprima solo copertine https di Audius, mai miniature YouTube', () => {
-    const cid = 'QmAbcdefghijklmnopqrstu';
-    expect(isShareableCoverUrl(`https://audius.co/content/${cid}/480x480.jpg`)).toBe(true);
-    expect(isShareableCoverUrl(`https://creatornode.audius.co/content/${cid}/1000x1000.webp`)).toBe(
-      true,
-    );
-    expect(isShareableCoverUrl(`https://node.example/content/${cid}/480x480.jpg`)).toBe(true);
-    // YouTube API data is kept < 30 days; social platforms keep the preview image forever.
-    expect(isShareableCoverUrl('https://i.ytimg.com/vi/x/mqdefault.jpg')).toBe(false);
-    expect(isShareableCoverUrl(`https://i.ytimg.com/content/${cid}/480x480.jpg`)).toBe(false);
-    expect(isShareableCoverUrl(`http://audius.co/content/${cid}/480x480.jpg`)).toBe(false);
-    expect(isShareableCoverUrl(`https://127.0.0.1/content/${cid}/480x480.jpg`)).toBe(false);
-    expect(isShareableCoverUrl('https://evil.example/cover.jpg')).toBe(false);
-    // Anche sui domini Audius serve il percorso delle copertine; mai query o frammenti.
-    expect(isShareableCoverUrl('https://audius.co/qualsiasi/immagine.jpg')).toBe(false);
-    expect(isShareableCoverUrl('https://audius.co/content/abc/480x480.jpg')).toBe(false);
-    expect(isShareableCoverUrl(`https://audius.co/content/${cid}/480x480.jpg?x=1`)).toBe(false);
-    expect(isShareableCoverUrl(`https://audius.co/content/${cid}/480x480.jpg#x`)).toBe(false);
-    expect(isShareableCoverUrl(`https://audius.co/content/${cid}/480x480.jpg?`)).toBe(false);
-    const audius = (name: string) => `https://audius.co/content/Qm${name.repeat(20)}/480x480.jpg`;
-    expect(
-      sharedPlaylistCovers([
-        { source: 'audius', artworkUrl: null },
-        { source: 'youtube', artworkUrl: 'https://i.ytimg.com/vi/a/mqdefault.jpg' },
-        // Even an Audius-looking URL saved on a YouTube item is never drawn.
-        { source: 'youtube', artworkUrl: audius('yt') },
-        { source: 'song', artworkUrl: audius('song') },
-        { source: 'audius', artworkUrl: audius('a') },
-        { source: 'audius', artworkUrl: audius('a') },
-        { source: 'audius', artworkUrl: audius('b') },
-        { source: 'audius', artworkUrl: audius('c') },
-        { source: 'audius', artworkUrl: audius('d') },
-        { source: 'audius', artworkUrl: audius('e') },
-      ]),
-    ).toEqual([audius('a'), audius('b'), audius('c'), audius('d')]);
   });
 });
 

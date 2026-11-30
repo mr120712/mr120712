@@ -3,15 +3,12 @@
 // quiz/page.tsx). Una flashcard sullo sfondo del marchio: «QUIZ MUSICALE · SOLCO», «Chi
 // interpreta», il titolo tra « », un grande «?» e «Gira la carta su Solco». L'ARTISTA NON SI
 // DISEGNA MAI (è la risposta) e nessun URL di immagine arriva dal link:
-// - ?au=<id>: brano Audius letto dal server (audius-share-card.server), titolo e copertina solo da
-//   Audius; la copertina può riportare il nome dell'artista: molto sfocata e coperta dal «?»;
 // - ?t=<titolo>: testo libero del link, ripulito da indirizzi web, «?» al posto della copertina;
 // - senza parametri: la scheda generica «Quiz musicale su Solco».
 // Stessa difesa della scheda dei brani (search/anteprima.jpg): limite per IP «share.og» (fail
 // open), un solo indirizzo per scheda (308 verso quizPreviewImagePath confrontando i parametri
 // decodificati; i segmenti vuoti solo dove l'URL arriva grezzo, vedi hasEmptySegments), un giorno
-// sulla CDN per una scheda completa e mai in cache una lettura Audius non riuscita, una copertina
-// che non arriva o un disegno ripiegato.
+// sulla CDN per una scheda completa e mai in cache un disegno ripiegato.
 import { brandVisual } from '@/lib/brand';
 import { consumeRateLimit, getRateLimitIdentity } from '@/lib/business/rate-limit.server';
 import { searchParamsRecord } from '@/lib/business/social-share';
@@ -20,7 +17,6 @@ import {
   quizImageFromParams,
   quizPreviewImagePath,
 } from '@/lib/business/song-quiz';
-import { getAudiusShareCard, getAudiusShareCover } from '@/lib/music/audius-share-card.server';
 import { ogCardResponse } from '@/lib/og-card.server';
 
 export const dynamic = 'force-dynamic';
@@ -28,10 +24,7 @@ export const dynamic = 'force-dynamic';
 const CARD_MARGIN = 64;
 const CARD_PADDING = 48;
 const COVER_BOX = 360;
-const COVER_INNER = COVER_BOX - 2;
 const TEXT_WIDTH = 1200 - CARD_MARGIN * 2 - CARD_PADDING * 2 - COVER_BOX - 48;
-/** Sfocatura della copertina (sigma di sharp): nessuna scritta resta leggibile. */
-const COVER_BLUR = 28;
 const robotsHeaders = { 'X-Robots-Tag': 'noindex, nofollow' };
 // Stesso indirizzo = stessa immagine: un giorno sulla CDN, una settimana servibile mentre si rinnova.
 const imageHeaders = {
@@ -45,15 +38,11 @@ const redirectHeaders = {
 };
 
 /**
- * - verified: brano letto da Audius (copertina sfocata facoltativa);
  * - text: titolo del link;
  * - generic: nessun brano.
  * Nessun modello porta l'artista.
  */
-type CardModel =
-  | { kind: 'verified'; title: string; cover: string | null }
-  | { kind: 'text'; title: string }
-  | { kind: 'generic' };
+type CardModel = { kind: 'text'; title: string } | { kind: 'generic' };
 
 function clip(text: string, max: number) {
   const chars = Array.from(text.trim());
@@ -85,7 +74,6 @@ function QuestionMark({ size }: { size: number }) {
 function Card({ model }: { model: CardModel }) {
   const { background, foreground } = brandVisual.og;
   const muted = 'rgba(250, 250, 250, 0.62)';
-  const cover = model.kind === 'verified' ? model.cover : null;
   const title = model.kind === 'generic' ? QUIZ_GENERIC_TITLE : `«${clip(model.title, 60)}»?`;
   return (
     <div
@@ -128,29 +116,6 @@ function Card({ model }: { model: CardModel }) {
             border: '1px solid rgba(255, 255, 255, 0.16)',
           }}
         >
-          {cover ? (
-            // biome-ignore lint/performance/noImgElement: next/og renders plain <img>.
-            <img
-              src={cover}
-              alt=""
-              width={COVER_INNER}
-              height={COVER_INNER}
-              style={{ objectFit: 'cover' }}
-            />
-          ) : null}
-          {cover ? (
-            <div
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                width: '100%',
-                height: '100%',
-                display: 'flex',
-                background: 'rgba(0, 0, 0, 0.45)',
-              }}
-            />
-          ) : null}
           <QuestionMark size={240} />
         </div>
 
@@ -251,35 +216,13 @@ function hasEmptySegments(url: URL) {
   return raw === '' || raw.split('&').some((segment) => segment === '');
 }
 
-/** La scheda da disegnare e se, disegnata per intero, può restare in cache. */
-async function cardModel(
-  quiz: ReturnType<typeof quizImageFromParams>,
-  identity: string | null,
-): Promise<{ model: CardModel; cacheable: boolean }> {
-  if (!quiz) return { model: { kind: 'generic' }, cacheable: true };
-  if (!quiz.audiusId) return { model: { kind: 'text', title: quiz.title }, cacheable: true };
-  // L'indirizzo canonico con un id Audius non porta testo: se Audius non risponde, scheda generica.
-  // Il titolo arriva già ripulito dagli indirizzi web (audius-share-card.server); l'artista no:
-  // non si usa.
-  const track = await getAudiusShareCard(quiz.audiusId, { identity });
-  if (!track) return { model: { kind: 'generic' }, cacheable: false };
-  const cover = track.coverUrl
-    ? await getAudiusShareCover(track.coverUrl, COVER_INNER, brandVisual.og.background, {
-        blur: COVER_BLUR,
-      })
-    : null;
-  return {
-    model: { kind: 'verified', title: track.title, cover },
-    // Copertina attesa ma non arrivata: la scheda va bene, ma non deve restare in cache.
-    cacheable: Boolean(cover) || !track.coverUrl,
-  };
+/** La scheda da disegnare. */
+function cardModel(quiz: ReturnType<typeof quizImageFromParams>): CardModel {
+  return quiz ? { kind: 'text', title: quiz.title } : { kind: 'generic' };
 }
 
-/** Prima la scheda voluta, poi versioni più semplici se il disegno fallisce (mai in cache). */
+/** Prima la scheda voluta, poi la generica se il disegno fallisce (mai in cache). */
 function fallbacks(model: CardModel): CardModel[] {
-  if (model.kind === 'verified' && model.cover) {
-    return [model, { ...model, cover: null }, { kind: 'generic' }];
-  }
   return model.kind === 'generic' ? [model] : [model, { kind: 'generic' }];
 }
 
@@ -311,12 +254,11 @@ export async function GET(request: Request) {
     });
   }
 
-  const { model, cacheable } = await cardModel(quiz, identity);
-  for (const [index, attempt] of fallbacks(model).entries()) {
+  for (const [index, attempt] of fallbacks(cardModel(quiz)).entries()) {
     try {
       return await ogCardResponse(
         <Card model={attempt} />,
-        cacheable && index === 0 ? imageHeaders : noStoreHeaders,
+        index === 0 ? imageHeaders : noStoreHeaders,
       );
     } catch {
       // prova la scheda successiva, più semplice

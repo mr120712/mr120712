@@ -4,7 +4,7 @@
 //   ?upload=<id>         → upload pubblicato con il testo confermato dal suo autore (solo con la
 //                          libreria pubblica attiva, src/lib/features.ts: spenta → { lyrics: null }).
 // Mai testi da fonti di terzi (siti di testi, API esterne, sottotitoli, scraping) e mai per brani
-// Audius, YouTube, radio o podcast. Serve una sessione (come l'ascolto) e c'è un limite per utente.
+// YouTube, radio o podcast. Serve una sessione (come l'ascolto) e c'è un limite per utente.
 // "Nessun testo" e "testo non autorizzato" danno la STESSA risposta (200, { lyrics: null }): la
 // route non rivela che cosa esiste nello store. Mai in cache (private, no-store).
 import 'server-only';

@@ -1,6 +1,5 @@
 // @polsia:user-owned — /scarica: "Scarica da URL". Incolli un link e scarichi il file sul dispositivo,
-// MA solo da sorgenti consentite: i tuoi brani caricati su Solco (verificati per proprietario) o brani
-// Audius resi scaricabili dall'artista. I link esterni (YouTube, Spotify, siti vari) sono rifiutati:
+// MA solo da sorgenti consentite: i tuoi brani caricati su Solco (verificati per proprietario). I link esterni (YouTube, Spotify, siti vari) sono rifiutati:
 // Solco non fa da proxy per il ripping di contenuti di terzi. Il download vero passa dalla rotta
 // same-origin /api/music/download/by-url (login, limitata, SSRF-safe, tetto 50 MB).
 import { Download, ShieldCheck } from 'lucide-react';
@@ -12,8 +11,7 @@ import { publicUploadsEnabled } from '@/lib/features';
 
 export const metadata: Metadata = {
   title: 'Scarica da URL',
-  description:
-    'Incolla il link di un tuo brano caricato su Solco o di un brano Audius scaricabile e salvalo sul dispositivo.',
+  description: 'Incolla il link di un tuo brano caricato su Solco e salvalo sul dispositivo.',
   robots: { index: false, follow: false },
 };
 
@@ -67,10 +65,6 @@ export default function ScaricaDaUrlPage() {
               </>
             ) : null}
             : il link è il tuo, verificato per proprietario.
-          </li>
-          <li>
-            • <strong className="text-foreground">Brani Audius</strong> che l&apos;artista ha reso
-            scaricabili sotto la Open Music License.
           </li>
           <li>
             I link esterni (YouTube, Spotify, siti vari) non sono consentiti: Solco non scarica

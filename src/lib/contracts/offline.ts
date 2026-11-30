@@ -31,7 +31,10 @@ export const OfflineAttributionSchema = z.object({
 });
 export type OfflineAttribution = z.infer<typeof OfflineAttributionSchema>;
 
-/** Le fonti di una copia offline scaricata dal server. */
+/**
+ * Le fonti di una copia offline scaricata dal server. 'audius-download' è una fonte rimossa: nessuna
+ * rotta la produce più, resta per le copie già salvate sui dispositivi (libreria locale).
+ */
 export const OFFLINE_DOWNLOAD_SOURCES = [
   'audius-download',
   'podcast-download',
@@ -42,7 +45,7 @@ export type OfflineDownloadSource = (typeof OFFLINE_DOWNLOAD_SOURCES)[number];
 export const OfflineDownloadMetaSchema = z.object({
   source: z.enum(OFFLINE_DOWNLOAD_SOURCES),
   /**
-   * Chiave stabile anti-duplicato (id Audius, 'podcastId~episodeKey' o 'featured:<shareId>' per un
+   * Chiave stabile anti-duplicato ('podcastId~episodeKey' o 'featured:<shareId>' per un
    * brano in evidenza: l'id opaco del link diretto, mai il percorso nello store).
    */
   downloadKey: z.string().min(1).max(300),

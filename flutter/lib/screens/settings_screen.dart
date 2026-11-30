@@ -32,7 +32,7 @@ class SettingsScreen extends ConsumerWidget {
             secondary: const Icon(Icons.all_inclusive),
             title: const Text('Autoplay continuo'),
             subtitle: const Text(
-              'A coda finita, continua da solo con brani popolari su Solco: la musica '
+              'A coda finita, continua da solo con altri brani in evidenza su Solco: la musica '
               'non si ferma, anche a schermo bloccato. Non vale per radio e podcast.',
             ),
           ),

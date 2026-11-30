@@ -199,15 +199,9 @@ describe('POST /api/telegram/webhook (bot)', () => {
     expect(lastSend().text).toContain('Account collegato');
   });
 
-  it('/cerca <parole>: cerca CC e risponde con i risultati + tastiera di ascolto', async () => {
+  it('/cerca <parole>: cerca radio e podcast e risponde con i risultati + tastiera di ascolto', async () => {
     mocks.botSearch.mockResolvedValue([
-      {
-        kind: 'audius',
-        key: 'audius:1',
-        score: 100,
-        track: { title: 'Alba', artistName: 'Artista' },
-        youtubeAlternative: null,
-      },
+      { kind: 'podcast', key: 'podcast:1', score: 100, podcast: { title: 'Alba' } },
       { kind: 'radio', key: 'radio:1', score: 80, station: { name: 'Indie FM' } },
     ]);
     await POST(req(msg('/cerca lofi')));
@@ -215,6 +209,7 @@ describe('POST /api/telegram/webhook (bot)', () => {
     const { text, options } = lastSend();
     expect(text).toContain('Alba');
     expect(text).toContain('Indie FM');
+    expect(text).not.toMatch(/audius/i);
     expect(options.parseMode).toBe('HTML');
     expect(options.replyMarkup).toEqual({ kind: 'search' });
   });
@@ -222,18 +217,12 @@ describe('POST /api/telegram/webhook (bot)', () => {
   it('/cerca: tronca titoli lunghi (resta sotto il limite di 4096 di Telegram)', async () => {
     const longTitle = 'A'.repeat(400);
     mocks.botSearch.mockResolvedValue([
-      {
-        kind: 'audius',
-        key: 'audius:1',
-        score: 100,
-        track: { title: longTitle, artistName: 'X' },
-        youtubeAlternative: null,
-      },
+      { kind: 'podcast', key: 'podcast:1', score: 100, podcast: { title: longTitle } },
     ]);
     await POST(req(msg('/cerca test')));
     const { text } = lastSend();
     expect(text).not.toContain(longTitle);
-    expect(text).toContain('…');
+    expect(text).toContain(`${'A'.repeat(59)}…`);
     expect(text.length).toBeLessThan(4096);
   });
 
@@ -247,7 +236,7 @@ describe('POST /api/telegram/webhook (bot)', () => {
     mocks.botSearch.mockResolvedValue([]);
     await POST(req(msg('/cerca xyzqwkk')));
     expect(mocks.botSearch).toHaveBeenCalledWith('xyzqwkk');
-    expect(lastSend().text).toContain('Nessun brano');
+    expect(lastSend().text).toBe('Nessun risultato per «xyzqwkk». Prova altre parole.');
   });
 
   it('/menu: mostra il menu con la tastiera dei pulsanti', async () => {

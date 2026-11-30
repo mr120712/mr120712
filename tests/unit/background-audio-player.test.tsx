@@ -23,21 +23,32 @@ import {
 } from '@/components/custom/music/music-player';
 import { setPlaybackSpeed } from '@/lib/music/playback-speed';
 
-const audiusA: MusicPlayerTrack = {
-  qualifiedId: 'audius:track-a',
+const trackA: MusicPlayerTrack = {
+  qualifiedId: 'jamendo:101',
   title: 'Alba',
   artistName: 'Artista Uno',
-  artworkUrl: 'https://creatornode.audius.co/content/Qm/480x480.jpg',
-  sourceLabel: 'Audius',
+  artworkUrl: 'https://covers.example/content/Qm/480x480.jpg',
+  sourceLabel: 'Jamendo',
   sourceUrl: null,
   durationSeconds: 200,
-  playbackMode: 'audius',
+  playbackMode: 'jamendo',
 };
-const audiusB: MusicPlayerTrack = {
-  ...audiusA,
-  qualifiedId: 'audius:track-b',
+const trackB: MusicPlayerTrack = {
+  ...trackA,
+  qualifiedId: 'jamendo:102',
   title: 'Brezza',
   artworkUrl: null,
+};
+// Brano in evidenza (file privato servito dal proxy): aspetta il permesso prima dell'audio.
+const featured: MusicPlayerTrack = {
+  qualifiedId: 'upload:Pop/Autrice - Canzone.mp3',
+  title: 'Canzone',
+  artistName: 'Autrice',
+  sourceLabel: 'In evidenza',
+  sourceUrl: null,
+  durationSeconds: 200,
+  streamUrl: `/api/music/home-tracks/stream?p=${encodeURIComponent('Pop/Autrice - Canzone.mp3')}`,
+  playbackMode: 'upload',
 };
 const video: MusicPlayerTrack = {
   qualifiedId: 'youtube:aaaaaaaaaaa',
@@ -71,8 +82,9 @@ const station: MusicPlayerTrack = {
 };
 
 const queues: Record<string, MusicPlayerTrack[]> = {
-  'Avvia Audius': [audiusA, audiusB],
-  'Avvia misto': [audiusA, video],
+  'Avvia brani': [trackA, trackB],
+  'Avvia in evidenza': [featured],
+  'Avvia misto': [trackA, video],
   'Avvia podcast': [episode1, episode2],
   'Avvia radio': [station],
 };
@@ -277,17 +289,17 @@ afterEach(async () => {
 describe('fine brano con Solco nascosto (schermo bloccato)', () => {
   it('prepara il successivo senza consumare ascolti e a fine brano cambia src nello stesso evento', async () => {
     const { container, audio, state } = await mountPlayer();
-    await start(container, 'Avvia Audius');
-    expect(audio.getAttribute('src')).toBe('/api/music/audius/tracks/track-a/stream');
+    await start(container, 'Avvia brani');
+    expect(audio.getAttribute('src')).toBe('/api/music/jamendo/101/stream');
     expect(fetchPaths().filter((path) => path === '/api/music/plays')).toHaveLength(1);
 
-    // 15 seconds before the end: rights of B checked with GET …/playback (never a play).
+    // 15 seconds before the end: B is prepared with no per-track rights request (never a play).
     state.duration = 200;
     state.currentTime = 185;
     state.paused = false;
     await fire(audio, 'timeupdate');
-    expect(mocks.apiFetch).toHaveBeenLastCalledWith(
-      '/api/music/audius/tracks/track-b/playback',
+    expect(mocks.apiFetch).not.toHaveBeenCalledWith(
+      expect.stringContaining('/playback'),
       expect.anything(),
     );
     expect(fetchPaths().filter((path) => path === '/api/music/plays')).toHaveLength(1);
@@ -308,7 +320,7 @@ describe('fine brano con Solco nascosto (schermo bloccato)', () => {
       audio.dispatchEvent(new Event('pause'));
       audio.dispatchEvent(new Event('ended'));
       // Same task as 'ended': no await, no network round trip before play().
-      expect(audio.getAttribute('src')).toBe('/api/music/audius/tracks/track-b/stream');
+      expect(audio.getAttribute('src')).toBe('/api/music/jamendo/102/stream');
       expect(play).toHaveBeenCalledTimes(1);
       expect(session.metadata?.title).toBe('Brezza');
       expect(session.playbackState).toBe('playing');
@@ -407,7 +419,7 @@ describe('fine brano con Solco nascosto (schermo bloccato)', () => {
 
   it('ripeti brano: l’elemento va in loop e non arriva mai a "ended"', async () => {
     const { container, audio } = await mountPlayer();
-    await start(container, 'Avvia Audius');
+    await start(container, 'Avvia brani');
     expect(audio.loop).toBe(false);
     await act(async () => button(container, 'Ripeti: disattivato').click());
     await act(async () => button(container, 'Ripeti: tutta la coda').click());
@@ -418,7 +430,7 @@ describe('fine brano con Solco nascosto (schermo bloccato)', () => {
 describe('controlli di sistema (schermata di blocco, notifica, cuffie)', () => {
   it('musica: precedente/successivo; i salti ±secondi sono azzerati esplicitamente', async () => {
     const { container } = await mountPlayer();
-    await start(container, 'Avvia Audius');
+    await start(container, 'Avvia brani');
     expect(typeof handlers.get('previoustrack')).toBe('function');
     expect(typeof handlers.get('nexttrack')).toBe('function');
     expect(typeof handlers.get('seekto')).toBe('function');
@@ -427,7 +439,7 @@ describe('controlli di sistema (schermata di blocco, notifica, cuffie)', () => {
     expect(handlers.get('seekbackward')).toBeNull();
     expect(handlers.get('seekforward')).toBeNull();
     expect(session.metadata?.artwork).toEqual([
-      { src: audiusA.artworkUrl, sizes: '480x480', type: 'image/jpeg' },
+      { src: trackA.artworkUrl, sizes: '480x480', type: 'image/jpeg' },
     ]);
   });
 
@@ -455,79 +467,31 @@ describe('controlli di sistema (schermata di blocco, notifica, cuffie)', () => {
     expect(typeof handlers.get('pause')).toBe('function');
   });
 
-  it('play da schermata di blocco: play() subito, verifica dell’accesso in parallelo', async () => {
+  it('play da schermata di blocco: play() subito, senza alcuna verifica di rete prima', async () => {
     const { container } = await mountPlayer();
-    await start(container, 'Avvia Audius');
+    await start(container, 'Avvia brani');
     await act(async () => handlers.get('pause')?.({ action: 'pause' }));
     expect(status(container)).toBe('paused');
     expect(session.playbackState).toBe('paused');
 
-    let answer: (value: unknown) => void = () => undefined;
-    mocks.apiFetch.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          answer = resolve;
-        }),
-    );
     const play = vi.mocked(HTMLMediaElement.prototype.play);
     play.mockClear();
+    mocks.apiFetch.mockClear();
     await act(async () => {
       handlers.get('play')?.({ action: 'play' });
       expect(play).toHaveBeenCalledTimes(1);
       await flush();
     });
-    expect(mocks.apiFetch).toHaveBeenLastCalledWith(
-      '/api/music/audius/tracks/track-a/playback',
+    expect(mocks.apiFetch).not.toHaveBeenCalledWith(
+      expect.stringContaining('/playback'),
       expect.anything(),
     );
-    await act(async () => {
-      answer({ allowed: true });
-      await flush();
-    });
     expect(status(container)).toBe('playing');
-  });
-
-  it('play da schermata di blocco con rete assente o verifica temporanea: continua a suonare', async () => {
-    const { container, audio } = await mountPlayer();
-    await start(container, 'Avvia Audius');
-    for (const failure of [
-      new TypeError('Failed to fetch'),
-      new Error('apiFetch failed (429)', { cause: { error: 'rate_limited' } }),
-      new Error('apiFetch failed (503)', {
-        cause: { allowed: false, reason: 'entitlement_unavailable' },
-      }),
-    ]) {
-      await act(async () => handlers.get('pause')?.({ action: 'pause' }));
-      mocks.apiFetch.mockRejectedValueOnce(failure);
-      await act(async () => {
-        handlers.get('play')?.({ action: 'play' });
-        await flush();
-      });
-      expect(audio.getAttribute('src')).toBe('/api/music/audius/tracks/track-a/stream');
-      expect(status(container)).toBe('playing');
-      expect(container.textContent).not.toContain('Nessun audio');
-    }
-  });
-
-  it('play da schermata di blocco con accesso revocato: ferma l’audio e spiega perché', async () => {
-    const { container, audio } = await mountPlayer();
-    await start(container, 'Avvia Audius');
-    await act(async () => handlers.get('pause')?.({ action: 'pause' }));
-    mocks.apiFetch.mockRejectedValueOnce(
-      new Error('apiFetch failed (403)', { cause: { allowed: false, reason: 'pro_required' } }),
-    );
-    await act(async () => {
-      handlers.get('play')?.({ action: 'play' });
-      await flush();
-    });
-    expect(audio.getAttribute('src')).toBeNull();
-    expect(status(container)).toBe('error');
-    expect(container.textContent).toContain('richiede un abbonamento Solco Pro attivo');
   });
 
   it('passaggio automatico rifiutato da iOS: Now Playing torna in pausa', async () => {
     const { container, audio, state } = await mountPlayer();
-    await start(container, 'Avvia Audius');
+    await start(container, 'Avvia brani');
     state.duration = 200;
     state.currentTime = 185;
     state.paused = false;
@@ -544,7 +508,7 @@ describe('controlli di sistema (schermata di blocco, notifica, cuffie)', () => {
       audio.dispatchEvent(new Event('ended'));
       await flush();
     });
-    expect(audio.getAttribute('src')).toBe('/api/music/audius/tracks/track-b/stream');
+    expect(audio.getAttribute('src')).toBe('/api/music/jamendo/102/stream');
     expect(status(container)).toBe('paused');
     expect(session.playbackState).toBe('paused');
   });
@@ -556,7 +520,8 @@ describe('controlli di sistema (schermata di blocco, notifica, cuffie)', () => {
         release = resolve;
       });
     const { container, audio } = await mountPlayer();
-    await start(container, 'Avvia Audius');
+    // Un brano in evidenza aspetta il permesso prima dell'audio (gli stream aperti no).
+    await start(container, 'Avvia in evidenza');
     expect(status(container)).toBe('loading');
     await act(async () => handlers.get('pause')?.({ action: 'pause' }));
     expect(status(container)).toBe('paused');
@@ -573,7 +538,7 @@ describe('controlli di sistema (schermata di blocco, notifica, cuffie)', () => {
 
   it('il cursore di sistema segue gli eventi dell’elemento, non ogni timeupdate', async () => {
     const { container, audio, state } = await mountPlayer();
-    await start(container, 'Avvia Audius');
+    await start(container, 'Avvia brani');
     state.duration = 200;
     state.currentTime = 0;
     // La velocità viene dallo store "slowed/sped up": sceglila e l'elemento la assume al loadedmetadata.
@@ -617,7 +582,7 @@ describe('sessione audio e riconnessioni', () => {
   it('dichiara la sessione playback quando parte l’audio e la rilascia alla chiusura', async () => {
     const { container } = await mountPlayer();
     expect(audioSession.type).toBe('auto');
-    await start(container, 'Avvia Audius');
+    await start(container, 'Avvia brani');
     expect(audioSession.type).toBe('playback');
     await act(async () => button(container, 'Chiudi il player').click());
     expect(audioSession.type).toBe('auto');
