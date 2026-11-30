@@ -200,7 +200,7 @@ describe('avviso "video fermato" nel player condiviso', () => {
     expect(shown?.closest('[data-youtube-official-frame]')).not.toBeNull();
     expect(shown?.previousElementSibling?.className).toMatch(/videoHost/);
     expect(container.contains(document.activeElement)).toBe(false);
-    expect(button(container, 'Continua in background con Audius')).toBeTruthy();
+    expect(button(container, 'Continua in background solo audio')).toBeTruthy();
     // Nothing was switched automatically: no Audius search, no audio.
     expect(mocks.apiFetch).not.toHaveBeenCalledWith(
       expect.stringContaining('/api/music/search'),

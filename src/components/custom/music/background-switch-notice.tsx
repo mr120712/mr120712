@@ -1,6 +1,6 @@
 // @polsia:user-owned — avviso al ritorno su Solco: il video YouTube si è fermato perché l'app è
 // stata nascosta (YouTube non consente l'ascolto in background). Propone, solo con un tocco, di
-// continuare lo stesso brano su Audius con il flusso di "Ascolta in background", oppure di
+// continuare lo stesso brano in versione audio con il flusso di "Ascolta in background", oppure di
 // riprendere il video. Non è una finestra modale e non sposta il focus quando compare.
 'use client';
 
@@ -18,8 +18,8 @@ import styles from './background-switch-notice.module.css';
 export const RETURN_NOTICE_TEXT =
   'Il video si è fermato perché sei uscito dall’app. YouTube non permette l’ascolto in background.';
 export const RETURN_NOTICE_MISSING_TEXT =
-  'Questo brano non è su Audius: puoi riprendere il video o aprirlo su YouTube.';
-export const RETURN_NOTICE_ERROR_TEXT = 'Non riesco a cercare su Audius adesso. Riprova tra poco.';
+  'Questo brano non è disponibile in versione audio: puoi riprendere il video o aprirlo su YouTube.';
+export const RETURN_NOTICE_ERROR_TEXT = 'Non riesco a cercare il brano adesso. Riprova tra poco.';
 
 /** How long the spoken text stays in the live region (browse mode would read it twice). */
 const ANNOUNCEMENT_MS = 7000;
@@ -241,10 +241,10 @@ export function BackgroundSwitchNotice({
             )}
             {/* Narrow video dock: .longLabel words are hidden visually, never from the name. */}
             {searching ? (
-              <span>Cerco su Audius…</span>
+              <span>Cerco il brano…</span>
             ) : (
               <span>
-                Continua <span className={styles.longLabel}>in background </span>con Audius
+                Continua <span className={styles.longLabel}>in background </span>solo audio
               </span>
             )}
           </button>

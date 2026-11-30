@@ -1,4 +1,4 @@
-// @polsia:user-owned — avviso "video fermato": il tocco su "Continua in background con Audius"
+// @polsia:user-owned — avviso "video fermato": il tocco su "Continua in background solo audio"
 // usa il flusso di "Ascolta in background" e sblocca l'audio nello stesso tocco (iOS). Una ricerca
 // fallita non diventa "non è su Audius"; il focus non cade sulla pagina quando l'avviso si chiude;
 // una sola ricerca per video anche con due controlli.
@@ -88,6 +88,14 @@ async function mount(
       }
       if (path.includes('/api/music/jamendo')) {
         return new Response(JSON.stringify({ outcome: 'not_configured', tracks: [] }));
+      }
+      if (path.includes('/api/music/background-sources')) {
+        return new Response(
+          JSON.stringify({
+            featured: { status: 'empty', tracks: [] },
+            audiocom: { status: 'disconnected', tracks: [] },
+          }),
+        );
       }
       mocks.order.push('search');
       await options.gate;
@@ -179,14 +187,14 @@ describe('avviso al ritorno su Solco', () => {
     expect(region?.textContent).toBe(text);
     expect(container.contains(document.activeElement)).toBe(false);
     expect(container.querySelector('[role="dialog"], dialog')).toBeNull();
-    expect(button(container, 'Continua in background con Audius')).toBeTruthy();
+    expect(button(container, 'Continua in background solo audio')).toBeTruthy();
     expect(button(container, 'Riprendi il video')).toBeTruthy();
     expect(button(container, 'Chiudi l’avviso sul video in pausa')).toBeTruthy();
   });
 
   it('il tocco principale sblocca l’audio nello stesso tocco e avvia lo stesso brano su Audius', async () => {
     const { container, onDismiss } = await mount([audiusTrack]);
-    const primary = button(container, 'Continua in background con Audius');
+    const primary = button(container, 'Continua in background solo audio');
     await act(async () => {
       primary.click();
       // Same call stack as the tap: the audio element is unlocked before any network wait.
@@ -209,7 +217,7 @@ describe('avviso al ritorno su Solco', () => {
   it('se il brano non è su Audius lo dice e offre di riprendere o aprire su YouTube', async () => {
     const { container, onDismiss } = await mount([]);
     await act(async () => {
-      button(container, 'Continua in background con Audius').click();
+      button(container, 'Continua in background solo audio').click();
       await flush();
     });
     await act(flush);
@@ -217,7 +225,7 @@ describe('avviso al ritorno su Solco', () => {
     expect(mocks.toast).not.toHaveBeenCalled();
     expect(onDismiss).not.toHaveBeenCalled();
     expect(noticeText(container)).toBe(
-      'Questo brano non è su Audius: puoi riprendere il video o aprirlo su YouTube.',
+      'Questo brano non è disponibile in versione audio: puoi riprendere il video o aprirlo su YouTube.',
     );
     expect(announcer()?.textContent).toBe(noticeText(container));
     const link = container.querySelector<HTMLAnchorElement>('a');
@@ -250,22 +258,20 @@ describe('avviso al ritorno su Solco', () => {
       let mode: SearchMode = failure;
       const { container, onDismiss } = await mount([audiusTrack], { search: () => mode });
       await act(async () => {
-        button(container, 'Continua in background con Audius').click();
+        button(container, 'Continua in background solo audio').click();
         await flush();
       });
       await act(flush);
       expect(mocks.playTrack).not.toHaveBeenCalled();
       expect(onDismiss).not.toHaveBeenCalled();
-      expect(noticeText(container)).toBe(
-        'Non riesco a cercare su Audius adesso. Riprova tra poco.',
-      );
-      expect(noticeText(container)).not.toContain('non è su Audius');
+      expect(noticeText(container)).toBe('Non riesco a cercare il brano adesso. Riprova tra poco.');
+      expect(noticeText(container)).not.toContain('non è disponibile');
       expect(container.querySelector('a')).toBeNull();
 
       // The button stays: the next tap searches again and switches.
       mode = 'ok';
       await act(async () => {
-        button(container, 'Continua in background con Audius').click();
+        button(container, 'Continua in background solo audio').click();
         await flush();
       });
       await act(flush);
@@ -292,7 +298,7 @@ describe('avviso al ritorno su Solco', () => {
     expect(document.activeElement).toBe(target);
 
     // After a successful switch to Audius too.
-    const primary = button(container, 'Continua in background con Audius');
+    const primary = button(container, 'Continua in background solo audio');
     primary.focus();
     await act(async () => {
       primary.click();
@@ -324,7 +330,7 @@ describe('avviso al ritorno su Solco', () => {
       await flush();
     });
     // The search is pending: the notice shows it too and its tap joins the same search.
-    const primary = button(container, 'Cerco su Audius…');
+    const primary = button(container, 'Cerco il brano…');
     expect(primary.getAttribute('aria-disabled')).toBe('true');
     await act(async () => {
       primary.click();
