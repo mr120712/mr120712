@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>solco.ai — Domande sui metadati musicali con Claude e Gemini</title>
-  <meta name="description" content="solco.ai di Solcomusic: chiedi a Claude o Gemini aiuto per metadati, crediti, generi e descrizioni dei tuoi brani. 2 risposte gratis al mese con un account Solcomusic." />
+  <title>solco.ai — Metadati musicali, di Solcomusic</title>
+  <meta name="description" content="solco.ai di Solcomusic: uno strumento per metadati, crediti, generi e descrizioni dei brani. Al momento da questa pagina non si possono fare domande ai modelli." />
   <!-- Google Fonts: Inter e Space Grotesk -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -138,7 +138,6 @@
         <a href="https://www.solcomusic.online/login" class="block w-full text-center py-3.5 rounded-xl btn-gradient-primary font-semibold text-sm text-white">Accedi a Solcomusic</a>
         <a href="https://www.solcomusic.online/signup" class="block w-full text-center py-3.5 rounded-xl bg-white/10 hover:bg-white/15 font-semibold text-sm text-white">Crea un account gratuito</a>
       </div>
-      <p class="mt-4 text-xs text-slate-500">Il piano Free include due risposte AI al mese. Dopo l’accesso torna a questa pagina per usare i modelli.</p>
     </div>
   </div>
   <!-- 1) NAVBAR TRASPARENTE CON GLASSMORPHISM -->
@@ -175,7 +174,6 @@
         <!-- Link di navigazione Desktop -->
         <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
           <a href="#cosa-fa" class="hover:text-white transition-colors">Cosa fa</a>
-          <a href="#prezzi" class="hover:text-white transition-colors">Prezzi</a>
         </nav>
 
         <!-- Azioni Destra + Menu Mobile -->
@@ -195,7 +193,6 @@
     <!-- Menu Mobile a discesa -->
     <div id="mobile-menu" class="hidden md:hidden border-t border-white/10 bg-[#090A10]/95 backdrop-blur-xl px-4 pt-3 pb-5 space-y-2">
       <a href="#cosa-fa" onclick="toggleMobileMenu()" class="block px-3 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/5">Cosa fa</a>
-      <a href="#prezzi" onclick="toggleMobileMenu()" class="block px-3 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/5">Prezzi</a>
       <div class="pt-2">
         <button onclick="toggleMobileMenu(); openModal()" class="w-full py-3 rounded-xl btn-gradient-primary text-sm font-semibold text-white">
           Accedi
@@ -208,10 +205,10 @@
   <section class="relative pt-28 pb-16 lg:pt-36 lg:pb-20 overflow-hidden">
     <div class="max-w-4xl mx-auto px-6 text-center space-y-6">
       <p class="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">solco.ai · di Solcomusic</p>
-      <h1 class="font-display text-4xl sm:text-5xl font-bold text-white leading-tight">Domande sui metadati musicali, con Claude e Gemini</h1>
+      <h1 class="font-display text-4xl sm:text-5xl font-bold text-white leading-tight">Metadati musicali, di Solcomusic</h1>
       <p class="text-lg text-slate-300 max-w-2xl mx-auto">
-        Chiedi aiuto per titoli, crediti, generi, mood, descrizioni e schede di catalogo. Il modello risponde
-        partendo da quello che scrivi tu e indica cosa manca. Usa il tuo account Solcomusic.
+        solco.ai è pensato per titoli, crediti, generi, mood, descrizioni e schede di catalogo.
+        Al momento da questa pagina non si possono fare domande ai modelli.
       </p>
       <div class="flex flex-col sm:flex-row gap-3 justify-center">
         <button onclick="openModal()" class="px-7 py-4 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/12 text-slate-100 font-semibold">Accedi con Solcomusic</button>
@@ -244,33 +241,6 @@
           non deposita opere presso SIAE o altre società di gestione e non distribuisce musica. Le risposte sono
           generate da un modello AI: controllale sempre prima di usarle.
         </p>
-      </div>
-    </div>
-  </section>
-
-  <!-- 4) PREZZI: quelli veri, dell'account Solcomusic -->
-  <section id="prezzi" class="py-16 lg:py-20 border-t border-white/[0.06]">
-    <div class="max-w-5xl mx-auto px-6 space-y-10">
-      <h2 class="font-display text-3xl font-bold text-white text-center">Prezzi</h2>
-      <div class="grid gap-6 md:grid-cols-2">
-        <div class="glass-card rounded-3xl p-7 space-y-4">
-          <h3 class="font-display text-xl font-bold text-white">Free</h3>
-          <p class="text-3xl font-bold text-white">0 €</p>
-          <ul class="text-sm text-slate-300 space-y-2 list-disc pl-5">
-            <li>2 risposte AI al mese</li>
-            <li>Serve un account Solcomusic con l’email verificata</li>
-          </ul>
-          <a href="https://www.solcomusic.online/signup" class="block text-center py-3.5 rounded-xl bg-white/10 hover:bg-white/15 font-semibold text-sm text-white">Crea un account gratuito</a>
-        </div>
-        <div class="glass-card rounded-3xl p-7 space-y-4 border border-cyan-400/30">
-          <h3 class="font-display text-xl font-bold text-white">Premium Solcomusic</h3>
-          <p class="text-sm text-slate-300">Il prezzo è quello dei piani Solcomusic (Premium, Premium Plus, Family).</p>
-          <ul class="text-sm text-slate-300 space-y-2 list-disc pl-5">
-            <li>Risposte AI senza limite mensile (fino a 60 al giorno)</li>
-            <li>Tutti gli altri vantaggi del tuo piano Solcomusic</li>
-          </ul>
-          <a href="https://www.solcomusic.online/piani" class="block text-center py-3.5 rounded-xl btn-gradient-primary font-semibold text-sm text-white">Vedi i piani Solcomusic</a>
-        </div>
       </div>
     </div>
   </section>
