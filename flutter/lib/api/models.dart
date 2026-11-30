@@ -1,9 +1,16 @@
 // Modelli dell'app Solco. Rispecchiano le risposte JSON del backend
 // (src/lib/contracts/* del sito). Solo i campi che servono all'app.
 
-/// Un'unità riproducibile dal lettore, indipendente dalla fonte (Audius, radio,
-/// podcast). Lo `streamPath` è relativo all'origine; il lettore vi antepone il
-/// baseUrl e passa il cookie di sessione.
+/// Messaggio per i brani di una fonte che Solco non offre più (stesso testo del sito).
+const String kRemovedSourceMessage = 'Questo brano non è più disponibile su Solco.';
+
+/// true per gli id `audius:<id>`: ascolti e brani salvati in passato da una fonte che Solco non
+/// offre più. Il server li elenca ancora (cronologia, Preferiti, playlist) ma non sono riproducibili.
+bool isRemovedSourceId(String qualifiedId) => qualifiedId.startsWith('audius:');
+
+/// Un'unità riproducibile dal lettore, indipendente dalla fonte (brani in evidenza,
+/// radio, podcast, file scaricati). Lo `streamPath` è relativo all'origine; il lettore
+/// vi antepone il baseUrl e passa il cookie di sessione.
 class PlayableItem {
   PlayableItem({
     required this.qualifiedId,
@@ -25,19 +32,15 @@ class PlayableItem {
   final String streamPath;
   final int? durationSeconds;
   final bool isLive;
-  final String sourceLabel; // "Audius" | "Radio" | nome del podcast
-  final String playbackMode; // audius | radio | podcast
+  final String sourceLabel; // "In evidenza" | "Radio" | nome del podcast
+  final String playbackMode; // featured | radio | podcast | download
   /// Percorso di un file scaricato: se presente, si riproduce OFFLINE da qui.
   final String? localPath;
 
   bool get isOffline => localPath != null;
 }
 
-String _sourceLabelForMode(String mode) => switch (mode) {
-      'radio' => 'Radio',
-      'podcast' => 'Podcast',
-      _ => 'Audius',
-    };
+String _sourceLabelForMode(String mode) => mode == 'radio' ? 'Radio' : 'Podcast';
 
 /// Un «brano in evidenza» self-hosted (messo dall'amministratore), da /api/music/home-tracks.
 /// `streamUrl`/`artworkUrl` possono essere un percorso del proxy same-origin (file privato, servito
@@ -176,49 +179,6 @@ class Lyrics {
       );
 }
 
-class AudiusTrack {
-  AudiusTrack({
-    required this.id,
-    required this.qualifiedId,
-    required this.title,
-    required this.artistName,
-    this.artworkUrl,
-    this.durationSeconds,
-  });
-
-  final String id;
-  final String qualifiedId; // "audius:<id>"
-  final String title;
-  final String artistName;
-  final String? artworkUrl;
-  final int? durationSeconds;
-
-  factory AudiusTrack.fromJson(Map<String, dynamic> json) {
-    return AudiusTrack(
-      id: json['id'] as String,
-      qualifiedId: json['qualifiedId'] as String? ?? 'audius:${json['id']}',
-      title: (json['title'] as String?) ?? 'Senza titolo',
-      artistName: (json['artistName'] as String?) ?? '',
-      artworkUrl: json['artworkUrl'] as String?,
-      durationSeconds: (json['durationSeconds'] as num?)?.toInt(),
-    );
-  }
-
-  /// Percorso (relativo all'origine) dello stream Audius sul backend di Solco.
-  String get streamPath => '/api/music/audius/tracks/$id/stream';
-
-  PlayableItem toPlayable() => PlayableItem(
-        qualifiedId: qualifiedId,
-        title: title,
-        subtitle: artistName,
-        artworkUrl: artworkUrl,
-        streamPath: streamPath,
-        durationSeconds: durationSeconds,
-        sourceLabel: 'Audius',
-        playbackMode: 'audius',
-      );
-}
-
 class SessionUser {
   SessionUser({required this.id, required this.name, required this.email});
   final String id;
@@ -235,8 +195,9 @@ class SessionUser {
   }
 }
 
-/// Una voce della cronologia (GET /api/music/library → history). Audius, radio e
-/// podcast sono riproducibili; le altre fonti (jamendo/youtube) per ora no.
+/// Una voce della cronologia (GET /api/music/library → history). Radio e podcast sono
+/// riproducibili; le altre fonti (jamendo/youtube) per ora no. Le voci `audius:<id>` vengono da
+/// una fonte rimossa: restano elencate ma non si riproducono più ([isRemovedSource]).
 class HistoryEntry {
   HistoryEntry({
     required this.qualifiedId,
@@ -258,16 +219,16 @@ class HistoryEntry {
   final int playCount;
   final String lastPlayedAt;
 
+  /// Ascolto salvato in passato da una fonte che Solco non offre più.
+  bool get isRemovedSource => isRemovedSourceId(qualifiedId);
+
   /// Ricostruisce l'unità riproducibile dall'identificativo qualificato.
-  /// Null per jamendo/youtube (non riproducibili nell'app per ora).
+  /// Null per jamendo/youtube (non riproducibili nell'app per ora) e per le fonti rimosse.
   PlayableItem? toPlayable() {
     final q = qualifiedId;
     String? path;
     String? mode;
-    if (q.startsWith('audius:')) {
-      path = '/api/music/audius/tracks/${q.substring(7)}/stream';
-      mode = 'audius';
-    } else if (q.startsWith('radio:')) {
+    if (q.startsWith('radio:')) {
       path = '/api/music/radio/${q.substring(6)}/stream';
       mode = 'radio';
     } else if (q.startsWith('podcast:')) {
@@ -294,13 +255,15 @@ class HistoryEntry {
   }
 
   factory HistoryEntry.fromJson(Map<String, dynamic> json) {
+    final qualifiedId = (json['qualifiedId'] as String?) ?? '';
     return HistoryEntry(
-      qualifiedId: (json['qualifiedId'] as String?) ?? '',
+      qualifiedId: qualifiedId,
       title: (json['title'] as String?) ?? 'Senza titolo',
       artistName: (json['artistName'] as String?) ?? '',
-      artworkUrl: json['artworkUrl'] as String?,
+      // Il server toglie già la copertina alle fonti rimosse; qui per sicurezza non la si legge.
+      artworkUrl: isRemovedSourceId(qualifiedId) ? null : json['artworkUrl'] as String?,
       durationSeconds: (json['durationSeconds'] as num?)?.toInt(),
-      playbackMode: (json['playbackMode'] as String?) ?? 'audius',
+      playbackMode: (json['playbackMode'] as String?) ?? '',
       playCount: (json['playCount'] as num?)?.toInt() ?? 1,
       lastPlayedAt: (json['lastPlayedAt'] as String?) ?? '',
     );
@@ -410,108 +373,41 @@ class PlaylistItem {
   });
 
   final String id;
-  final String source; // audius | youtube | song
+  final String source; // youtube | song | audius (fonte rimossa: solo voci salvate in passato)
   final String sourceId;
   final String? title;
   final String? creatorName;
   final String? artworkUrl;
   final int? durationSeconds;
 
-  bool get isAudius => source == 'audius';
-
-  AudiusTrack? get audiusTrack {
-    if (!isAudius) return null;
-    return AudiusTrack(
-      id: sourceId,
-      qualifiedId: 'audius:$sourceId',
-      title: title ?? 'Senza titolo',
-      artistName: creatorName ?? '',
-      artworkUrl: artworkUrl,
-      durationSeconds: durationSeconds,
-    );
-  }
+  /// Voce salvata in passato da una fonte che Solco non offre più: elencata, mai riproducibile.
+  bool get isRemovedSource => source == 'audius';
 
   factory PlaylistItem.fromJson(Map<String, dynamic> json) {
+    final source = (json['source'] as String?) ?? 'song';
     return PlaylistItem(
       id: (json['id'] as String?) ?? '',
-      source: (json['source'] as String?) ?? 'song',
+      source: source,
       sourceId: (json['sourceId'] as String?) ?? '',
       title: json['title'] as String?,
       creatorName: json['creatorName'] as String?,
-      artworkUrl: json['artworkUrl'] as String?,
+      // Il server toglie già la copertina alle fonti rimosse; qui per sicurezza non la si legge.
+      artworkUrl: source == 'audius' ? null : json['artworkUrl'] as String?,
       durationSeconds: (json['durationSeconds'] as num?)?.toInt(),
     );
   }
 }
 
-/// Una playlist dell'utente (GET /api/music/collections → collections).
 /// (source, sourceId) favoritabili ricavati da un qualifiedId del player, oppure null se il brano
-/// non è favoritabile (radio, podcast, file locali e registrazioni non sono tra le sorgenti dei
-/// Preferiti, che accettano solo 'audius' e 'youtube').
+/// non è favoritabile (brani in evidenza, radio, podcast e file locali non sono tra le sorgenti
+/// dei Preferiti: il server accetta solo 'youtube').
 ({String source, String sourceId})? favoriteTargetFor(String qualifiedId) {
-  final audius = RegExp(r'^audius:([A-Za-z0-9_-]{1,128})$').firstMatch(qualifiedId);
-  if (audius != null) return (source: 'audius', sourceId: audius.group(1)!);
   final youtube = RegExp(r'^youtube:([A-Za-z0-9_-]{11})$').firstMatch(qualifiedId);
   if (youtube != null) return (source: 'youtube', sourceId: youtube.group(1)!);
   return null;
 }
 
-/// Una playlist tematica dei "Classici per decennio".
-class ClassicsPlaylist {
-  ClassicsPlaylist({
-    required this.id,
-    required this.title,
-    required this.description,
-    required this.tracks,
-  });
-
-  final String id;
-  final String title;
-  final String description;
-  final List<AudiusTrack> tracks;
-
-  factory ClassicsPlaylist.fromJson(Map<String, dynamic> json) {
-    final tracks = ((json['tracks'] as List?) ?? const [])
-        .whereType<Map<String, dynamic>>()
-        .map(AudiusTrack.fromJson)
-        .toList();
-    return ClassicsPlaylist(
-      id: (json['id'] as String?) ?? '',
-      title: (json['title'] as String?) ?? 'Playlist',
-      description: (json['description'] as String?) ?? '',
-      tracks: tracks,
-    );
-  }
-}
-
-/// Risposta dei "Classici per decennio": decennio scelto + le sue playlist.
-class ClassicsResult {
-  ClassicsResult({
-    required this.decade,
-    required this.label,
-    required this.tagline,
-    required this.playlists,
-  });
-
-  final String decade;
-  final String label;
-  final String tagline;
-  final List<ClassicsPlaylist> playlists;
-
-  factory ClassicsResult.fromJson(Map<String, dynamic> json) {
-    final playlists = ((json['playlists'] as List?) ?? const [])
-        .whereType<Map<String, dynamic>>()
-        .map(ClassicsPlaylist.fromJson)
-        .toList();
-    return ClassicsResult(
-      decade: (json['decade'] as String?) ?? '',
-      label: (json['label'] as String?) ?? '',
-      tagline: (json['tagline'] as String?) ?? '',
-      playlists: playlists,
-    );
-  }
-}
-
+/// Una playlist dell'utente (GET /api/music/collections → collections).
 class Playlist {
   Playlist({
     required this.id,
@@ -524,10 +420,6 @@ class Playlist {
   final String name;
   final String kind;
   final List<PlaylistItem> items;
-
-  int get audiusCount => items.where((item) => item.isAudius).length;
-  List<AudiusTrack> get audiusTracks =>
-      items.map((item) => item.audiusTrack).whereType<AudiusTrack>().toList();
 
   factory Playlist.fromJson(Map<String, dynamic> json) {
     final items = ((json['items'] as List?) ?? const [])
@@ -718,6 +610,40 @@ class PodcastDetail {
   }
 }
 
+/// Risultati della ricerca unificata (GET /api/music/search-all?featured=1 → sources): brani in
+/// evidenza di Solco, radio e podcast. YouTube ha la sua schermata (ricerca solo all'invio).
+class SearchResults {
+  const SearchResults({
+    this.featured = const [],
+    this.stations = const [],
+    this.podcasts = const [],
+  });
+
+  final List<FeaturedTrack> featured;
+  final List<RadioStation> stations;
+  final List<Podcast> podcasts;
+
+  bool get isEmpty => featured.isEmpty && stations.isEmpty && podcasts.isEmpty;
+
+  factory SearchResults.fromJson(Map<String, dynamic> json) {
+    final sources = (json['sources'] as Map<String, dynamic>?) ?? const {};
+    List<T> section<T>(String source, String key, T Function(Map<String, dynamic>) from) {
+      final data = sources[source];
+      if (data is! Map<String, dynamic>) return <T>[];
+      return ((data[key] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(from)
+          .toList();
+    }
+
+    return SearchResults(
+      featured: section('featured', 'tracks', FeaturedTrack.fromJson),
+      stations: section('radio', 'stations', RadioStation.fromJson),
+      podcasts: section('podcasts', 'podcasts', Podcast.fromJson),
+    );
+  }
+}
+
 /// Un video YouTube dalla ricerca (GET /api/music/search-all → sources.youtube.videos).
 /// Si riproduce solo col player ufficiale YouTube (IFrame API in un WebView).
 class YouTubeVideo {
@@ -778,7 +704,9 @@ class DownloadedTrack {
   final String? artworkUrl;
   final int? durationSeconds;
   final String mimeType;
-  final String source; // audius-download | podcast-download
+  // podcast-download, oppure audius-download: copie scaricate in passato da una fonte rimossa
+  // (il file resta sul dispositivo e si riascolta, ma non si può più riscaricare).
+  final String source;
   final String filePath;
   final String? creditLine;
   final String? sourceName;
@@ -786,15 +714,22 @@ class DownloadedTrack {
   final String? licenseUrl;
   final String? sourceUrl;
 
-  String get playbackMode => source == 'podcast-download' ? 'podcast' : 'audius';
-  String get sourceLabel =>
-      source == 'podcast-download' ? (album ?? 'Podcast') : 'Audius';
+  bool get _isPodcast => source == 'podcast-download';
+
+  /// Copia scaricata in passato da una fonte che Solco non offre più.
+  bool get isRemovedSource => source == 'audius-download' || isRemovedSourceId(qualifiedId);
+
+  String get playbackMode => _isPodcast ? 'podcast' : 'download';
+  String get sourceLabel => _isPodcast ? (album ?? 'Podcast') : 'Scaricato';
+
+  /// Copertina da mostrare: nessuna per le fonti rimosse, così l'app non le contatta più.
+  String? get displayArtworkUrl => isRemovedSource ? null : artworkUrl;
 
   PlayableItem toPlayable() => PlayableItem(
         qualifiedId: qualifiedId,
         title: title,
         subtitle: artist ?? sourceLabel,
-        artworkUrl: artworkUrl,
+        artworkUrl: displayArtworkUrl,
         streamPath: '',
         durationSeconds: durationSeconds,
         sourceLabel: sourceLabel,
@@ -830,7 +765,7 @@ class DownloadedTrack {
       artworkUrl: json['artworkUrl'] as String?,
       durationSeconds: (json['durationSeconds'] as num?)?.toInt(),
       mimeType: (json['mimeType'] as String?) ?? 'audio/mpeg',
-      source: (json['source'] as String?) ?? 'audius-download',
+      source: (json['source'] as String?) ?? '',
       filePath: (json['filePath'] as String?) ?? '',
       creditLine: json['creditLine'] as String?,
       sourceName: json['sourceName'] as String?,

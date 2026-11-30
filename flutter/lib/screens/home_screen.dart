@@ -4,12 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/featured_sections.dart';
-import '../widgets/track_tile.dart';
-import 'classics_screen.dart';
 import 'favorites_screen.dart';
 import 'podcasts_screen.dart';
 import 'radio_screen.dart';
-import 'record_pool_screen.dart';
 import 'youtube_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -17,131 +14,77 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final trending = ref.watch(trendingProvider);
-    final player = ref.watch(playerProvider);
-    final tracks = trending.valueOrNull ?? const [];
     return RefreshIndicator(
-      onRefresh: () async => ref.refresh(trendingProvider.future),
-      child: ListView.builder(
+      onRefresh: () async {
+        ref.invalidate(featuredSectionsProvider);
+        try {
+          await ref.read(featuredSectionsProvider.future);
+        } catch (_) {
+          // I brani in evidenza sono un di più: se non arrivano, la Home resta com'è.
+        }
+      },
+      child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(top: 8, bottom: 16),
-        itemCount: tracks.isEmpty ? 2 : tracks.length + 1,
-        itemBuilder: (context, i) {
-          if (i == 0) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: _ListeningHero(),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Row(
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: _ListeningHero(),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _BrowseCard(
-                          icon: Icons.radio,
-                          label: 'Radio',
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(builder: (_) => const RadioScreen()),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _BrowseCard(
-                          icon: Icons.podcasts,
-                          label: 'Podcast',
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(builder: (_) => const PodcastsScreen()),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _BrowseCard(
-                          icon: Icons.ondemand_video,
-                          label: 'YouTube',
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(builder: (_) => const YouTubeScreen()),
-                          ),
-                        ),
-                      ),
-                    ],
+                Expanded(
+                  child: _BrowseCard(
+                    icon: Icons.radio,
+                    label: 'Radio',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const RadioScreen()),
+                    ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _BrowseCard(
-                          icon: Icons.album,
-                          label: 'Record Pool',
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(builder: (_) => const RecordPoolScreen()),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _BrowseCard(
-                          icon: Icons.history_edu,
-                          label: 'Classici',
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(builder: (_) => const ClassicsScreen()),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _BrowseCard(
-                          icon: Icons.favorite,
-                          label: 'Preferiti',
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(builder: (_) => const FavoritesScreen()),
-                          ),
-                        ),
-                      ),
-                    ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _BrowseCard(
+                    icon: Icons.podcasts,
+                    label: 'Podcast',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const PodcastsScreen()),
+                    ),
                   ),
-                ),
-                const FeaturedSections(),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: Text('Tendenze su Audius',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                 ),
               ],
-            );
-          }
-          if (tracks.isEmpty) {
-            return Padding(
-              padding: const EdgeInsets.all(16),
-              child: trending.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (_, __) => _ErrorState(
-                  message: 'Impossibile caricare le tendenze.',
-                  onRetry: () => ref.invalidate(trendingProvider),
-                ),
-                data: (_) => const Center(
-                  child: Text('Nessun brano in tendenza al momento.'),
-                ),
-              ),
-            );
-          }
-          final track = tracks[i - 1];
-          // Le righe visibili seguono il brano corrente senza ascoltare la posizione del player.
-          return ListenableBuilder(
-            listenable: player ?? Listenable.merge(const []),
-            builder: (context, _) => TrackTile(
-              track: track,
-              playing: player?.current?.qualifiedId == track.qualifiedId,
-              onTap: () => player?.playQueue(tracks, i - 1),
             ),
-          );
-        },
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _BrowseCard(
+                    icon: Icons.ondemand_video,
+                    label: 'YouTube',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const YouTubeScreen()),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _BrowseCard(
+                    icon: Icons.favorite,
+                    label: 'Preferiti',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const FavoritesScreen()),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const FeaturedSections(),
+        ],
       ),
     );
   }
@@ -230,25 +173,6 @@ class _BrowseCard extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.message, required this.onRetry});
-  final String message;
-  final VoidCallback onRetry;
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(message),
-          const SizedBox(height: 12),
-          OutlinedButton(onPressed: onRetry, child: const Text('Riprova')),
-        ],
       ),
     );
   }

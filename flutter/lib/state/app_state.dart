@@ -30,12 +30,6 @@ final sessionProvider = FutureProvider<SessionUser?>((ref) async {
   return api.getSession();
 });
 
-/// Tendenze su Audius per la Home.
-final trendingProvider = FutureProvider<List<AudiusTrack>>((ref) async {
-  final api = await ref.watch(apiProvider.future);
-  return api.trending();
-});
-
 /// Brani in evidenza (self-hosted) per la Home, divisi in sezioni.
 final featuredSectionsProvider = FutureProvider<List<FeaturedSection>>((ref) async {
   final api = await ref.watch(apiProvider.future);
@@ -57,10 +51,10 @@ final rewardsProvider = FutureProvider<RewardsSummary>((ref) async {
 /// Testo di ricerca corrente.
 final searchQueryProvider = StateProvider<String>((ref) => '');
 
-/// Risultati della ricerca (Audius) per il testo corrente.
-final searchResultsProvider = FutureProvider<List<AudiusTrack>>((ref) async {
+/// Risultati della ricerca (brani in evidenza, radio, podcast) per il testo corrente.
+final searchResultsProvider = FutureProvider<SearchResults>((ref) async {
   final query = ref.watch(searchQueryProvider).trim();
-  if (query.length < 2) return const [];
+  if (query.length < 2) return const SearchResults();
   final api = await ref.watch(apiProvider.future);
   return api.search(query);
 });
@@ -86,42 +80,6 @@ final favoritesProvider = Provider<Playlist?>((ref) {
     if (collection.kind == 'favorites') return collection;
   }
   return null;
-});
-
-// --- Record Pool (brani royalty-free scaricabili, Audius OML) ---
-const recordPoolGenres = <({String slug, String label})>[
-  (slug: '', label: 'Tutti'),
-  (slug: 'techno', label: 'Techno'),
-  (slug: 'drum-and-bass', label: 'Drum & Bass'),
-  (slug: 'dubstep', label: 'Dubstep'),
-  (slug: 'trap', label: 'Trap'),
-  (slug: 'disco', label: 'Disco'),
-  (slug: 'funk', label: 'Funk'),
-  (slug: 'downtempo', label: 'Downtempo'),
-  (slug: 'ambient', label: 'Ambient'),
-  (slug: 'lo-fi', label: 'Lo-Fi'),
-  (slug: 'acoustic', label: 'Acustica'),
-  (slug: 'classical', label: 'Classica'),
-  (slug: 'jazz', label: 'Jazz'),
-];
-
-/// Record Pool per genere (slug vuoto = tutti).
-final recordPoolProvider = FutureProvider.family<List<AudiusTrack>, String>((ref, genre) async {
-  final api = await ref.watch(apiProvider.future);
-  return api.recordPool(genre: genre.isEmpty ? null : genre);
-});
-
-// --- Classici per decennio ---
-const classicsDecades = <({String slug, String label})>[
-  (slug: '60s', label: 'Anni 60'),
-  (slug: '70s', label: 'Anni 70'),
-  (slug: '80s', label: 'Anni 80'),
-  (slug: '90s', label: 'Anni 90'),
-];
-
-final classicsProvider = FutureProvider.family<ClassicsResult, String>((ref, decade) async {
-  final api = await ref.watch(apiProvider.future);
-  return api.classics(decade: decade);
 });
 
 /// Scoperta radio: testo corrente + stazioni (vuoto = più votate).

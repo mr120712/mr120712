@@ -331,12 +331,8 @@ class _Attribution extends StatelessWidget {
   final PlayableItem item;
   @override
   Widget build(BuildContext context) {
-    final text = switch (item.playbackMode) {
-      'audius' => 'Audius · Open Music License',
-      'radio' => 'Radio in diretta · ${item.subtitle}',
-      'podcast' => item.sourceLabel,
-      _ => item.sourceLabel,
-    };
+    final text =
+        item.playbackMode == 'radio' ? 'Radio in diretta · ${item.subtitle}' : item.sourceLabel;
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Text(
@@ -350,15 +346,14 @@ class _Attribution extends StatelessWidget {
 }
 
 /// Pulsante "Scarica per offline" nel lettore. Appare solo per i brani scaricabili
-/// (Audius/podcast, non live), e mostra una spunta se già scaricato.
+/// (episodi podcast, non live), e mostra una spunta se già scaricato.
 class _DownloadAction extends ConsumerWidget {
   const _DownloadAction({required this.item});
   final PlayableItem item;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final downloadable =
-        !item.isOffline && (item.playbackMode == 'audius' || item.playbackMode == 'podcast');
+    final downloadable = !item.isOffline && item.playbackMode == 'podcast';
     if (!downloadable) return const SizedBox.shrink();
 
     final already =
@@ -392,8 +387,8 @@ class _DownloadAction extends ConsumerWidget {
   }
 }
 
-/// Cuore "Preferiti" nel lettore. Appare solo per i brani favoritabili (Audius/YouTube);
-/// pieno se già nei Preferiti, e un tocco aggiunge o toglie.
+/// Cuore "Preferiti" nel lettore. Appare solo per i brani favoritabili (vedi
+/// [favoriteTargetFor]); pieno se già nei Preferiti, e un tocco aggiunge o toglie.
 class _FavoriteAction extends ConsumerWidget {
   const _FavoriteAction({required this.item});
   final PlayableItem item;

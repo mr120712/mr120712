@@ -14,12 +14,18 @@ questa è una cartella separata, accanto a `android/` (la TWA attuale) e `ios/`
 
 - **Accesso** con email e password, contro le API di Solco (`better-auth`): login,
   registrazione, sessione che sopravvive al riavvio (cookie salvato sul dispositivo).
-- **Home**: le tendenze su Audius (`GET /api/music/home`) + riga "Sfoglia" con Radio,
-  Podcast e YouTube.
-- **Cerca**: ricerca brani su Audius (`GET /api/music/search-all`).
+- **Home**: i brani in evidenza di Solco divisi per sezione (`GET /api/music/home-tracks`)
+  + riquadri "Sfoglia" con Radio, Podcast, YouTube e Preferiti.
+- **Cerca**: ricerca unificata (`GET /api/music/search-all?featured=1`) fra brani in
+  evidenza, radio e podcast, divisa per fonte. YouTube ha la sua schermata.
 - **Libreria** (`GET /api/music/library` + `GET /api/music/collections`): cronologia
-  (riascolto di Audius/radio/podcast, "svuota"), playlist (dettaglio + "riproduci"),
-  radio salvate (riproducibili) e podcast seguiti (aprono gli episodi), con rimozione.
+  (riascolto di radio/podcast, "svuota"), Preferiti e playlist (elenco dei brani: quelli
+  YouTube o importati si ascoltano dal sito), radio salvate (riproducibili) e podcast
+  seguiti (aprono gli episodi), con rimozione.
+- **Brani non più disponibili**: i brani salvati in passato da una fonte che Solco non
+  offre più restano elencati in cronologia, Preferiti e playlist, spenti e con il
+  messaggio «Questo brano non è più disponibile su Solco.». Le copie già scaricate sul
+  dispositivo restano ascoltabili dal file locale.
 - **Radio**: scoperta (cerca o stazioni più votate) e riproduzione in diretta
   (badge "IN DIRETTA", niente seek) — `GET /api/music/radio` + stream proxy.
 - **Podcast**: scoperta (cerca o classifica), dettaglio con gli episodi e riproduzione
@@ -29,16 +35,18 @@ questa è una cartella separata, accanto a `android/` (la TWA attuale) e `ios/`
   niente download né estrazione, conforme ai termini. All'avvio mette in pausa il
   lettore audio; lista "Successivi" per passare al prossimo video.
 - **Offline ("scarica il permesso")**: dal lettore a schermo intero scarichi sul
-  dispositivo i brani che le licenze permettono (Audius scaricabili ed episodi
-  podcast), riusando le rotte `POST .../download`. I file stanno su disco, i metadati
+  dispositivo ciò che le licenze permettono (gli episodi dei podcast), riusando le
+  rotte `POST .../download`. I file stanno su disco, i metadati
   in un indice locale; la sezione **"Scaricati"** in Libreria li elenca e li riproduce
   **senza rete** (è mostrata sempre, anche se la libreria online non risponde).
-- **Lettore audio**: stream Audius/radio/podcast con **just_audio**, in **background** e
+- **Lettore audio**: stream di brani in evidenza/radio/podcast con **just_audio**, in **background** e
   con i comandi sulla **schermata di blocco** (just_audio_background). **Mini-player**
   (toccalo per il **lettore a schermo intero**) con copertina grande, seek,
   precedente/play/successivo, **shuffle**, **ripetizione** (coda/uno), **coda** e
   avanzamento automatico. Unità unificata `PlayableItem` per tutte le fonti. Gli
   ascolti vengono registrati nella cronologia (`POST /api/music/library` → `record_play`).
+  Con l'**autoplay continuo** (Impostazioni), a coda finita proseguono gli altri brani
+  in evidenza.
 - **Timer di spegnimento** (15/30/45/60 min o "alla fine del brano": mette in pausa da solo) e
   **velocità di riproduzione** (0,75×–2×, utile per i podcast; la velocità resta anche al
   brano successivo). Entrambi dal lettore a schermo intero, tutto lato client.
@@ -94,14 +102,14 @@ lib/
   theme.dart                colori del marchio
   api/
     models.dart             PlayableItem (unità riproducibile, con localPath offline),
-                            AudiusTrack, SessionUser, HistoryEntry, SavedStation,
-                            FollowedPodcast, LibraryData, Playlist, RadioStation,
-                            Podcast, PodcastEpisode, PodcastDetail, YouTubeVideo,
-                            DownloadedTrack
+                            FeaturedTrack, FeaturedSection, SessionUser, HistoryEntry,
+                            SavedStation, FollowedPodcast, LibraryData, Playlist,
+                            RadioStation, Podcast, PodcastEpisode, PodcastDetail,
+                            SearchResults, YouTubeVideo, DownloadedTrack
     solco_api.dart          client (dio + cookie + Origin sulle mutazioni) verso /api;
                             download offline (byte + metadati nell'header)
   offline/offline_store.dart  file audio su disco + indice JSON dei download
-  state/app_state.dart      provider Riverpod (api, sessione, tendenze, ricerca,
+  state/app_state.dart      provider Riverpod (api, sessione, brani in evidenza, ricerca,
                             libreria, playlist, radio, podcast, youtube, player)
   player/player_controller.dart  lettore just_audio: coda di PlayableItem, shuffle,
                             ripetizione, seek, avanzamento automatico, registrazione ascolti
@@ -110,5 +118,6 @@ lib/
   screens/                  login, home, cerca, libreria, playlist, player_screen
                             (lettore a schermo intero), radio, podcast, podcast_detail,
                             youtube, youtube_player (WebView), premium (paywall), profilo
-  widgets/                  track_tile, mini_player (apre il lettore a schermo intero)
+  widgets/                  featured_sections (Home), track_tile, mini_player (apre il
+                            lettore a schermo intero)
 ```
