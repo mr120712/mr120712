@@ -18,7 +18,7 @@
 // libreria sul dispositivo (fonte 'featured-download' con la sua attribuzione: vale anche se il
 // registro delle copie ha perso la voce) e, in più, dal registro stesso (featured-offline-copies,
 // solo localStorage): distintivo «In evidenza» e attribuzione (titolare, licenza, link alla licenza
-// per le Creative Commons), mai i distintivi «Audius» o «Podcast» e mai la fonte «La tua musica».
+// per le Creative Commons), mai i distintivi «Scaricato» o «Podcast» e mai la fonte «La tua musica».
 // La verifica dei permessi, che fa rete, sta fuori da questa sezione (featured-offline-sync,
 // avviata in ogni pagina da featured-offline-sync-mount e dalla Libreria).
 'use client';
@@ -154,17 +154,21 @@ export const SKIP_REASON_LABELS: Record<LocalSkipReason, string> = {
 
 const NO_FEATURED_COPIES: ReadonlyMap<string, FeaturedOfflineCopy> = new Map();
 
-/** Distintivo della fonte di una riga: solo per i brani scaricati, ognuno con il suo. */
+/**
+ * Distintivo della fonte di una riga: solo per i brani scaricati, ognuno con il suo.
+ * 'audius-download': copie scaricate in passato da una fonte che Solco non offre più; restano sul
+ * dispositivo e suonano dal file, con un distintivo neutro e la loro attribuzione.
+ */
 const SOURCE_BADGES: Record<LocalTrackSource, string | null> = {
   local: null,
-  'audius-download': 'Audius',
+  'audius-download': 'Scaricato',
   'podcast-download': 'Podcast',
   'featured-download': 'In evidenza',
 };
 
 /**
  * Il brano del player per un file della libreria; una copia di un brano in evidenza porta la sua
- * fonte (che il player mostra) e, nel campo `credits`, titolare e licenza, come le copie Audius. Il
+ * fonte (che il player mostra) e, nel campo `credits`, titolare e licenza. Il
  * player oggi non mostra `credits`: a schermo quei crediti stanno nella riga qui sotto
  * (DownloadedTrackCredit). La copia si riconosce dal record sul dispositivo o dal registro: `copy`
  * è la voce del registro letta insieme all'elenco (vale anche se il registro è cambiato nel
@@ -497,8 +501,8 @@ const LocalTrackRow = memo(function LocalTrackRow({
           {spokenDuration ? <span className={styles.metaDuration}>{spokenDuration}</span> : null}
           {current ? <span className="sr-only"> · in riproduzione</span> : null}
         </span>
-        {/* Attribuzione dei brani scaricati (Audius: avviso OML + link; podcast: show; brano in
-            evidenza: titolare e licenza). */}
+        {/* Attribuzione dei brani scaricati (podcast: show; brano in evidenza: titolare e licenza;
+            copie di una fonte rimossa: copyright, licenza e link salvati con il file). */}
         <DownloadedTrackCredit source={source} attribution={attribution} title={track.title} />
       </div>
       <span className={styles.duration}>{spokenDuration}</span>

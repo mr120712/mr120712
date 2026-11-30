@@ -1,14 +1,17 @@
-// @polsia:user-owned — GET /api/music/background-sources: la fonte in più di «Ascolta in
-// background» (brani in evidenza), col suo stato; mai in cache condivisa.
+// @polsia:user-owned — GET /api/music/background-sources: la prima fonte di «Ascolta in
+// background» (brani in evidenza), col suo stato e se lo store è configurato; mai in cache
+// condivisa.
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   searchFeaturedTracks: vi.fn(),
   enforceRateLimit: vi.fn(),
+  env: { BLOB_READ_WRITE_TOKEN: 'tok_test' as string | undefined },
 }));
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/lib/env', () => ({ env: mocks.env }));
 vi.mock('@/lib/music/featured-search.server', () => ({
   searchFeaturedTracks: mocks.searchFeaturedTracks,
 }));
@@ -36,6 +39,7 @@ function get(query: string) {
 }
 
 beforeEach(() => {
+  mocks.env.BLOB_READ_WRITE_TOKEN = 'tok_test';
   mocks.enforceRateLimit.mockReset().mockResolvedValue(null);
   mocks.searchFeaturedTracks
     .mockReset()
@@ -48,13 +52,21 @@ describe('GET /api/music/background-sources', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     const body = BackgroundSourcesResponseSchema.parse(await response.json());
-    expect(body.featured).toEqual({ status: 'results', tracks: [featured] });
+    expect(body.featured).toEqual({ status: 'results', tracks: [featured], configured: true });
   });
 
   it('la fonte in errore risponde «unavailable», non un errore della route', async () => {
     mocks.searchFeaturedTracks.mockRejectedValue(new Error('boom'));
     const body = BackgroundSourcesResponseSchema.parse(await (await get('notte')).json());
-    expect(body.featured).toEqual({ status: 'unavailable', tracks: [] });
+    // Un errore passeggero non dice che lo store non è configurato.
+    expect(body.featured).toEqual({ status: 'unavailable', tracks: [], configured: true });
+  });
+
+  it('senza lo store dei brani in evidenza dice «non configurato» (il pulsante non si mostra)', async () => {
+    mocks.env.BLOB_READ_WRITE_TOKEN = undefined;
+    mocks.searchFeaturedTracks.mockResolvedValue({ outcome: 'unavailable', tracks: [] });
+    const body = BackgroundSourcesResponseSchema.parse(await (await get('notte')).json());
+    expect(body.featured).toEqual({ status: 'unavailable', tracks: [], configured: false });
   });
 
   it('senza ricerca o oltre 80 caratteri risponde 400 e non interroga le fonti', async () => {

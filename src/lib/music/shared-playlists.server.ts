@@ -1,7 +1,7 @@
 // @polsia:user-owned — playlist condivise con un link pubblico (/playlist/<shareId>): creazione
 // dell'id, lettura anonima (solo i campi del player e la descrizione, metadati YouTube scaduti
-// omessi), descrizione per l'anteprima dei link (og:description, senza indirizzi web, letta col
-// budget per IP delle anteprime) e copertine Audius per l'anteprima social (mai miniature YouTube).
+// omessi) e descrizione per l'anteprima dei link (og:description, senza indirizzi web, letta col
+// budget per IP delle anteprime).
 import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { headers } from 'next/headers';
@@ -11,6 +11,7 @@ import { prisma } from '@/lib/db';
 import {
   MAX_ITEMS_PER_COLLECTION,
   withoutExpiredYouTubeMetadata,
+  withoutRemovedSourceLinks,
 } from '@/lib/music/collections.server';
 import {
   clipWithEllipsis,
@@ -21,7 +22,6 @@ import {
   sharedPlaylistOwnerName,
   sharedPlaylistPath,
 } from '@/lib/music/playlist-share';
-import { isShareableCoverUrl } from '@/lib/music/shareable-cover';
 import { stripUrlLikeText } from '@/lib/security/uam-preview';
 
 /** 16 byte da crypto in base64url: 22 caratteri, non indovinabili né enumerabili. */
@@ -97,7 +97,11 @@ function publicDescription(description: string | null | undefined) {
   return cleaned ? clipWithEllipsis(cleaned, PLAYLIST_DESCRIPTION_MAX_LENGTH) : null;
 }
 
-/** Fonti che il player e la pagina pubblica sanno mostrare (come la Libreria). */
+/**
+ * Fonti che la pagina pubblica sa mostrare (come la Libreria). 'audius' è una fonte rimossa: i suoi
+ * brani salvati in passato restano elencati (titolo e artista), senza copertina né link e non più
+ * riproducibili (vedi withoutRemovedSourceLinks).
+ */
 const PUBLIC_SOURCES = new Set(['audius', 'youtube', 'song']);
 
 /**
@@ -121,41 +125,20 @@ export async function getSharedPlaylist(shareId: string, now = new Date()) {
     // Testo semplice: ripulito di nuovo in lettura e mai oltre il limite del contratto.
     description: publicDescription(collection.description),
     itemCount: items.length,
-    items: items.map((item) => ({
-      source: item.source,
-      sourceId: item.sourceId,
-      title: item.title,
-      creatorName: item.creatorName,
-      artworkUrl: item.artworkUrl,
-      sourceUrl: item.sourceUrl,
-      artistUrl: item.artistUrl,
-      durationSeconds: item.durationSeconds,
-    })),
+    items: items.map((item) =>
+      withoutRemovedSourceLinks({
+        source: item.source,
+        sourceId: item.sourceId,
+        title: item.title,
+        creatorName: item.creatorName,
+        artworkUrl: item.artworkUrl,
+        sourceUrl: item.sourceUrl,
+        artistUrl: item.artistUrl,
+        durationSeconds: item.durationSeconds,
+      }),
+    ),
     updatedAt: updatedAt.toISOString(),
   };
-}
-
-// La regola delle copertine condivisibili vive in un modulo puro (shareable-cover), testabile da
-// solo. I brani condivisi non la usano: la loro copertina arriva da Audius, mai dal link.
-export { isShareableCoverUrl } from '@/lib/music/shareable-cover';
-
-/** Fino a `limit` copertine Audius diverse, nell'ordine della playlist: mai elementi YouTube. */
-export function sharedPlaylistCovers(
-  items: ReadonlyArray<{ source: string; artworkUrl: string | null }>,
-  limit = 4,
-): string[] {
-  const covers: string[] = [];
-  for (const item of items) {
-    if (covers.length >= limit) break;
-    if (
-      item.source === 'audius' &&
-      isShareableCoverUrl(item.artworkUrl) &&
-      !covers.includes(item.artworkUrl)
-    ) {
-      covers.push(item.artworkUrl);
-    }
-  }
-  return covers;
 }
 
 /**

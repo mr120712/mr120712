@@ -1,12 +1,11 @@
 // @polsia:user-owned — "Cerca con l'AI": l'ascoltatore descrive cosa vuole sentire, Claude
-// Opus 5.5 prepara le ricerche e Solco le esegue sulle sue fonti (YouTube, Audius, Jamendo,
+// Opus 5.5 prepara le ricerche e Solco le esegue sulle sue fonti (YouTube, Jamendo,
 // radio, podcast, generi). Visibile solo quando la chiave Anthropic funziona (non solo impostata).
 'use client';
 
 import { Loader2, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { AudiusSection } from '@/components/custom/music/audius-section';
 import { JamendoSection } from '@/components/custom/music/jamendo-section';
 import { useLibrary } from '@/components/custom/music/library-context';
 import { StationTile } from '@/components/custom/music/radio-station-tile';
@@ -299,10 +298,7 @@ export function PlanResults({ plan }: { plan: AiSearchPlan }) {
         ),
       )}
       {plan.audioQueries.map((query) => (
-        <div key={`audio-${query}`}>
-          <AudiusSection query={query} anchor={false} />
-          <JamendoSection query={query} anchor={false} />
-        </div>
+        <JamendoSection key={`audio-${query}`} query={query} anchor={false} />
       ))}
       {plan.radioTags.length ? <RadioResults tags={plan.radioTags} /> : null}
       {plan.podcastQuery ? <PodcastResults query={plan.podcastQuery} /> : null}
@@ -396,8 +392,7 @@ export function AiMusicSearch({ initiallyOpen = false }: { initiallyOpen?: boole
         <div className={styles.aiForm}>
           <p className={styles.state}>
             Descrivi a parole la musica che vuoi (“jazz rilassato per una cena tra amici”) e Claude
-            Opus 5.5 la cerca per te su YouTube, Audius, radio e podcast. È inclusa nei piani
-            Premium.
+            Opus 5.5 la cerca per te su YouTube, radio e podcast. È inclusa nei piani Premium.
           </p>
           <div className={styles.headerActions}>
             <Button asChild>

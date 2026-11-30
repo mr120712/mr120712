@@ -3,7 +3,6 @@
 
 import {
   Activity,
-  AudioLines,
   BarChart3,
   Bot,
   BrainCircuit,
@@ -30,7 +29,6 @@ const navItems = [
   { href: '/admin/assistente', label: 'Assistente IA', icon: Bot },
   { href: '/admin/deepseek', label: 'DeepSeek', icon: BrainCircuit },
   { href: '/admin/instagram-finder', label: 'Trova creator Instagram', icon: UserSearch },
-  { href: '/admin/music-rights', label: 'Diritti musicali', icon: AudioLines },
   { href: '/admin/diritti-testi', label: 'Diritti e testi', icon: FileCheck2 },
   { href: '/admin/tiktok', label: 'Video TikTok', icon: Clapperboard },
   { href: '/admin/app-ios', label: 'App iOS', icon: Smartphone },

@@ -164,7 +164,7 @@ vi.mock('@/lib/music/collections.server', () => ({
     memory.collections.push(row);
     return row;
   }),
-  resolveCollectionItem: (source: 'audius' | 'youtube', sourceId: string) =>
+  resolveCollectionItem: (source: 'youtube', sourceId: string) =>
     memory.resolveMetadata(source, sourceId),
   isFavoritesName: (name: string) => name.trim().toLowerCase() === 'preferiti',
   getUserMusicCollections: vi.fn(async (userId: string) => {
@@ -219,38 +219,43 @@ beforeEach(() => {
   memory.items = [];
   memory.resolveMetadata
     .mockReset()
-    .mockImplementation(async (source: 'audius' | 'youtube', sourceId: string) => ({
+    .mockImplementation(async (source: 'youtube', sourceId: string) => ({
       source,
       sourceId,
-      title: source === 'youtube' ? 'Video API' : 'Brano API',
+      title: 'Video API',
       creatorName: 'Artista API',
       artworkUrl: null,
-      sourceUrl:
-        source === 'youtube'
-          ? `https://www.youtube.com/watch?v=${sourceId}`
-          : `https://audius.co/artist/${sourceId}`,
-      artistUrl: source === 'youtube' ? null : 'https://audius.co/artist',
-      durationSeconds: source === 'youtube' ? null : 180,
-      expiresAt: source === 'youtube' ? new Date(Date.now() + 29 * 24 * 60 * 60 * 1000) : null,
+      sourceUrl: `https://www.youtube.com/watch?v=${sourceId}`,
+      artistUrl: null,
+      durationSeconds: null,
+      expiresAt: new Date(Date.now() + 29 * 24 * 60 * 60 * 1000),
     }));
 });
 
 describe('raccolte musicali per account', () => {
-  it('salva Audius e YouTube nei preferiti e in playlist e rilegge i dati persistiti', async () => {
+  it('salva YouTube nei preferiti e in playlist, rifiuta la fonte rimossa e rilegge i dati persistiti', async () => {
     const create = await post({ action: 'create_playlist', name: 'Viaggio' });
     const created = await create.json();
     expect(create.status, JSON.stringify(created)).toBe(200);
     const playlist = created.collections.find((item: { name: string }) => item.name === 'Viaggio');
     expect(playlist).toBeDefined();
 
-    await post({ action: 'favorite', source: 'audius', sourceId: 'track-71' });
-    await post({ action: 'favorite', source: 'youtube', sourceId: 'dQw4w9WgXcQ' });
-    await post({
+    // La fonte rimossa non si salva più: richiesta rifiutata, nessun metadato cercato.
+    const removedFavorite = await post({
+      action: 'favorite',
+      source: 'audius',
+      sourceId: 'track-71',
+    });
+    const removedAdd = await post({
       action: 'add',
       collectionId: playlist.id,
       source: 'audius',
       sourceId: 'track-71',
     });
+    expect(removedFavorite.status).toBe(400);
+    expect(removedAdd.status).toBe(400);
+    expect(memory.resolveMetadata).not.toHaveBeenCalled();
+    await post({ action: 'favorite', source: 'youtube', sourceId: 'dQw4w9WgXcQ' });
     await post({
       action: 'add',
       collectionId: playlist.id,
@@ -264,14 +269,8 @@ describe('raccolte musicali per account', () => {
     const savedPlaylist = body.collections.find(
       (item: { name: string }) => item.name === 'Viaggio',
     );
-    expect(favorites.items.map((item: { source: string }) => item.source).sort()).toEqual([
-      'audius',
-      'youtube',
-    ]);
-    expect(savedPlaylist.items.map((item: { source: string }) => item.source).sort()).toEqual([
-      'audius',
-      'youtube',
-    ]);
+    expect(favorites.items.map((item: { source: string }) => item.source)).toEqual(['youtube']);
+    expect(savedPlaylist.items.map((item: { source: string }) => item.source)).toEqual(['youtube']);
     expect(
       savedPlaylist.items.find((item: { source: string }) => item.source === 'youtube'),
     ).toMatchObject({
@@ -301,8 +300,8 @@ describe('raccolte musicali per account', () => {
     const added = await post({
       action: 'add',
       collectionId: accountAPlaylistId,
-      source: 'audius',
-      sourceId: 'track-71',
+      source: 'youtube',
+      sourceId: 'aaaaaaaaaaa',
     });
     const addedBody = await added.json();
     const accountAItemId = addedBody.collections.find(
@@ -335,7 +334,7 @@ describe('raccolte musicali per account', () => {
       (item: { id: string }) => item.id === accountAPlaylistId,
     );
     expect(playlist.items).toHaveLength(1);
-    expect(playlist.items[0].sourceId).toBe('track-71');
+    expect(playlist.items[0].sourceId).toBe('aaaaaaaaaaa');
   });
 
   it('richiede same-origin alle mutazioni e autenticazione alle raccolte', async () => {

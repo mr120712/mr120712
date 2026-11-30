@@ -83,7 +83,7 @@ describe('pagine legali senza frasi da bozza', () => {
       );
       expect(text, name).toContain(legalContact.email);
       // La privacy è stata aggiornata per la chat di assistenza con Claude.
-      expect(text, name).toContain(name === 'privacy' ? '28 novembre 2026' : '16 novembre 2026');
+      expect(text, name).toContain('30 novembre 2026');
       expect(text, name).toMatch(/servizio indipendente|Solco è gestito da/);
     }
     const privacy = render(<PrivacyPage />);

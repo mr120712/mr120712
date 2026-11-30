@@ -19,7 +19,7 @@
 // dispositivo no: lì decide solo il disco (featured-offline-sync).
 //
 // Che cosa si VEDE: il player mostra di un brano la fonte (`sourceLabel`) e il link all'originale,
-// non il campo `credits`. Titolare e licenza di una copia (e la licenza di un download Audius) si
+// non il campo `credits`. Titolare e licenza di una copia (e la licenza di un vecchio download) si
 // leggono nella riga di «La tua musica» (DownloadedTrackCredit); qui `credits` li porta con il
 // brano per quando il player li mostrerà, e nessuno deve contare sul fatto che lo faccia già.
 import {
@@ -43,7 +43,7 @@ export const FEATURED_COPY_SOURCE_LABEL = 'Solco · In evidenza';
 /**
  * La fonte di un brano della libreria per l'interfaccia: quella del record sul dispositivo, ma
  * 'featured-download' anche quando a dirlo è solo il registro delle copie (`copy`). Una copia di
- * un brano in evidenza non risulta mai 'local', né un download Audius o podcast.
+ * un brano in evidenza non risulta mai 'local', né un download di un'altra fonte.
  */
 export function localTrackKind(
   track: Pick<LocalTrack, 'source'>,
@@ -108,7 +108,7 @@ export function isLocalTrack(
 
 /** Etichetta "Ascolta altrove" per un brano scaricato, in base alla fonte. */
 function downloadSourceLinkLabel(source: 'audius-download' | 'podcast-download'): string {
-  return source === 'audius-download' ? 'Brano su Audius' : 'Episodio originale';
+  return source === 'audius-download' ? 'Pagina originale del brano' : 'Episodio originale';
 }
 
 /**
@@ -117,8 +117,8 @@ function downloadSourceLinkLabel(source: 'audius-download' | 'podcast-download')
  *
  * I file locali mantengono la forma storica (fonte "La tua musica", nessun link). I brani SCARICATI
  * ("Scarica il permesso") portano invece la loro attribuzione: fonte leggibile e link al
- * brano/episodio originale (che il player mostra) e, per Audius, la Open Music License nel campo
- * `credits`. Le copie dei brani in evidenza portano la fonte, senza link, e titolare e licenza in
+ * brano/episodio originale (che il player mostra) e la licenza, se c'è, nel campo `credits`. Le
+ * copie scaricate in passato da una fonte rimossa ('audius-download') hanno un'etichetta neutra. Le copie dei brani in evidenza portano la fonte, senza link, e titolare e licenza in
  * `credits`. Il player oggi NON mostra `credits`: quei crediti si leggono nella riga della
  * Libreria. Resta playbackMode 'local': si riproducono dal dispositivo, offline, senza nessuna
  * richiesta al server.
@@ -169,7 +169,9 @@ export function localTrackToPlayerTrackWithCopy(
     artistName: track.artist ?? '',
     album: track.album,
     artworkUrl: null,
-    sourceLabel: attribution?.sourceName ?? (source === 'audius-download' ? 'Audius' : 'Podcast'),
+    // Fonte rimossa: etichetta neutra, mai il nome salvato con il file.
+    sourceLabel:
+      source === 'audius-download' ? 'Brano scaricato' : (attribution?.sourceName ?? 'Podcast'),
     sourceUrl: attribution?.sourceUrl ?? null,
     sourceUrlLabel: attribution?.sourceUrl ? downloadSourceLinkLabel(source) : undefined,
     durationSeconds: track.durationSeconds,

@@ -1,54 +1,17 @@
 // @polsia:user-owned — fusione pura della ricerca unificata: normalizzazione, rilevanza,
-// riconoscimento dello stesso brano fra Audius e YouTube, deduplica e ordinamento (anche con i
-// brani in evidenza del catalogo Solco).
+// riconoscimento dello stesso brano fra catalogo Solco e YouTube, deduplica e ordinamento.
 import { describe, expect, it } from 'vitest';
 import type { HomeTrack } from '@/lib/contracts/home-tracks';
 import type { Podcast, RadioStation } from '@/lib/contracts/library';
-import type { AudiusTrackSearchResult, YouTubeVideoSearchResult } from '@/lib/contracts/music';
+import type { YouTubeVideoSearchResult } from '@/lib/contracts/music';
 import {
   featuredRelevance,
-  isSameRecording,
   isSameSong,
   normalizeText,
   rankUnifiedResults,
   relevanceScore,
   songTokens,
 } from '@/lib/music/unified-search';
-
-function audiusTrack(
-  id: string,
-  title: string,
-  artistName: string,
-  overrides: Partial<AudiusTrackSearchResult> = {},
-): AudiusTrackSearchResult {
-  return {
-    provider: 'audius',
-    id,
-    qualifiedId: `audius:${id}`,
-    title,
-    artistName,
-    artistHandle: 'artista',
-    artistId: `artist-${id}`,
-    artistQualifiedId: `audius:artist-${id}`,
-    artistUrl: 'https://audius.co/artista',
-    trackUrl: `https://audius.co/artista/${id}`,
-    artworkUrl: 'https://audius.co/images/cover.jpg',
-    durationSeconds: 200,
-    genre: null,
-    mood: null,
-    tags: null,
-    releaseDate: null,
-    license: null,
-    licensorName: null,
-    copyrightNotice: null,
-    producerCopyrightNotice: null,
-    attributionRemovalRequested: false,
-    attributionComplete: true,
-    playbackEligible: true,
-    playbackReason: 'ready',
-    ...overrides,
-  } as AudiusTrackSearchResult;
-}
 
 function youtubeVideo(
   videoId: string,
@@ -154,7 +117,7 @@ describe('isSameSong', () => {
     ).toBe(false);
   });
 
-  it('richiede almeno due token Audius, per evitare fusioni su titoli generici', () => {
+  it('richiede almeno due token del brano, per evitare fusioni su titoli generici', () => {
     expect(
       isSameSong(
         { title: 'Live', artist: 'Official' },
@@ -165,10 +128,10 @@ describe('isSameSong', () => {
 });
 
 describe('rankUnifiedResults', () => {
-  it('deduplica lo stesso brano: la voce Audius porta il video come alternativa e il video non si ripete', () => {
+  it('deduplica lo stesso brano: la voce in evidenza porta il video come alternativa e il video non si ripete', () => {
     const results = rankUnifiedResults({
       query: 'august 10',
-      audiusTracks: [audiusTrack('a1', 'August 10', 'Khruangbin')],
+      featuredTracks: [featured('a.mp3', 'August 10', 'Khruangbin')],
       youtubeVideos: [
         youtubeVideo('vvvvvvvvvvv', 'Khruangbin - August 10 (Official Audio)', 'Khruangbin'),
         youtubeVideo('wwwwwwwwwww', 'Altro brano diverso', 'Altro canale'),
@@ -177,10 +140,10 @@ describe('rankUnifiedResults', () => {
       podcasts: [],
     });
 
-    const audiusEntry = results.find((item) => item.kind === 'audius');
-    expect(audiusEntry?.kind).toBe('audius');
-    if (audiusEntry?.kind === 'audius') {
-      expect(audiusEntry.youtubeAlternative?.videoId).toBe('vvvvvvvvvvv');
+    const entry = results.find((item) => item.kind === 'featured');
+    expect(entry?.kind).toBe('featured');
+    if (entry?.kind === 'featured') {
+      expect(entry.youtubeAlternative?.videoId).toBe('vvvvvvvvvvv');
     }
     // Il video deduplicato non compare come voce a sé; l'altro video sì.
     const videoIds = results.flatMap((item) =>
@@ -194,16 +157,18 @@ describe('rankUnifiedResults', () => {
       query: 'luna',
       // Esatto su titolo radio (100) ma priorità più bassa.
       stations: [station('s1', 'Luna')],
-      // Esatto su titolo Audius (100) e priorità più alta: deve stare prima della radio.
-      audiusTracks: [audiusTrack('a1', 'Luna', 'Artista')],
-      // "Contiene" (40): dopo gli esatti.
-      youtubeVideos: [youtubeVideo('yyyyyyyyyyy', 'Mezza luna crescente', 'Canale')],
+      // Esatto su titolo YouTube (100) e priorità più alta: deve stare prima della radio.
+      youtubeVideos: [
+        youtubeVideo('xxxxxxxxxxx', 'Luna', 'Canale'),
+        // "Contiene" (40): dopo gli esatti.
+        youtubeVideo('yyyyyyyyyyy', 'Mezza luna crescente', 'Canale'),
+      ],
       // "Inizia con" (70): fra gli esatti e il "contiene".
       podcasts: [podcast('101', 'Luna di miele')],
     });
 
     expect(results.map((item) => item.key)).toEqual([
-      'audius:a1', // 100, priorità 3
+      'youtube:xxxxxxxxxxx', // 100, priorità 3
       'radio:s1', // 100, priorità 1
       'podcast:101', // 70
       'youtube:yyyyyyyyyyy', // 40
@@ -213,14 +178,28 @@ describe('rankUnifiedResults', () => {
   it('rispetta il tetto e, a pari punteggio, tiene l’ordine interno della fonte', () => {
     const results = rankUnifiedResults({
       query: 'nulla-che-corrisponde',
-      audiusTracks: [audiusTrack('a1', 'Primo', 'X'), audiusTrack('a2', 'Secondo', 'Y')],
-      youtubeVideos: [],
+      youtubeVideos: [
+        youtubeVideo('aaaaaaaaaaa', 'Primo', 'X'),
+        youtubeVideo('bbbbbbbbbbb', 'Secondo', 'Y'),
+      ],
       stations: [],
       podcasts: [],
       limit: 1,
     });
     expect(results).toHaveLength(1);
-    expect(results[0]?.key).toBe('audius:a1');
+    expect(results[0]?.key).toBe('youtube:aaaaaaaaaaa');
+  });
+
+  it('non esiste più una voce «audius»: le fonti sono in evidenza, YouTube, radio e podcast', () => {
+    const results = rankUnifiedResults({
+      query: 'luna',
+      featuredTracks: [featured('Luna.mp3', 'Luna', null)],
+      youtubeVideos: [youtubeVideo('xxxxxxxxxxx', 'Luna', 'Canale')],
+      stations: [station('s1', 'Luna')],
+      podcasts: [podcast('101', 'Luna')],
+    });
+    expect(results.map((item) => item.kind)).toEqual(['featured', 'youtube', 'radio', 'podcast']);
+    expect(results.every((item) => !item.key.startsWith('audius:'))).toBe(true);
   });
 });
 
@@ -228,7 +207,6 @@ describe('rankUnifiedResults con i brani in evidenza', () => {
   it('senza brani in evidenza l’elenco è identico a prima (nessuna voce featured)', () => {
     const input = {
       query: 'luna',
-      audiusTracks: [audiusTrack('a1', 'Luna', 'Artista')],
       youtubeVideos: [youtubeVideo('yyyyyyyyyyy', 'Mezza luna', 'Canale')],
       stations: [station('s1', 'Luna')],
       podcasts: [],
@@ -243,14 +221,13 @@ describe('rankUnifiedResults con i brani in evidenza', () => {
     const results = rankUnifiedResults({
       query: 'luna',
       featuredTracks: [featured('Luna.mp3', 'Luna', null)],
-      audiusTracks: [audiusTrack('a1', 'Luna', 'Altro artista')],
-      youtubeVideos: [],
+      youtubeVideos: [youtubeVideo('xxxxxxxxxxx', 'Luna', 'Altro canale')],
       stations: [station('s1', 'Luna')],
       podcasts: [],
     });
     expect(results.map((item) => item.key)).toEqual([
-      'featured:Luna.mp3', // 100, priorità 4
-      'audius:a1', // 100, priorità 3
+      'featured:Luna.mp3', // 100, priorità 6
+      'youtube:xxxxxxxxxxx', // 100, priorità 3
       'radio:s1', // 100, priorità 1
     ]);
     const first = results[0];
@@ -262,26 +239,21 @@ describe('rankUnifiedResults con i brani in evidenza', () => {
     const results = rankUnifiedResults({
       query: 'luna',
       featuredTracks: [featured('Notte - Luna piena.mp3', 'Luna piena', 'Notte')],
-      audiusTracks: [audiusTrack('a1', 'Luna', 'Artista')],
-      youtubeVideos: [],
+      youtubeVideos: [youtubeVideo('xxxxxxxxxxx', 'Luna', 'Canale')],
       stations: [],
       podcasts: [],
     });
     expect(results.map((item) => item.key)).toEqual([
-      'audius:a1', // 100
+      'youtube:xxxxxxxxxxx', // 100
       'featured:Notte - Luna piena.mp3', // 70
     ]);
   });
 
-  it('deduplica: lo stesso brano su Audius non si ripete e il video resta come alternativa', () => {
+  it('deduplica: il video dello stesso brano resta come alternativa, gli altri video restano', () => {
     const song = featured('Pop/Khruangbin - August 10.mp3', 'August 10', 'Khruangbin');
     const results = rankUnifiedResults({
       query: 'august 10',
       featuredTracks: [song],
-      audiusTracks: [
-        audiusTrack('a1', 'August 10', 'Khruangbin'),
-        audiusTrack('a2', 'August 10 (Remix)', 'Altro DJ'),
-      ],
       youtubeVideos: [
         youtubeVideo('vvvvvvvvvvv', 'Khruangbin - August 10 (Official Audio)', 'Khruangbin'),
         youtubeVideo('zzzzzzzzzzz', 'Tutorial chitarra', 'Lezioni'),
@@ -291,48 +263,34 @@ describe('rankUnifiedResults con i brani in evidenza', () => {
     });
 
     const keys = results.map((item) => item.key);
-    // Il brano Audius identico è assorbito; quello diverso (altro artista) resta.
-    expect(keys).not.toContain('audius:a1');
-    expect(keys).toContain('audius:a2');
     // Il video dello stesso brano non è una riga a sé: è l'alternativa del brano in evidenza.
     expect(keys).not.toContain('youtube:vvvvvvvvvvv');
+    expect(keys).toContain('youtube:zzzzzzzzzzz');
     const entry = results.find((item) => item.kind === 'featured');
     expect(entry?.kind === 'featured' && entry.youtubeAlternative?.videoId).toBe('vvvvvvvvvvv');
     // Prima voce: il catalogo Solco.
     expect(keys[0]).toBe('featured:Pop/Khruangbin - August 10.mp3');
   });
 
-  it('un video già alternativa del brano in evidenza non diventa alternativa di un brano Audius', () => {
+  it('un video è alternativa di un solo brano in evidenza', () => {
     const results = rankUnifiedResults({
       query: 'august',
-      featuredTracks: [featured('a.mp3', 'August 10', 'Khruangbin')],
-      // Token diversi dal brano in evidenza (non è lo stesso brano, resta), ma tutti presenti nel
-      // video: senza il brano in evidenza ne diventerebbe l'alternativa.
-      audiusTracks: [audiusTrack('a1', 'August', 'Khruangbin')],
+      featuredTracks: [
+        featured('a.mp3', 'August 10', 'Khruangbin'),
+        // Token diversi (non è lo stesso brano), ma tutti presenti nel video.
+        featured('b.mp3', 'August', 'Khruangbin'),
+      ],
       youtubeVideos: [
         youtubeVideo('vvvvvvvvvvv', 'Khruangbin - August 10 (Official Audio)', 'Khruangbin'),
       ],
       stations: [],
       podcasts: [],
     });
-    const audius = results.find((item) => item.kind === 'audius');
-    expect(audius?.kind === 'audius' && audius.youtubeAlternative).toBeNull();
-    expect(results.filter((item) => item.kind === 'youtube')).toHaveLength(0);
-    const entry = results.find((item) => item.kind === 'featured');
-    expect(entry?.kind === 'featured' && entry.youtubeAlternative?.videoId).toBe('vvvvvvvvvvv');
-    // Controprova: senza il brano in evidenza il video va al brano Audius.
-    const without = rankUnifiedResults({
-      query: 'august',
-      audiusTracks: [audiusTrack('a1', 'August', 'Khruangbin')],
-      youtubeVideos: [
-        youtubeVideo('vvvvvvvvvvv', 'Khruangbin - August 10 (Official Audio)', 'Khruangbin'),
-      ],
-      stations: [],
-      podcasts: [],
-    });
-    expect(without[0]?.kind === 'audius' && without[0].youtubeAlternative?.videoId).toBe(
-      'vvvvvvvvvvv',
+    const alternatives = results.flatMap((item) =>
+      item.kind === 'featured' ? [item.youtubeAlternative?.videoId ?? null] : [],
     );
+    expect(alternatives.filter((id) => id === 'vvvvvvvvvvv')).toHaveLength(1);
+    expect(results.filter((item) => item.kind === 'youtube')).toHaveLength(0);
   });
 
   it('"Artista Titolo" e "Artista - Titolo": il brano in evidenza ha piena rilevanza ed è primo', () => {
@@ -345,8 +303,7 @@ describe('rankUnifiedResults con i brani in evidenza', () => {
       const results = rankUnifiedResults({
         query,
         featuredTracks: [song],
-        audiusTracks: [audiusTrack('a1', 'Albachiara (cover)', 'Band di paese')],
-        youtubeVideos: [],
+        youtubeVideos: [youtubeVideo('ccccccccccc', 'Albachiara (cover)', 'Band di paese')],
         stations: [station('s1', 'Radio Vasco Rossi Albachiara')],
         podcasts: [],
       });
@@ -357,7 +314,7 @@ describe('rankUnifiedResults con i brani in evidenza', () => {
     // Stessa rilevanza del filtro della fonte.
     expect(featuredRelevance(song, 'Vasco Rossi Albachiara')).toBe(100);
     expect(featuredRelevance(featured('Pioggia.mp3', 'Pioggia', null), 'Solco Pioggia')).toBe(100);
-    // Le altre fonti non cambiano: "Artista Titolo" su Audius resta come prima.
+    // Le altre fonti non cambiano: "Artista Titolo" valutato sui campi resta come prima.
     expect(relevanceScore(['Albachiara', 'Vasco Rossi'], 'Vasco Rossi Albachiara')).toBe(0);
   });
 
@@ -366,7 +323,6 @@ describe('rankUnifiedResults con i brani in evidenza', () => {
     const results = rankUnifiedResults({
       query: 'notte stellata',
       featuredTracks: [song],
-      audiusTracks: [],
       youtubeVideos: [
         youtubeVideo('vvvvvvvvvvv', 'Il Volo - Notte stellata (Official Video)', 'IlVoloVEVO'),
       ],
@@ -379,35 +335,5 @@ describe('rankUnifiedResults con i brani in evidenza', () => {
       'featured:Notte stellata.mp3',
       'youtube:vvvvvvvvvvv',
     ]);
-
-    // Né assorbe un brano Audius con gli stessi token del solo titolo.
-    const withAudius = rankUnifiedResults({
-      query: 'notte stellata',
-      featuredTracks: [song],
-      audiusTracks: [audiusTrack('a1', 'Stellata', 'Notte')],
-      youtubeVideos: [],
-      stations: [],
-      podcasts: [],
-    });
-    expect(withAudius.map((item) => item.key)).toContain('audius:a1');
-  });
-
-  it('isSameRecording: stessi token in entrambe le direzioni, almeno due', () => {
-    expect(
-      isSameRecording(
-        { title: 'August 10', artist: 'Khruangbin' },
-        { title: 'August 10 (Remastered)', artist: 'Khruangbin' },
-      ),
-    ).toBe(true);
-    expect(
-      isSameRecording(
-        { title: 'August 10', artist: 'Khruangbin' },
-        { title: 'August 10', artist: 'Khruangbin & Leon Bridges' },
-      ),
-    ).toBe(false);
-    // Un solo token: troppo generico per fondere.
-    expect(isSameRecording({ title: 'Intro', artist: '' }, { title: 'Intro', artist: '' })).toBe(
-      false,
-    );
   });
 });

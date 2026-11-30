@@ -18,9 +18,6 @@ vi.mock('next/link', () => ({
 vi.mock('@/components/custom/music/ai-music-search', () => ({ AiMusicSearch: () => null }));
 vi.mock('@/components/custom/music/listen-in-solco', () => ({ ListenInSolco: () => null }));
 vi.mock('@/components/custom/music/search-extras', () => ({ SearchExtras: () => null }));
-vi.mock('@/components/custom/music/audius-section', () => ({
-  AudiusSection: ({ query }: { query: string }) => <p>Audius: {query}</p>,
-}));
 vi.mock('@/components/custom/music/youtube-video-list', () => ({
   YouTubeVideoList: ({ videos }: { videos: Array<{ title: string }> }) => (
     <ol>
@@ -50,10 +47,6 @@ function response(
   return {
     source: 'youtube',
     outcome: 'results',
-    tracks: [],
-    artists: [],
-    playlists: [],
-    albums: [],
     videos: [],
     sourceStatus: {
       id: 'youtube',
@@ -161,13 +154,13 @@ describe('pagina Cerca quando YouTube non risponde in tempo reale', () => {
     expect(container.textContent).not.toContain('esaurite');
   });
 
-  it('distingue le ricerche personali finite, con link a YouTube e brani Audius', async () => {
+  it('distingue le ricerche personali finite, con link a YouTube', async () => {
     mocks.apiFetch.mockResolvedValue(blocked('personal'));
     const container = await mount('mina');
     expect(container.textContent).toContain(
       'Hai usato le tue ricerche YouTube di oggi: tornano verso le 9:00.',
     );
-    expect(container.textContent).toContain('Audius: mina');
+    expect(container.textContent).not.toMatch(/audius/i);
     expect(linkOut(container)).toBeDefined();
     expect(container.textContent).not.toContain('Riprova');
   });

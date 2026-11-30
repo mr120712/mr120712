@@ -649,7 +649,7 @@ export async function answerTelegramCallback(callbackQueryId: string): Promise<v
 export const TELEGRAM_BOT_COMMANDS = [
   { command: 'menu', description: 'Apri il menu di Solco' },
   { command: 'invita', description: 'Invita amici · Premium gratis per entrambi 🎁' },
-  { command: 'cerca', description: 'Cerca musica Creative Commons' },
+  { command: 'cerca', description: 'Cerca radio e podcast' },
   { command: 'scarica', description: 'Scarica i tuoi brani caricati su Solco' },
   { command: 'codice', description: 'Il tuo codice di invito' },
   { command: 'app', description: 'Apri Solco (Mini App)' },

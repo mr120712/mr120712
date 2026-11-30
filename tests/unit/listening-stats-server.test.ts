@@ -12,6 +12,7 @@ vi.mock('@/lib/db', () => ({
 import { getListeningStats } from '@/lib/music/listening-stats.server';
 
 function row(partial: {
+  qualifiedId: string;
   title: string;
   artistName: string;
   sourceLabel: string;
@@ -30,6 +31,7 @@ describe('getListeningStats', () => {
   it('aggrega ascolti, minuti, artisti e fonti', async () => {
     mocks.findMany.mockResolvedValue([
       row({
+        qualifiedId: 'audius:a1',
         title: 'A',
         artistName: 'Queen',
         sourceLabel: 'Solco · Audius',
@@ -38,6 +40,7 @@ describe('getListeningStats', () => {
         lastPlayedAt: '2026-03-01T10:00:00.000Z',
       }),
       row({
+        qualifiedId: 'youtube:bbbbbbbbbbb',
         title: 'B',
         artistName: 'Queen',
         sourceLabel: 'YouTube',
@@ -46,9 +49,10 @@ describe('getListeningStats', () => {
         lastPlayedAt: '2026-02-01T10:00:00.000Z',
       }),
       row({
+        qualifiedId: 'audius:c1',
         title: 'C',
         artistName: 'Oasis',
-        sourceLabel: 'Solco · Audius',
+        sourceLabel: 'Audius',
         durationSeconds: null,
         playCount: 2,
         lastPlayedAt: '2026-01-01T10:00:00.000Z',
@@ -66,11 +70,13 @@ describe('getListeningStats', () => {
       { name: 'Queen', plays: 4 },
       { name: 'Oasis', plays: 2 },
     ]);
-    // Fonti: Audius 5 (3+2), YouTube 1
+    // Fonti: gli ascolti di una fonte rimossa (id `audius:`) restano contati sotto un'etichetta
+    // neutra, qualunque nome avessero salvato (3+2); YouTube 1.
     expect(stats.bySource).toEqual([
-      { label: 'Solco · Audius', plays: 5 },
+      { label: 'Non più disponibile', plays: 5 },
       { label: 'YouTube', plays: 1 },
     ]);
+    expect(JSON.stringify(stats)).not.toMatch(/audius/i);
     // Recenti: ordine dato dalla query (già desc per lastPlayedAt)
     expect(stats.recent.map((r) => r.title)).toEqual(['A', 'B', 'C']);
     expect(stats.recent[0]?.lastPlayedAt).toBe('2026-03-01T10:00:00.000Z');

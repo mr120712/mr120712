@@ -717,12 +717,12 @@ describe('«Aggiorna ora» (brani in evidenza subito ovunque)', () => {
 });
 
 describe('raggiungibilità', () => {
-  it('menu amministrazione: "Diritti e testi" subito dopo "Diritti musicali", attiva qui', async () => {
+  it('menu amministrazione: "Diritti e testi" c’è, attiva qui; "Diritti musicali" non c’è più', async () => {
     const container = await mount(<AdminNav />);
     const links = [...container.querySelectorAll<HTMLAnchorElement>('nav a')];
     const index = links.findIndex((link) => link.getAttribute('href') === '/admin/diritti-testi');
     expect(index).toBeGreaterThan(0);
-    expect(links[index - 1]?.getAttribute('href')).toBe('/admin/music-rights');
+    expect(links.some((link) => link.getAttribute('href') === '/admin/music-rights')).toBe(false);
     expect(links[index]?.textContent).toBe('Diritti e testi');
     expect(links[index]?.getAttribute('aria-current')).toBe('page');
     expect(links[index]?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();

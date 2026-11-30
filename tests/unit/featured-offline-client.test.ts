@@ -150,7 +150,6 @@ describe('piano e bersagli dei brani in evidenza', () => {
     expect(plan.downloadable).toEqual([
       { id: 'a.mp3', title: 'Concesso', endpoint: { kind: 'featured', shareId: ID_A } },
     ]);
-    expect(plan.resolvable).toEqual([]);
     expect(plan.onlineOnly.map((item) => [item.id, item.reason])).toEqual([
       [
         'b.mp3',
@@ -235,7 +234,7 @@ describe('downloadOne: copia di un brano in evidenza', () => {
     const addDownloaded = vi.fn();
     for (const meta of [
       featuredMeta(ID_B),
-      { ...featuredMeta(ID_A), source: 'audius-download' as const },
+      { ...featuredMeta(ID_A), source: 'podcast-download' as const },
     ]) {
       const outcome = await downloadOne(target, {
         fetcher: vi.fn(async () => okResponse(meta)),
@@ -244,9 +243,9 @@ describe('downloadOne: copia di un brano in evidenza', () => {
       });
       expect(outcome.status).toBe('failed');
     }
-    // Nemmeno una rotta Audius può salvare una copia "in evidenza" (sfuggirebbe alla revoca).
+    // Nemmeno la rotta di un'altra fonte può salvare una copia "in evidenza" (sfuggirebbe alla revoca).
     const outcome = await downloadOne(
-      { id: 'x', title: 'X', endpoint: { kind: 'audius', trackId: 'trk' } },
+      { id: 'x', title: 'X', endpoint: { kind: 'podcast', podcastId: '101', episodeKey: 'ep1' } },
       { fetcher: vi.fn(async () => okResponse(featuredMeta(ID_A))), addDownloaded },
     );
     expect(outcome.status).toBe('failed');
@@ -337,10 +336,10 @@ describe('downloadOne: copia di un brano in evidenza', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
-  it('Audius e podcast non guardano nella libreria prima di scaricare', async () => {
+  it('i podcast non guardano nella libreria prima di scaricare', async () => {
     const listLocalTracks = vi.fn(async () => []);
     await downloadOne(
-      { id: 'x', title: 'X', endpoint: { kind: 'audius', trackId: 'trk' } },
+      { id: 'x', title: 'X', endpoint: { kind: 'podcast', podcastId: '101', episodeKey: 'ep1' } },
       {
         fetcher: vi.fn(async () => Response.json({ error: 'e', message: 'm' }, { status: 500 })),
         listLocalTracks,
@@ -371,14 +370,14 @@ describe('downloadOne: copia di un brano in evidenza', () => {
     expect(emptyDiskLookIsFresh(Date.now(), storage)).toBe(false);
   });
 
-  it('un download Audius non tocca quel promemoria; un rifiuto del server nemmeno', async () => {
+  it('il download di un podcast non tocca quel promemoria; un rifiuto del server nemmeno', async () => {
     const storage = memoryStorage();
     rememberEmptyDiskLook(Date.now(), storage);
     await downloadOne(
-      { id: 'x', title: 'X', endpoint: { kind: 'audius', trackId: 'trk' } },
+      { id: 'x', title: 'X', endpoint: { kind: 'podcast', podcastId: '101', episodeKey: 'ep1' } },
       {
         fetcher: vi.fn(async () =>
-          okResponse({ ...featuredMeta(ID_A), source: 'audius-download', downloadKey: 'trk' }),
+          okResponse({ ...featuredMeta(ID_A), source: 'podcast-download', downloadKey: '101~ep1' }),
         ),
         addDownloaded: vi.fn(async () => ({ ok: true as const, track: localTrack('a1') })),
         copyStorage: storage,

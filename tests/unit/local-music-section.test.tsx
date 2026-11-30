@@ -763,7 +763,7 @@ describe('La tua musica: rimozione', () => {
 
   it('«Rimuovi tutti» non ferma un brano in streaming che non è sul dispositivo', async () => {
     playerState.value = makePlayer({
-      currentTrack: { qualifiedId: 'audius:abc', playbackMode: 'audius' },
+      currentTrack: { qualifiedId: 'jamendo:4242', playbackMode: 'jamendo' },
       status: 'playing',
     });
     await renderSection();

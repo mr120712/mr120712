@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   const { premium, signedIn } = await currentAccess();
   const user = signedIn && !premium ? await getSessionUser().catch(() => null) : null;
-  // Due conteggi Free separati: il catalogo (Audius, podcast: 40) e i brani in evidenza
+  // Due conteggi Free separati: il catalogo (podcast: 40) e i brani in evidenza
   // della Home (30 avvii). Un conteggio non letto (database giù) resta null: il player non prevede.
   const [playsUsed, featuredPlaysUsed] = user
     ? await Promise.all([

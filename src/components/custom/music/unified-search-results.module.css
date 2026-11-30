@@ -1,4 +1,4 @@
-/* @polsia:user-owned — stile della ricerca unificata: una sola lista mista (Audius, YouTube, radio,
+/* @polsia:user-owned — stile della ricerca unificata: una sola lista mista (In evidenza, YouTube, radio,
    podcast) con un piccolo distintivo di fonte per riga, i chip-filtro e l'azione YouTube secondaria
    dei brani deduplicati. Le righe riusano .list/.row/.rowArt/.iconButton/.playButton di discover. */
 
@@ -97,7 +97,7 @@ a.title:hover {
   flex: none;
 }
 
-/* Distintivo della fonte (In evidenza / Audius / YouTube / Radio / Podcast). */
+/* Distintivo della fonte (In evidenza / YouTube / Radio / Podcast). */
 .badge {
   flex: none;
   padding: 1px 7px;
@@ -125,11 +125,6 @@ a.title:hover {
   color: var(--foreground);
 }
 
-.badge[data-source="audius"] {
-  color: var(--primary);
-  border-color: color-mix(in srgb, var(--primary) 40%, var(--border));
-}
-
 .badge[data-source="youtube"] {
   color: #c4302b;
   border-color: color-mix(in srgb, #c4302b 35%, var(--border));
@@ -145,7 +140,7 @@ a.title:hover {
   border-color: color-mix(in srgb, #f87171 35%, var(--border));
 }
 
-/* Azione secondaria «Ascolta su YouTube» sotto un brano Audius deduplicato. */
+/* Azione secondaria «Ascolta su YouTube» sotto un brano in evidenza deduplicato. */
 .secondary {
   margin-top: 4px;
 }

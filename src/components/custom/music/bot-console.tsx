@@ -1,5 +1,5 @@
-// @polsia:user-owned — «Bot Solco»: un bot sul sito. Scrivi cosa cerchi e risponde con brani
-// Creative Commons, radio e podcast riproducibili nel player (con l'effetto slowed/sped up). Gli
+// @polsia:user-owned — «Bot Solco»: un bot sul sito. Scrivi cosa cerchi e risponde con radio e
+// podcast riproducibili nel player (con l'effetto slowed/sped up). Gli
 // account free hanno 30 ricerche al mese; i Premium illimitate. Consuma BotCommandResponseSchema
 // via apiFetch; ogni invio conta UN utilizzo (il server fa da fonte di verità sul limite).
 'use client';
@@ -7,7 +7,6 @@
 import { Bot, ListMusic, Lock, Pause, Play, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
-import { AudiusLicenseNotice } from '@/components/custom/music/audius-license-notice';
 import { FallbackArt } from '@/components/custom/music/fallback-art';
 import { stationToTrack } from '@/components/custom/music/live-tracks';
 import {
@@ -23,7 +22,6 @@ import {
   type BotQuota,
   BotQuotaSchema,
 } from '@/lib/contracts/bot';
-import type { AudiusTrackSearchResult } from '@/lib/contracts/music';
 import type { UnifiedResult } from '@/lib/contracts/unified-search';
 import styles from './bot-console.module.css';
 
@@ -34,27 +32,6 @@ const SUGGESTIONS = [
   'radio indie',
   'podcast tech',
 ];
-
-/** Audius search track → player track (stesse scelte della ricerca unificata). */
-function audiusToPlayerTrack(track: AudiusTrackSearchResult): MusicPlayerTrack {
-  return {
-    qualifiedId: track.qualifiedId,
-    title: track.title,
-    artistName: track.artistName,
-    artistUrl: track.artistUrl,
-    artworkUrl: track.artworkUrl,
-    sourceLabel: 'Audius',
-    sourceUrl: track.trackUrl,
-    sourceUrlLabel: 'Apri il brano su Audius',
-    durationSeconds: track.durationSeconds,
-    playbackMode: 'audius',
-  };
-}
-
-function formatDuration(seconds: number | null | undefined) {
-  if (!seconds) return null;
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
 
 type BotError = { code: string; text: string; used?: number; limit?: number };
 
@@ -114,16 +91,6 @@ export function BotConsole() {
   }, [user]);
 
   const results = response?.results ?? [];
-  const audiusQueue = useMemo(
-    () =>
-      results
-        .filter(
-          (r): r is Extract<UnifiedResult, { kind: 'audius' }> =>
-            r.kind === 'audius' && r.track.playbackEligible,
-        )
-        .map((r) => audiusToPlayerTrack(r.track)),
-    [results],
-  );
   const radioQueue = useMemo(
     () =>
       results
@@ -193,8 +160,8 @@ export function BotConsole() {
         <div>
           <h1 className={styles.title}>Bot Solco</h1>
           <p className={styles.lead}>
-            Dimmi che musica cerchi: ti trovo brani Creative Commons, radio e podcast, e li faccio
-            partire nel player Solco (anche in <strong>slowed / sped up</strong>).
+            Dimmi che musica cerchi: ti trovo radio e podcast, e li faccio partire nel player Solco
+            (anche in <strong>slowed / sped up</strong>).
           </p>
           <p className={styles.quota} data-capped={capped || undefined}>
             {quotaLine}
@@ -285,9 +252,6 @@ export function BotConsole() {
                 key={result.key}
                 result={result}
                 isPlayingNow={isPlayingNow}
-                onPlayAudius={(track) =>
-                  track.playbackEligible && play(audiusToPlayerTrack(track), audiusQueue)
-                }
                 onPlayStation={(station) => play(stationToTrack(station), radioQueue)}
               />
             ))}
@@ -301,50 +265,12 @@ export function BotConsole() {
 function BotRow({
   result,
   isPlayingNow,
-  onPlayAudius,
   onPlayStation,
 }: {
   result: UnifiedResult;
   isPlayingNow: (qualifiedId: string) => boolean;
-  onPlayAudius: (track: AudiusTrackSearchResult) => void;
   onPlayStation: (station: Extract<UnifiedResult, { kind: 'radio' }>['station']) => void;
 }) {
-  if (result.kind === 'audius') {
-    const { track } = result;
-    const playing = isPlayingNow(track.qualifiedId);
-    return (
-      <li className={styles.row}>
-        <div className={styles.art}>
-          <FallbackArt src={track.artworkUrl} label={track.title} size={96} />
-        </div>
-        <div className={styles.copy}>
-          <span className={styles.badge} data-source="audius">
-            Audius
-          </span>
-          <strong className={styles.rowTitle} title={track.title}>
-            {track.title}
-          </strong>
-          <span className={styles.sub}>
-            {[track.artistName, formatDuration(track.durationSeconds)].filter(Boolean).join(' · ')}
-          </span>
-          <AudiusLicenseNotice track={track} showTrackLink />
-        </div>
-        <div className={styles.actions}>
-          {track.playbackEligible ? (
-            <button
-              type="button"
-              className={styles.playBtn}
-              onClick={() => onPlayAudius(track)}
-              aria-label={playing ? `Metti in pausa ${track.title}` : `Riproduci ${track.title}`}
-            >
-              {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-            </button>
-          ) : null}
-        </div>
-      </li>
-    );
-  }
-
   if (result.kind === 'radio') {
     const { station } = result;
     const playing = isPlayingNow(`radio:${station.id}`);

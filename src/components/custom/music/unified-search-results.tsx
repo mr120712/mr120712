@@ -1,5 +1,5 @@
 // @polsia:user-owned — Cerca unificata: UN solo campo interroga i brani in evidenza di Solco (solo
-// quelli con i diritti dichiarati), Audius, radio e podcast mentre si digita (gratis, nessuna
+// quelli con i diritti dichiarati), radio e podcast mentre si digita (gratis, nessuna
 // chiamata a YouTube) e aggiunge YouTube solo all'invio esplicito (Invio o «Cerca»), senza mai
 // bruciare la quota mentre si scrive. Mostra UN elenco misto, deduplicato e ordinato per rilevanza
 // con un piccolo distintivo di fonte per riga; ogni riga suona nel player Solco (i brani «In
@@ -24,7 +24,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminSearchHint } from '@/components/custom/music/admin-search-hint';
 import { AiMusicSearch } from '@/components/custom/music/ai-music-search';
-import { AudiusLicenseNotice } from '@/components/custom/music/audius-license-notice';
 import { FallbackArt } from '@/components/custom/music/fallback-art';
 import { FeaturedShareButton } from '@/components/custom/music/featured-share-button';
 import { useLibrary } from '@/components/custom/music/library-context';
@@ -55,7 +54,7 @@ import {
   type LibrarySearchResponse,
   LibrarySearchResponseSchema,
 } from '@/lib/contracts/library-search';
-import type { AudiusTrackSearchResult, YouTubeVideoSearchResult } from '@/lib/contracts/music';
+import type { YouTubeVideoSearchResult } from '@/lib/contracts/music';
 import {
   UNIFIED_FEATURED_PARAM,
   type UnifiedResult,
@@ -79,7 +78,6 @@ const SEARCH_DOWNLOAD_BUTTON = 'size-9 rounded-full text-muted-foreground hover:
 
 const SOURCE_LABEL: Record<UnifiedResult['kind'], string> = {
   featured: 'In evidenza',
-  audius: 'Audius',
   youtube: 'YouTube',
   radio: 'Radio',
   podcast: 'Podcast',
@@ -104,27 +102,6 @@ function searchError(error: unknown): SearchError {
     };
   }
   return { text: 'La ricerca non è riuscita. Riprova tra poco.', retryAfterMs: 0 };
-}
-
-function formatDuration(seconds: number | null | undefined) {
-  if (!seconds) return null;
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
-
-/** Audius search track → player track (stesse scelte di audius-section, senza importarne il modulo). */
-function audiusToPlayerTrack(track: AudiusTrackSearchResult): MusicPlayerTrack {
-  return {
-    qualifiedId: track.qualifiedId,
-    title: track.title,
-    artistName: track.artistName,
-    artistUrl: track.artistUrl,
-    artworkUrl: track.artworkUrl,
-    sourceLabel: 'Audius',
-    sourceUrl: track.trackUrl,
-    sourceUrlLabel: 'Apri il brano su Audius',
-    durationSeconds: track.durationSeconds,
-    playbackMode: 'audius',
-  };
 }
 
 /**
@@ -157,9 +134,9 @@ function youtubeState(response: UnifiedSearchResponse): YouTubeSearchState | nul
   });
 }
 
-/** Brani: catalogo Solco in evidenza, Audius e YouTube. */
+/** Brani: catalogo Solco in evidenza e YouTube. */
 function isTrackResult(result: UnifiedResult): boolean {
-  return result.kind === 'featured' || result.kind === 'audius' || result.kind === 'youtube';
+  return result.kind === 'featured' || result.kind === 'youtube';
 }
 
 function matchesFilter(result: UnifiedResult, filter: Filter): boolean {
@@ -185,7 +162,7 @@ export function UnifiedSearchResults({
 
   const [draft, setDraft] = useState(initialQuery);
   const [query, setQuery] = useState(initialQuery.trim());
-  // false mentre si digita (solo Audius + radio + podcast); true all'invio (aggiunge YouTube).
+  // false mentre si digita (brani in evidenza + radio + podcast); true all'invio (aggiunge YouTube).
   const [youtubeRequested, setYoutubeRequested] = useState(false);
   const [response, setResponse] = useState<UnifiedSearchResponse | null>(null);
   const [error, setError] = useState<SearchError | null>(null);
@@ -295,7 +272,7 @@ export function UnifiedSearchResults({
       setYoutubeRequested(false);
       return;
     }
-    // Mentre si digita si cerca solo Audius + radio + podcast (gratis): YouTube (100 unità di quota
+    // Mentre si digita si cerca fra brani in evidenza, radio e podcast (gratis): YouTube (100 unità di quota
     // a ricerca) resta fuori finché non si preme Invio o «Cerca».
     debounce.current = setTimeout(() => {
       debounce.current = null;
@@ -357,16 +334,6 @@ export function UnifiedSearchResults({
     () => results.flatMap((r): HomeTrack[] => (r.kind === 'featured' ? [r.track] : [])),
     [results],
   );
-  const audiusQueue = useMemo(
-    () =>
-      results
-        .filter(
-          (r): r is Extract<UnifiedResult, { kind: 'audius' }> =>
-            r.kind === 'audius' && r.track.playbackEligible,
-        )
-        .map((r) => audiusToPlayerTrack(r.track)),
-    [results],
-  );
   const youtubeQueue = useMemo(
     () =>
       results
@@ -393,10 +360,6 @@ export function UnifiedSearchResults({
     }
     const path = trackStreamPath(track);
     if (path) void player.playTrack(track, path, queue.length ? queue : [track]);
-  };
-  const playAudius = (track: AudiusTrackSearchResult) => {
-    if (!track.playbackEligible) return;
-    playTrack(audiusToPlayerTrack(track), audiusQueue);
   };
   // Brano in evidenza: lo STESSO avvio della Home (stesso elemento, stesso percorso, stesse regole
   // del player); la coda sono i brani in evidenza trovati.
@@ -459,8 +422,8 @@ export function UnifiedSearchResults({
         </button>
       </form>
       <p className={styles.hint}>
-        Mentre scrivi cerchiamo fra i brani in evidenza, su Audius, radio e podcast. Premi Invio o
-        «Cerca» per includere anche YouTube (la query raggiunge Google).{' '}
+        Mentre scrivi cerchiamo fra i brani in evidenza, radio e podcast. Premi Invio o «Cerca» per
+        includere anche YouTube (la query raggiunge Google).{' '}
         {signedIn ? 'Trovi anche le tue playlist e i brani salvati: li vedi solo tu. ' : null}
         <Link href="/privacy">Privacy</Link>
       </p>
@@ -585,7 +548,6 @@ export function UnifiedSearchResults({
                       signedIn={signedIn}
                       isPlayingNow={isPlayingNow}
                       onPlayFeatured={playFeatured}
-                      onPlayAudius={playAudius}
                       onPlayVideo={(video) => playTrack(videoToTrack(video), youtubeQueue)}
                       onPlayStation={(station) => playTrack(stationToTrack(station), radioQueue)}
                     />
@@ -656,7 +618,6 @@ function ResultRow({
   signedIn,
   isPlayingNow,
   onPlayFeatured,
-  onPlayAudius,
   onPlayVideo,
   onPlayStation,
 }: {
@@ -665,7 +626,6 @@ function ResultRow({
   signedIn: boolean;
   isPlayingNow: (qualifiedId: string) => boolean;
   onPlayFeatured: (item: HomeTrack) => void;
-  onPlayAudius: (track: AudiusTrackSearchResult) => void;
   onPlayVideo: (video: YouTubeVideoSearchResult) => void;
   onPlayStation: (station: Extract<UnifiedResult, { kind: 'radio' }>['station']) => void;
 }) {
@@ -745,49 +705,6 @@ function ResultRow({
             }
             onClick={() => onPlayFeatured(track)}
           />
-        </div>
-      </li>
-    );
-  }
-
-  if (result.kind === 'audius') {
-    const { track, youtubeAlternative } = result;
-    const playing = isPlayingNow(track.qualifiedId);
-    const stacked = youtubeAlternative ? ` ${styles.rowStacked}` : '';
-    return (
-      <li className={`${discover.row}${stacked}`}>
-        <div className={discover.rowArt}>
-          <FallbackArt src={track.artworkUrl} label={track.title} size={104} />
-        </div>
-        <div className={styles.copy}>
-          <div className={styles.titleLine}>
-            <SourceBadge kind="audius" />
-            <strong className={styles.title} title={track.title}>
-              {track.title}
-            </strong>
-          </div>
-          <span className={styles.sub}>
-            {[track.artistName, formatDuration(track.durationSeconds)].filter(Boolean).join(' · ')}
-          </span>
-          {/* Licenza OML §1.5: copyright (identifica l'artista), link alla licenza e al brano, come
-              nella ricerca per fonte — un brano Audius non va riprodotto senza attribuzione. */}
-          <AudiusLicenseNotice track={track} showTrackLink />
-          {youtubeAlternative ? (
-            <YouTubeAlternative
-              video={youtubeAlternative}
-              isPlayingNow={isPlayingNow}
-              onPlayVideo={onPlayVideo}
-            />
-          ) : null}
-        </div>
-        <div className={discover.rowActions}>
-          {track.playbackEligible ? (
-            <PlayButton
-              playing={playing}
-              label={playing ? `Metti in pausa ${track.title}` : `Riproduci ${track.title}`}
-              onClick={() => onPlayAudius(track)}
-            />
-          ) : null}
         </div>
       </li>
     );

@@ -2,7 +2,7 @@
 // È solo una verifica: l'ascolto viene registrato dalle route di stream quando l'audio parte
 // davvero, così un brano che fallisce (verifica /playback, licenza, fonte giù) non costa nulla.
 // I brani in evidenza della Home (`upload:<pathname>`, conteggio Free a parte di 30 avvii al mese)
-// sono solo verificati qui, come Audius: registra la loro route /api/music/home-tracks/stream.
+// sono solo verificati qui: registra la loro route /api/music/home-tracks/stream.
 import 'server-only';
 import { NextResponse } from 'next/server';
 import { isValidPlayId } from '@/lib/business/play-quota';

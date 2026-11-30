@@ -148,9 +148,8 @@ export function GuideLibrary() {
 
       <h3>Ascoltare senza internet</h3>
       <p>
-        Puoi scaricare solo quello che la fonte permette: gli episodi dei podcast (pulsante{' '}
-        <Ui>Scarica</Ui>) e i brani di Audius che l’artista ha reso scaricabili (sotto una playlist,{' '}
-        <Ui>Scarica per offline</Ui>). Video YouTube e radio restano sempre online. Quello che
+        Puoi scaricare solo quello che la fonte permette, per esempio gli episodi dei podcast
+        (pulsante <Ui>Scarica</Ui>). Video YouTube e radio restano sempre online. Quello che
         scarichi finisce in <Ui>La tua musica</Ui>.
       </p>
     </GuideSection>

@@ -45,11 +45,6 @@ export const MONITOR_CHECKS: Record<MonitorCheckId, MonitorCheckInfo> = {
     critical: false,
     help: 'Ricerche YouTube usate oggi e ultima ricerca riuscita, letti senza spendere quota.',
   },
-  audius: {
-    label: 'Audius',
-    critical: false,
-    help: 'Il catalogo Audius restituisce brani di tendenza.',
-  },
   radio: {
     label: 'Radio',
     critical: false,

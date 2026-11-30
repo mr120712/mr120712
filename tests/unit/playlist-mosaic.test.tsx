@@ -11,7 +11,7 @@ import {
 const roots: Array<ReturnType<typeof createRoot>> = [];
 
 function cover(letter: string) {
-  return `https://audius.co/content/${letter}/480x480.jpg`;
+  return `https://covers.example/content/${letter}/480x480.jpg`;
 }
 
 function items(...artwork: Array<string | null>) {

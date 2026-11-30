@@ -108,27 +108,24 @@ export const maxDuration = 120;
 const CONNECT_HINT = 'Apri Solco per collegare il tuo account 👇';
 
 const HELP_TEXT =
-  '<b>Solco Music</b> 🎧\n\nEcco cosa posso fare:\n• /menu — il menu con i pulsanti\n• /invita — invita amici: Premium gratis per entrambi 🎁\n• /cerca parole — trova musica Creative Commons\n• /scarica — scarica i TUOI brani caricati su Solco\n• /codice — il tuo codice di invito\n• /app — apri Solco (Mini App)\n\nTocca <b>Apri Solco</b> per aprire l’app qui dentro, come Mini App.';
+  '<b>Solco Music</b> 🎧\n\nEcco cosa posso fare:\n• /menu — il menu con i pulsanti\n• /invita — invita amici: Premium gratis per entrambi 🎁\n• /cerca parole — trova radio e podcast\n• /scarica — scarica i TUOI brani caricati su Solco\n• /codice — il tuo codice di invito\n• /app — apri Solco (Mini App)\n\nTocca <b>Apri Solco</b> per aprire l’app qui dentro, come Mini App.';
 
 const MENU_TEXT =
   '<b>Menu Solco</b> 🎧\nMusica gratis, radio e podcast.\n\n🎁 <b>Invita un amico</b>: quando si abbona, un mese di Premium gratis per <b>entrambi</b>.';
 
-/** Titolo/artista troncati: i campi Audius non hanno limite di lunghezza nello schema, e 5 righe
- *  intere potrebbero sforare il tetto di 4096 caratteri di sendMessage (→ 400, risposta persa). */
+/** Nomi troncati: 5 righe intere potrebbero sforare il tetto di 4096 caratteri di sendMessage
+ *  (→ 400, risposta persa). */
 function clip(text: string, max = 60): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
-/** Risultati del bot formattati per Telegram (HTML). Tutti Creative Commons, riproducibili su Solco. */
+/** Risultati del bot formattati per Telegram (HTML): radio e podcast riproducibili su Solco. */
 function formatSearchResults(
   query: string,
   results: Awaited<ReturnType<typeof botSearch>>,
 ): string {
   const lines = results.slice(0, 5).map((result, index) => {
     const n = index + 1;
-    if (result.kind === 'audius') {
-      return `${n}. 🎵 <b>${escapeTelegramHtml(clip(result.track.title))}</b> — ${escapeTelegramHtml(clip(result.track.artistName))}`;
-    }
     if (result.kind === 'radio') {
       return `${n}. 📻 <b>${escapeTelegramHtml(clip(result.station.name))}</b> · radio`;
     }
@@ -137,7 +134,7 @@ function formatSearchResults(
     }
     return `${n}. …`;
   });
-  return `🔎 <b>${escapeTelegramHtml(query)}</b>\n\n${lines.join('\n')}\n\nTutti con licenza Creative Commons. Tocca <b>Ascolta su Solco</b> per riprodurli. 🎧`;
+  return `🔎 <b>${escapeTelegramHtml(query)}</b>\n\n${lines.join('\n')}\n\nTocca <b>Ascolta su Solco</b> per riprodurli. 🎧`;
 }
 
 async function sendCode(
@@ -234,7 +231,7 @@ async function handleUpdate(
     return;
   }
 
-  // /cerca <parole> → musica Creative Commons (Audius + radio + podcast), riproducibile su Solco.
+  // /cerca <parole> → radio e podcast, riproducibili su Solco.
   const search = /^\/(?:cerca|search|trova)(?:@\w+)?(?:\s+([\s\S]+))?$/.exec(text);
   if (search) {
     const query = (search[1] ?? '').trim().slice(0, 80);
@@ -250,7 +247,7 @@ async function handleUpdate(
     if (results.length === 0) {
       await sendTelegramMessage(
         chatId,
-        `Nessun brano Creative Commons per «${escapeTelegramHtml(query)}». Prova altre parole.`,
+        `Nessun risultato per «${escapeTelegramHtml(query)}». Prova altre parole.`,
         { parseMode: 'HTML' },
       );
       return;

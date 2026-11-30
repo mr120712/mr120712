@@ -1,6 +1,6 @@
 // @polsia:user-owned — player condiviso: avviso "video fermato" solo dopo una pausa dovuta alla
 // pagina nascosta (una volta per video), "Ascolta in background" nel mini player, contatore
-// degli ascolti gratuiti per fonte e link Audius per i brani con licenza diversa.
+// degli ascolti gratuiti per fonte e messaggio per i brani di una fonte rimossa.
 import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,12 +30,22 @@ const video: MusicPlayerTrack = {
   sourceUrl: 'https://www.youtube.com/watch?v=aaaaaaaaaaa',
   playbackMode: 'youtube',
 };
-const audius: MusicPlayerTrack = {
-  qualifiedId: 'audius:track-a',
+const jamendo: MusicPlayerTrack = {
+  qualifiedId: 'jamendo:101',
   title: 'Alba',
   artistName: 'Artista Uno',
-  sourceLabel: 'Audius',
-  sourceUrl: 'https://audius.co/artistauno/alba',
+  sourceLabel: 'Jamendo',
+  sourceUrl: 'https://www.jamendo.com/track/101',
+  durationSeconds: 200,
+  playbackMode: 'jamendo',
+};
+// Salvato in passato da una fonte che Solco non offre più (cronologia, code, raccolte).
+const removed: MusicPlayerTrack = {
+  qualifiedId: 'audius:track-a',
+  title: 'Vecchio brano',
+  artistName: 'Artista Uno',
+  sourceLabel: 'Non più disponibile',
+  sourceUrl: null,
   durationSeconds: 200,
   playbackMode: 'audius',
 };
@@ -58,7 +68,8 @@ const station: MusicPlayerTrack = {
 };
 const starts: Record<string, MusicPlayerTrack> = {
   'Avvia video': video,
-  'Avvia Audius': audius,
+  'Avvia Jamendo': jamendo,
+  'Avvia brano rimosso': removed,
   'Avvia podcast': episode,
   'Avvia radio': station,
 };
@@ -90,6 +101,8 @@ function Probe() {
           {label}
         </button>
       ))}
+      {/* Il messaggio del player anche quando non c'è un brano corrente (lettore chiuso). */}
+      <output data-probe-error>{player.errorMessage}</output>
     </>
   );
 }
@@ -157,8 +170,8 @@ beforeEach(() => {
         ? { premium: false, signedIn: true, playsUsed: 3, playsLimit: 40 }
         : path.startsWith('/api/music/plays')
           ? { allowed: true, used: 3, limit: 40 }
-          : path.includes('source-status')
-            ? { sources: [{ id: 'audius', active: true }] }
+          : path.includes('/api/music/background-sources')
+            ? { featured: { status: 'empty', tracks: [], configured: true } }
             : path.includes('/api/music/jamendo')
               ? { outcome: 'not_configured', tracks: [] }
               : {};
@@ -201,9 +214,9 @@ describe('avviso "video fermato" nel player condiviso', () => {
     expect(shown?.previousElementSibling?.className).toMatch(/videoHost/);
     expect(container.contains(document.activeElement)).toBe(false);
     expect(button(container, 'Continua in background solo audio')).toBeTruthy();
-    // Nothing was switched automatically: no Audius search, no audio.
+    // Nothing was switched automatically: no catalogue search, no audio.
     expect(mocks.apiFetch).not.toHaveBeenCalledWith(
-      expect.stringContaining('/api/music/search'),
+      expect.stringContaining('/api/music/background-sources'),
       expect.anything(),
     );
     expect(container.querySelector('audio')?.getAttribute('src')).toBeNull();
@@ -232,7 +245,7 @@ describe('avviso "video fermato" nel player condiviso', () => {
     expect(notice(container)).toBeNull();
   });
 
-  it('niente avviso se il video era già in pausa o se suona un brano Audius', async () => {
+  it('niente avviso se il video era già in pausa o se suona un brano audio', async () => {
     const container = await mount();
     await start(container, 'Avvia video');
     await ytState(1);
@@ -241,7 +254,7 @@ describe('avviso "video fermato" nel player condiviso', () => {
     await setHidden(false);
     expect(notice(container)).toBeNull();
 
-    await start(container, 'Avvia Audius');
+    await start(container, 'Avvia Jamendo');
     const audio = container.querySelector('audio');
     if (!audio) throw new Error('audio mancante');
     await act(async () => audio.dispatchEvent(new Event('playing')));
@@ -368,7 +381,7 @@ describe('"Ascolta in background" sempre visibile con un video YouTube', () => {
 
   it('non compare per i brani audio', async () => {
     const container = await mount();
-    await start(container, 'Avvia Audius');
+    await start(container, 'Avvia Jamendo');
     expect(container.textContent).not.toContain('continua con lo schermo bloccato');
     expect(container.querySelector('button[aria-label$="in background"]')).toBeNull();
   });
@@ -377,10 +390,8 @@ describe('"Ascolta in background" sempre visibile con un video YouTube', () => {
 describe('contatore degli ascolti gratuiti per fonte', () => {
   const counter = 'Ascolti gratuiti questo mese: 3 di 40.';
 
-  it('visibile per Audius e podcast', async () => {
+  it('visibile per i podcast', async () => {
     const container = await mount();
-    await start(container, 'Avvia Audius');
-    expect(container.textContent).toContain(counter);
     await start(container, 'Avvia podcast');
     expect(container.textContent).toContain(counter);
   });
@@ -394,23 +405,25 @@ describe('contatore degli ascolti gratuiti per fonte', () => {
   });
 });
 
-describe('licenza non consentita', () => {
-  it('spiega che il brano si ascolta solo su Audius e linka il brano', async () => {
-    mocks.apiFetch.mockRejectedValue(
-      new Error('license_not_allowed', {
-        cause: { allowed: false, reason: 'license_not_allowed' },
-      }),
-    );
+describe('brano di una fonte rimossa', () => {
+  it('non parte: lo dice in italiano, senza audio e senza alcuna richiesta di rete', async () => {
     const container = await mount();
-    await start(container, 'Avvia Audius');
-    expect(container.textContent).toContain(
-      "L'artista ha scelto una licenza diversa: questo brano si ascolta solo su Audius.",
+    const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>;
+    fetchMock.mockClear();
+    mocks.apiFetch.mockClear();
+    await start(container, 'Avvia brano rimosso');
+    expect(container.querySelector('[data-probe-error]')?.textContent).toBe(
+      'Questo brano non è più disponibile su Solco.',
     );
-    const link = [...container.querySelectorAll<HTMLAnchorElement>('output a')].find(
-      (item) => item.textContent === 'Ascolta su Audius',
+    for (const audio of container.querySelectorAll('audio')) {
+      expect(audio.getAttribute('src')).toBeNull();
+    }
+    // Né permesso, né verifica, né stream: nessuna richiesta nomina quel brano o quella fonte.
+    const urls = [...fetchMock.mock.calls, ...mocks.apiFetch.mock.calls].map(([url]) =>
+      String(url),
     );
-    expect(link?.getAttribute('href')).toBe('https://audius.co/artistauno/alba');
-    expect(container.querySelector('audio')?.getAttribute('src')).toBeNull();
+    for (const url of urls) expect(url).not.toMatch(/audius|track-a/);
+    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
   });
 });
 

@@ -97,7 +97,6 @@ function searchAll(query: string) {
     youtubeRequested: false,
     results: [{ kind: 'radio', key: 'radio:radio1', score: 70, station }],
     sources: {
-      audius: { status: 'empty', tracks: [], artists: [], playlists: [], albums: [] },
       youtube: { status: 'skipped', videos: [] },
       radio: { status: 'results', stations: [station] },
       podcasts: { status: 'empty', podcasts: [] },

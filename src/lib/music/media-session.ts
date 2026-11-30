@@ -157,7 +157,7 @@ function artworkUrl(url: string) {
   }
 }
 
-/** Lato reale della copertina, se l'URL lo dichiara (Audius 480x480.jpg, iTunes 600x600bb.jpg, Jamendo width=300). */
+/** Lato reale della copertina, se l'URL lo dichiara (480x480.jpg, iTunes 600x600bb.jpg, Jamendo width=300). */
 export function artworkSize(url: string): number | null {
   const parsed = artworkUrl(url);
   if (!parsed) return null;

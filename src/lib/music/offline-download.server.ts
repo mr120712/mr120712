@@ -1,12 +1,11 @@
 // @polsia:user-owned — "Scarica il permesso": risoluzione e scaricamento SSRF-safe dei soli brani
-// consentiti (Audius scaricabile, enclosure podcast; i brani in evidenza dichiarati con il permesso
-// della copia offline usano limiti e risposte da qui, la lettura dallo store è in
-// featured-offline.server). Niente YouTube, radio o Jamendo qui.
+// consentiti (enclosure podcast; i brani in evidenza dichiarati con il permesso della copia offline
+// usano limiti e risposte da qui, la lettura dallo store è in featured-offline.server). Niente
+// YouTube, radio o Jamendo qui.
 //
 // Garanzie comuni: solo HTTPS, nessun host privato (riusa assertPublicHttpsUrl), timeout,
 // reindirizzamenti limitati e corpo limitato (MAX_DOWNLOAD_BYTES). L'URL non è mai scelto
-// dall'utente: per Audius è un host del protocollo (candidateHosts), per il podcast è l'enclosure
-// risolta dal feed ufficiale dello show. I byte vengono letti interamente (entro il tetto) prima di
+// dall'utente: per il podcast è l'enclosure risolta dal feed ufficiale dello show. I byte vengono letti interamente (entro il tetto) prima di
 // contare il download, così un trasferimento interrotto o troppo grande non viene mai contato.
 import 'server-only';
 import {
@@ -16,20 +15,10 @@ import {
 } from '@/lib/business/rate-limit.server';
 import {
   OFFLINE_DOWNLOAD_META_HEADER,
-  type OfflineAttribution,
   type OfflineDownloadMeta,
   OfflineDownloadMetaSchema,
 } from '@/lib/contracts/offline';
 import { mayBeAudioContentType } from '@/lib/music/audio-probe.server';
-import {
-  AUDIUS_OPEN_MUSIC_LICENSE_NAME,
-  AUDIUS_OPEN_MUSIC_LICENSE_URL,
-  type AudiusPlaybackReason,
-  audiusCopyrightText,
-  audiusTrackDownloadFlag,
-  normalizeAudiusTracks,
-} from '@/lib/music/audius';
-import { AudiusApiError, type createAudiusApiClient } from '@/lib/music/audius-api.server';
 import { assertPublicHttpsUrl } from '@/lib/music/podcasts.server';
 import { ssrfSafeFetch } from '@/lib/net/ssrf-safe-fetch.server';
 
@@ -41,11 +30,6 @@ const MAX_REDIRECTS = 10;
 const DOWNLOAD_USER_AGENT = 'Solco/1.0 (offline download)';
 
 type FetchLike = typeof fetch;
-type AudiusDownloadClient = Pick<
-  ReturnType<typeof createAudiusApiClient>,
-  'getTrack' | 'streamTrack'
->;
-
 const EXTENSION_MIME: Record<string, string> = {
   mp3: 'audio/mpeg',
   m4a: 'audio/mp4',
@@ -248,106 +232,4 @@ export async function fetchBoundedAudio(
     return { ok: true, bytes: body, contentType };
   }
   return { ok: false, reason: 'unavailable' };
-}
-
-// ---------- Audius ----------
-
-export type AudiusDownloadResolution =
-  | {
-      ok: true;
-      title: string;
-      artist: string | null;
-      sourceUrl: string | null;
-      durationSeconds: number | null;
-      attribution: OfflineAttribution;
-    }
-  | {
-      ok: false;
-      reason: AudiusPlaybackReason | 'not_downloadable' | 'source_inactive';
-      retryAfterSeconds?: number;
-    };
-
-/**
- * Riverifica un brano Audius lato server prima di scaricarlo: deve essere riproducibile sotto la
- * Open Music License (evaluateAudiusPlayback, via normalizeAudiusTracks) E avere is_downloadable.
- * Raccoglie anche l'attribuzione (artista, pagina, licenza, copyright).
- */
-export async function resolveAudiusDownload(
-  trackId: string,
-  client: AudiusDownloadClient,
-): Promise<AudiusDownloadResolution> {
-  let payload: unknown;
-  try {
-    payload = await client.getTrack(trackId);
-  } catch (error) {
-    if (error instanceof AudiusApiError && error.kind === 'rate_limited') {
-      return {
-        ok: false,
-        reason: 'rate_limited',
-        retryAfterSeconds: error.retryAfterSeconds ?? undefined,
-      };
-    }
-    return { ok: false, reason: 'state_unknown' };
-  }
-  const track = normalizeAudiusTracks(payload, true).find((item) => item.id === trackId);
-  if (!track) return { ok: false, reason: 'state_unknown' };
-  if (!track.playbackEligible) return { ok: false, reason: track.playbackReason };
-  if (audiusTrackDownloadFlag(payload, trackId) !== true) {
-    return { ok: false, reason: 'not_downloadable' };
-  }
-  return {
-    ok: true,
-    title: track.title,
-    artist: track.artistName,
-    sourceUrl: track.trackUrl,
-    durationSeconds: track.durationSeconds,
-    attribution: {
-      sourceName: 'Audius',
-      sourceUrl: track.trackUrl,
-      licenseName: AUDIUS_OPEN_MUSIC_LICENSE_NAME,
-      licenseUrl: AUDIUS_OPEN_MUSIC_LICENSE_URL,
-      creditLine: audiusCopyrightText({
-        copyrightNotice: track.copyrightNotice,
-        licensorName: track.licensorName,
-        attributionRemovalRequested: track.attributionRemovalRequested,
-      }),
-    },
-  };
-}
-
-/**
- * Scarica i byte audio di un brano Audius dal flusso ufficiale (gli host del protocollo), con
- * corpo limitato. Rispecchia la rotta di streaming, ma legge l'intero file (entro il tetto).
- */
-export async function downloadAudiusAudio(
-  trackId: string,
-  client: AudiusDownloadClient,
-  maxBytes = MAX_DOWNLOAD_BYTES,
-): Promise<BoundedAudio | { ok: false; reason: 'rate_limited'; retryAfterSeconds?: number }> {
-  let upstream: Response;
-  try {
-    upstream = await client.streamTrack(trackId, null);
-  } catch (error) {
-    if (error instanceof AudiusApiError && error.kind === 'rate_limited') {
-      return {
-        ok: false,
-        reason: 'rate_limited',
-        retryAfterSeconds: error.retryAfterSeconds ?? undefined,
-      };
-    }
-    return { ok: false, reason: 'unavailable' };
-  }
-  const contentType = upstream.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
-  if ((upstream.status !== 200 && upstream.status !== 206) || !upstream.body) {
-    discard(upstream);
-    return { ok: false, reason: 'unavailable' };
-  }
-  if (!contentType?.startsWith('audio/')) {
-    discard(upstream);
-    return { ok: false, reason: 'not_audio' };
-  }
-  const body = await readBoundedBody(upstream, maxBytes);
-  if (body === 'too_large') return { ok: false, reason: 'too_large' };
-  if (body === 'error') return { ok: false, reason: 'unavailable' };
-  return { ok: true, bytes: body, contentType };
 }

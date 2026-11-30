@@ -94,7 +94,7 @@ export function describeYouTubeSearch(
 
   if (response.outcome !== 'unavailable') return { kind: 'no_results' };
   const elsewhere =
-    'Puoi cercare direttamente su YouTube; qui sotto trovi brani Audius, radio e altro da ascoltare subito.';
+    'Puoi cercare direttamente su YouTube; qui sotto trovi radio e altro da ascoltare subito.';
   switch (limit) {
     case 'personal':
       return {

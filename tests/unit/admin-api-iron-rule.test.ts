@@ -107,7 +107,7 @@ beforeEach(() => {
 
 describe('regola ferrea: API di amministrazione', () => {
   it('le route admin sono tutte qui (nessuna sfugge al test)', () => {
-    expect(FILES.length).toBeGreaterThanOrEqual(37);
+    expect(FILES.length).toBeGreaterThanOrEqual(35);
     expect(FILES).toContain('signups/route.ts');
     expect(FILES).toContain('tiktok/connect/callback/route.ts');
   });

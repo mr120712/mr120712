@@ -19,7 +19,7 @@ const yt = (letter: string): RunQueueItem => ({
   qualifiedId: `youtube:${id(letter)}`,
   playbackMode: 'youtube',
 });
-const audius: RunQueueItem = { qualifiedId: 'audius:track-a', playbackMode: 'audius' };
+const jamendo: RunQueueItem = { qualifiedId: 'jamendo:4242', playbackMode: 'jamendo' };
 const podcast: RunQueueItem = { qualifiedId: 'podcast:1~ep', playbackMode: 'podcast' };
 const radio: RunQueueItem = { qualifiedId: 'radio:station', playbackMode: 'radio' };
 const song: RunQueueItem = { qualifiedId: `song:${'f'.repeat(32)}`, playbackMode: 'song' };
@@ -27,7 +27,7 @@ const song: RunQueueItem = { qualifiedId: `song:${'f'.repeat(32)}`, playbackMode
 describe('runVideoId', () => {
   it('solo per i video YouTube con un id valido', () => {
     expect(runVideoId(yt('a'))).toBe(id('a'));
-    expect(runVideoId(audius)).toBeNull();
+    expect(runVideoId(jamendo)).toBeNull();
     expect(runVideoId(song)).toBeNull();
     expect(runVideoId({ qualifiedId: 'youtube:short', playbackMode: 'youtube' })).toBeNull();
     // A video id under another mode is not a plain YouTube item.
@@ -37,11 +37,11 @@ describe('runVideoId', () => {
 });
 
 describe('youtubeRunAt', () => {
-  // 0 a, 1 b, 2 Audius, 3 c, 4 song, 5 d, 6 e, 7 podcast, 8 f, 9 radio
+  // 0 a, 1 b, 2 Jamendo, 3 c, 4 song, 5 d, 6 e, 7 podcast, 8 f, 9 radio
   const mixed = [
     yt('a'),
     yt('b'),
-    audius,
+    jamendo,
     yt('c'),
     song,
     yt('d'),
@@ -57,7 +57,7 @@ describe('youtubeRunAt', () => {
     expect(youtubeRunAt(mixed, 6)).toEqual({ start: 5, videoIds: [id('d'), id('e')], offset: 1 });
   });
 
-  it('Audius, podcast, radio e brani importati interrompono la sequenza', () => {
+  it('Jamendo, podcast, radio e brani importati interrompono la sequenza', () => {
     expect(youtubeRunAt(mixed, 3)).toEqual({ start: 3, videoIds: [id('c')], offset: 0 });
     expect(youtubeRunAt(mixed, 8)).toEqual({ start: 8, videoIds: [id('f')], offset: 0 });
     expect(youtubeRunAt(mixed, 2)).toBeNull();
@@ -115,7 +115,7 @@ describe('youtubeRunAt', () => {
 });
 
 describe('runHoldsIndex e continuesInRun', () => {
-  const queue = [yt('a'), yt('b'), yt('c'), audius];
+  const queue = [yt('a'), yt('b'), yt('c'), jamendo];
   const run = youtubeRunAt(queue, 0);
 
   it('vale solo dentro la sequenza e finché la coda non cambia', () => {
@@ -123,7 +123,7 @@ describe('runHoldsIndex e continuesInRun', () => {
     expect(runHoldsIndex(run, queue, 2)).toBe(true);
     expect(runHoldsIndex(run, queue, 3)).toBe(false);
     expect(runHoldsIndex(null, queue, 0)).toBe(false);
-    expect(runHoldsIndex(run, [yt('a'), yt('x'), yt('c'), audius], 0)).toBe(false);
+    expect(runHoldsIndex(run, [yt('a'), yt('x'), yt('c'), jamendo], 0)).toBe(false);
     expect(runHoldsIndex(run, [yt('a'), yt('b')], 0)).toBe(false);
   });
 

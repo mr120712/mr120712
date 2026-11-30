@@ -1,6 +1,6 @@
 // @polsia:user-owned — GET /api/music/background-sources?q=: cerca lo stesso brano di un video
-// YouTube nella fonte in più di «Ascolta in background»: i brani in evidenza di Solco con i diritti
-// dichiarati (featured-search.server). Stessa funzione e stessi limiti della ricerca unificata,
+// YouTube nella prima fonte di «Ascolta in background»: i brani in evidenza di Solco con i diritti
+// dichiarati (featured-search.server); dice anche se quello store è configurato. Stessa funzione e stessi limiti della ricerca unificata,
 // senza interrogare le fonti che qui non servono (radio, podcast, YouTube). La fonte ha il suo
 // tempo massimo e il suo stato.
 import 'server-only';
@@ -10,6 +10,7 @@ import { enforceRateLimit, getRateLimitIdentity } from '@/lib/business/rate-limi
 import { BackgroundSourcesResponseSchema } from '@/lib/contracts/background-sources';
 import { type HomeTrack, HomeTrackResultSchema } from '@/lib/contracts/home-tracks';
 import { UNIFIED_FEATURED_LIMIT, type UnifiedSourceStatus } from '@/lib/contracts/unified-search';
+import { env } from '@/lib/env';
 import { searchFeaturedTracks } from '@/lib/music/featured-search.server';
 
 export const dynamic = 'force-dynamic';
@@ -68,5 +69,9 @@ export async function GET(request: Request) {
     FEATURED_TIMEOUT_MS,
     { status: 'unavailable', tracks: [] },
   );
-  return NextResponse.json(BackgroundSourcesResponseSchema.parse({ featured }), { headers });
+  const configured = Boolean(env.BLOB_READ_WRITE_TOKEN);
+  return NextResponse.json(
+    BackgroundSourcesResponseSchema.parse({ featured: { ...featured, configured } }),
+    { headers },
+  );
 }

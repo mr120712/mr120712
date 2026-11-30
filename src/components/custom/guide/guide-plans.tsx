@@ -6,7 +6,6 @@ import {
   BarChart3,
   Bot,
   Crown,
-  Disc3,
   GraduationCap,
   type LucideIcon,
   MessageCircle,
@@ -63,7 +62,7 @@ export function GuidePlans() {
 
       <h3>Cosa include il piano gratuito</h3>
       <Points>
-        <li>{FREE_MONTHLY_PLAYS} ascolti al mese di brani di Audius ed episodi di podcast.</li>
+        <li>{FREE_MONTHLY_PLAYS} ascolti al mese di episodi di podcast.</li>
         <li>
           {FEATURED_FREE_MONTHLY_PLAYS} avvii al mese dei brani in evidenza della Home, con un
           conteggio a parte: non tolgono nulla ai {FREE_MONTHLY_PLAYS}.
@@ -84,7 +83,7 @@ export function GuidePlans() {
 
       <h3>Cosa aggiunge Premium</h3>
       <Points>
-        <li>Ascolti illimitati di brani di Audius e podcast, anche a schermo bloccato.</li>
+        <li>Ascolti illimitati di podcast, anche a schermo bloccato.</li>
         <li>
           Se la vedi, <Ui>Cerca con l’AI</Ui>: descrivi a parole la musica che vuoi (per esempio
           «jazz rilassato per una cena tra amici») e Solco la cerca per te.
@@ -211,17 +210,12 @@ export function GuideExtras() {
           Un gioco a carte per imparare generi e storia della musica: gira la carta e tocca{' '}
           <Ui>Lo sapevo</Ui> o <Ui>Da ripassare</Ui>.
         </ExtraCard>
-        <ExtraCard href="/classici" title="Classici" icon={Disc3}>
-          Playlist per decennio, da <Ui>Anni 60</Ui> ad <Ui>Anni 90</Ui>, fatte con brani di artisti
-          indipendenti (non le incisioni originali).
-        </ExtraCard>
         <ExtraCard href="/bot" title="Bot" icon={Bot}>
           Scrivi cosa vuoi ascoltare, per esempio «lofi per studiare», e tocca <Ui>Chiedi</Ui>. Con
           il piano gratuito hai 30 ricerche al mese.
         </ExtraCard>
         <ExtraCard href="/impostazioni" title="Impostazioni" icon={Settings}>
-          <Ui>Autoplay continuo</Ui> e <Ui>Risparmio dati</Ui>. Valgono solo sul dispositivo che
-          stai usando.
+          <Ui>Risparmio dati</Ui> e altre preferenze. Valgono solo sul dispositivo che stai usando.
         </ExtraCard>
         <ExtraCard href="/stato" title="Stato" icon={Activity}>
           Ti dice se Solco funziona in questo momento: utile quando qualcosa non va.

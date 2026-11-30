@@ -1,5 +1,5 @@
 // @polsia:user-owned — contratto della ricerca unificata (GET /api/music/search-all): una sola
-// query interroga Audius, YouTube (solo all'invio), radio e podcast e — per i client che lo
+// query interroga YouTube (solo all'invio), radio e podcast e — per i client che lo
 // chiedono con `featured=1` — i brani in evidenza di Solco con diritti dichiarati (diritti.json).
 // La risposta porta UN elenco unico ordinato e deduplicato (`results`) PIÙ le sezioni per fonte
 // (`sources`), così il client può mostrare la vista mista o quella divisa per fonte. L'avviso
@@ -10,20 +10,11 @@
 import { z } from 'zod';
 import { HomeTrackResultSchema } from '@/lib/contracts/home-tracks';
 import { PodcastSchema, RadioStationSchema } from '@/lib/contracts/library';
-import {
-  AudiusAlbumSearchSchema,
-  AudiusArtistSearchSchema,
-  AudiusPlaylistSearchSchema,
-  AudiusTrackSearchSchema,
-  YouTubeVideoSearchResultSchema,
-} from '@/lib/contracts/music';
+import { YouTubeVideoSearchResultSchema } from '@/lib/contracts/music';
 import { YouTubeSearchNoticeSchema } from '@/lib/contracts/youtube-search';
 
 /** Tetto all'elenco misto ordinato (le fonti più sopra hanno già i loro limiti). */
 export const UNIFIED_RANKED_LIMIT = 40;
-/** Brani Audius considerati per l'elenco misto e la sezione (oltre, si tagliano i meno rilevanti). */
-export const UNIFIED_AUDIUS_TRACK_LIMIT = 12;
-export const UNIFIED_AUDIUS_LIST_LIMIT = 12;
 /** Video YouTube: la ricerca ne salva sempre 25 ma all'ascoltatore ne tornano 10. */
 export const UNIFIED_YOUTUBE_VIDEO_LIMIT = 10;
 export const UNIFIED_RADIO_LIMIT = 8;
@@ -46,16 +37,16 @@ export const UnifiedSourceStatusSchema = z.enum(['results', 'empty', 'unavailabl
 export type UnifiedSourceStatus = z.infer<typeof UnifiedSourceStatusSchema>;
 
 /**
- * Una voce dell'elenco misto. `kind` discrimina la fonte riproducibile della voce. La voce Audius
- * può portare `youtubeAlternative`: lo stesso brano trovato anche su YouTube (dedotto per titolo +
- * artista normalizzati), tenuto come azione secondaria invece di comparire due volte nell'elenco.
- * `score` è la rilevanza 0-100 (il client può mostrarla/filtrare); l'ordine finale usa anche la
+ * Una voce dell'elenco misto. `kind` discrimina la fonte riproducibile della voce. La voce
+ * `featured` può portare `youtubeAlternative`: lo stesso brano trovato anche su YouTube (dedotto per
+ * titolo + artista normalizzati), tenuto come azione secondaria invece di comparire due volte
+ * nell'elenco. `score` è la rilevanza 0-100 (il client può mostrarla/filtrare); l'ordine finale usa anche la
  * priorità della fonte come spareggio.
  *
  * `featured` è un brano in evidenza del catalogo Solco (file dello store Blob con i diritti
  * dichiarati in diritti.json), con gli stessi dati della Home (copertina, streamUrl): ha la
- * priorità più alta a parità di rilevanza e assorbe lo stesso brano trovato su Audius o YouTube
- * (il video resta come `youtubeAlternative`, come per Audius).
+ * priorità più alta a parità di rilevanza e assorbe lo stesso brano trovato su YouTube (il video
+ * resta come `youtubeAlternative`).
  */
 export const UnifiedResultSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -63,13 +54,6 @@ export const UnifiedResultSchema = z.discriminatedUnion('kind', [
     key: z.string().min(1),
     score: z.number(),
     track: HomeTrackResultSchema,
-    youtubeAlternative: YouTubeVideoSearchResultSchema.nullable(),
-  }),
-  z.object({
-    kind: z.literal('audius'),
-    key: z.string().min(1),
-    score: z.number(),
-    track: AudiusTrackSearchSchema,
     youtubeAlternative: YouTubeVideoSearchResultSchema.nullable(),
   }),
   z.object({
@@ -97,17 +81,10 @@ export const UnifiedSearchResponseSchema = z.object({
   query: z.string().min(1),
   /** True quando il chiamante ha inviato il consenso esplicito e YouTube è stato interrogato. */
   youtubeRequested: z.boolean(),
-  /** Elenco unico, ordinato per rilevanza e deduplicato fra Audius e YouTube. */
+  /** Elenco unico, ordinato per rilevanza e deduplicato fra catalogo Solco e YouTube. */
   results: z.array(UnifiedResultSchema),
   /** Le stesse voci divise per fonte, per la vista non mista. */
   sources: z.object({
-    audius: z.object({
-      status: UnifiedSourceStatusSchema,
-      tracks: z.array(AudiusTrackSearchSchema),
-      artists: z.array(AudiusArtistSearchSchema),
-      playlists: z.array(AudiusPlaylistSearchSchema),
-      albums: z.array(AudiusAlbumSearchSchema),
-    }),
     youtube: z.object({
       status: UnifiedSourceStatusSchema,
       videos: z.array(YouTubeVideoSearchResultSchema),

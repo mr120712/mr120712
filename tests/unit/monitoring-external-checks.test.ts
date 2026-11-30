@@ -9,7 +9,6 @@ import {
   CATALOG_PATHS,
   type CheckOutcome,
   type CheckResult,
-  checkCatalogAudius,
   checkCatalogPodcasts,
   checkCatalogRadio,
   checkGoogleSignIn,
@@ -134,13 +133,6 @@ function healthySite(overrides: Record<string, Handler> = {}): Record<string, Ha
     'GET /api/music/radio': () =>
       Response.json({ outcome: 'results', stations: [{ id: 'a' }, { id: 'b' }] }),
     'GET /api/music/podcasts': () => Response.json({ outcome: 'results', podcasts: [{ id: '1' }] }),
-    'GET /api/music/trending': () =>
-      Response.json({
-        outcome: 'results',
-        tracks: [{ id: 't' }],
-        albums: [],
-        sourceStatus: { id: 'audius', active: true },
-      }),
     'GET /api/status': () =>
       Response.json({
         status: 'ok',
@@ -569,14 +561,9 @@ describe('catalog checks', () => {
       status: 'ok',
       detail: '1 podcast in evidenza',
     });
-    expect(await checkCatalogAudius(deps)).toEqual({
-      status: 'ok',
-      detail: '1 brano e 0 album di tendenza',
-    });
     expect(calls.map((call) => `${call.url.pathname}${call.url.search}`)).toEqual([
       CATALOG_PATHS.radio,
       CATALOG_PATHS.podcasts,
-      CATALOG_PATHS.audius,
     ]);
     expect(CATALOG_PATHS.radio).toBe('/api/music/radio?limit=16&country=IT');
   });
@@ -618,43 +605,6 @@ describe('catalog checks', () => {
         checkCatalogPodcasts,
       ),
     ).toEqual(failWith('La directory podcast non risponde'));
-    expect(
-      await check(
-        'GET /api/music/trending',
-        () =>
-          Response.json({
-            outcome: 'unavailable',
-            tracks: [],
-            albums: [],
-            sourceStatus: { active: true },
-          }),
-        checkCatalogAudius,
-      ),
-    ).toEqual(failWith('Audius non risponde'));
-  });
-
-  it('only warns when Audius is not configured on the server (as on the live site today)', async () => {
-    const { deps } = setup(
-      healthySite({
-        'GET /api/music/trending': () =>
-          Response.json({
-            outcome: 'unavailable',
-            tracks: [],
-            albums: [],
-            sourceStatus: {
-              id: 'audius',
-              active: false,
-              searchOutcome: 'unavailable',
-              unavailableReason: 'not_configured',
-              blockers: ['credential_missing'],
-            },
-          }),
-      }),
-    );
-    expect(await checkCatalogAudius(deps)).toEqual({
-      status: 'warn',
-      detail: 'Audius non è configurato sul server (manca AUDIUS_API_KEY): sezione vuota',
-    });
   });
 });
 
@@ -987,7 +937,6 @@ describe('runAllChecks', () => {
       'signup_route',
       'catalog_radio',
       'catalog_podcasts',
-      'catalog_audius',
       'internal_status',
     ]);
     expect(results.filter((result) => result.critical).map((result) => result.id)).toEqual([

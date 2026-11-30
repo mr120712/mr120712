@@ -7,7 +7,8 @@
 /**
  * Da dove viene un brano della libreria:
  *  - 'local': file scelto dall'ascoltatore (comportamento storico, nessuna attribuzione);
- *  - 'audius-download': brano Audius scaricato con "Scarica il permesso" (licenza aperta);
+ *  - 'audius-download': copia scaricata in passato da una fonte rimossa (Audius, licenza aperta):
+ *    nessuna rotta la produce più, ma le copie già sul dispositivo restano e suonano dal file;
  *  - 'podcast-download': episodio podcast scaricato dalla sua enclosure RSS;
  *  - 'featured-download': copia offline di un "brano in evidenza" dichiarato in diritti.json con
  *    il permesso della copia («Scarica offline»). NON è mai un file dell'ascoltatore: resta
@@ -51,11 +52,11 @@ export function isDownloadedTrackSource(value: unknown): value is DownloadedTrac
  * assente (null): un file dell'ascoltatore non porta crediti.
  */
 export type LocalTrackAttribution = {
-  /** Fonte leggibile, es. "Audius" o il nome dello show podcast. */
+  /** Fonte leggibile, es. il nome dello show podcast. */
   sourceName: string | null;
-  /** Pagina ufficiale della fonte (brano Audius, episodio). */
+  /** Pagina ufficiale della fonte (brano, episodio). */
   sourceUrl: string | null;
-  /** Nome della licenza, es. "Audius Open Music License". */
+  /** Nome della licenza, es. "CC BY 4.0". */
   licenseName: string | null;
   /** URL della licenza. */
   licenseUrl: string | null;
@@ -86,7 +87,7 @@ export type LocalTrack = {
   /** Attribuzione dei brani scaricati; assente/null per i file locali. */
   attribution?: LocalTrackAttribution | null;
   /**
-   * Chiave del download presso la sua fonte (id Audius, 'podcastId~episodeKey',
+   * Chiave del download presso la sua fonte ('podcastId~episodeKey',
    * 'featured:<shareId>' per la copia di un brano in evidenza). Presente SOLO sui brani scaricati
    * il cui record porta la chiave di quella stessa fonte: mai su un file dell'ascoltatore,
    * qualunque nome abbia (vedi download-key.ts). Resta sul dispositivo come tutto il resto.

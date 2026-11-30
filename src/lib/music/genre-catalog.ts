@@ -2,8 +2,8 @@
 // Ogni voce ha una ricerca YouTube fissa (così il risultato si mette in cache una volta al giorno),
 // un tag Radio Browser per le radio e un tag Jamendo per il catalogo globale. Le playlist
 // divertenti («Piede comodino» e compagnia) sono «di casa»: vivono qui, nel server, con una
-// copertina disegnata (playlist-covers.ts) e le stesse fonti lecite dei generi (YouTube, Audius,
-// radio): nessun brano in evidenza.
+// copertina disegnata (playlist-covers.ts) e le stesse fonti lecite dei generi (YouTube, radio):
+// nessun brano in evidenza.
 
 import type { PlaylistCoverId } from '@/lib/music/playlist-covers';
 
@@ -30,8 +30,6 @@ export type GenreEntry = {
   description: string;
   /** Copertina disegnata (solo le playlist divertenti). */
   cover?: PlaylistCoverId;
-  /** Ricerca Audius, quando quella YouTube è in italiano o troppo lunga per il catalogo Audius. */
-  audiusQuery?: string;
 };
 
 export const genreFamilies: { id: GenreFamily; label: string }[] = [
@@ -55,13 +53,12 @@ const g = (
   description: string,
 ): GenreEntry => ({ slug, name, family, query, radioTag, jamendoTag, description });
 
-/** Una playlist divertente: come `g`, con la copertina disegnata e la ricerca Audius. */
+/** Una playlist divertente: come `g`, con la copertina disegnata. */
 const fun = (
   slug: string,
   name: string,
   cover: PlaylistCoverId,
   query: string,
-  audiusQuery: string,
   radioTag: string | null,
   jamendoTag: string | null,
   description: string,
@@ -70,7 +67,6 @@ const fun = (
   name,
   family: 'divertenti',
   query,
-  audiusQuery,
   radioTag,
   jamendoTag,
   description,
@@ -79,13 +75,11 @@ const fun = (
 
 export const genreCatalog: GenreEntry[] = [
   // Playlist divertenti: situazioni di tutti i giorni, prese un po' in giro. Il nome e la copertina
-  // fanno ridere, la musica è seria: la ricerca YouTube resta nella categoria Musica e quella Audius
-  // è breve (genere o mood) perché lì gli artisti famosi non ci sono.
+  // fanno ridere, la musica è seria: la ricerca YouTube resta nella categoria Musica.
   fun(
     'piede-comodino',
     'Piede comodino',
     'comodino',
-    'screamo',
     'screamo',
     'metal',
     'metal',
@@ -98,7 +92,6 @@ export const genreCatalog: GenreEntry[] = [
     'lofi morning coffee',
     'lofi',
     'lofi',
-    'lofi',
     'La sveglia ha vinto ai punti: caffè doppio, occhi a fessura e beat lenti per ripartire senza fretta.',
   ),
   fun(
@@ -106,7 +99,6 @@ export const genreCatalog: GenreEntry[] = [
     'Concerto sotto la doccia',
     'doccia',
     'canzoni da cantare a squarciagola',
-    'pop',
     'pop',
     'pop',
     'Acustica perfetta e pubblico zero: i pezzi da cantare a squarciagola con lo shampoo negli occhi.',
@@ -118,7 +110,6 @@ export const genreCatalog: GenreEntry[] = [
     'night drive synthwave mix',
     'synthwave',
     'synthwave',
-    'synthwave',
     'Fermi in coda con le luci rosse davanti: synth e bassi lenti per non attaccarsi al clacson.',
   ),
   fun(
@@ -126,7 +117,6 @@ export const genreCatalog: GenreEntry[] = [
     'Pulizie di casa',
     'scopa',
     'nu disco funk mix',
-    'disco funk',
     'disco',
     'funk',
     'La scopa è un microfono e il pavimento una pista: disco e funk finché tutto non brilla.',
@@ -137,7 +127,6 @@ export const genreCatalog: GenreEntry[] = [
     'cuscino',
     'soft piano sleep music',
     'sleep',
-    'sleep',
     'ambient',
     'Venti minuti che diventano due ore: piano e suoni morbidi per il sonnellino del pomeriggio.',
   ),
@@ -147,7 +136,6 @@ export const genreCatalog: GenreEntry[] = [
     'pizza',
     'italo disco',
     'italo disco',
-    'italo disco',
     'disco',
     'Settimana finita, forno acceso, mozzarella che fila: italo disco da tavola per il venerdì sera.',
   ),
@@ -155,7 +143,6 @@ export const genreCatalog: GenreEntry[] = [
     'zanzara-alle-3',
     'Zanzara alle 3',
     'zanzara',
-    'breakcore',
     'breakcore',
     'hardcore',
     null,
@@ -167,7 +154,6 @@ export const genreCatalog: GenreEntry[] = [
     'manubrio',
     'gym workout music motivation',
     'workout',
-    'workout',
     null,
     'Il buon proposito dura tre settimane: bassi pesanti e cassa dritta finché resiste la motivazione.',
   ),
@@ -175,7 +161,6 @@ export const genreCatalog: GenreEntry[] = [
     'bolletta-della-luce',
     'Bolletta della luce',
     'lampadina',
-    'blues',
     'blues',
     'blues',
     'blues',
@@ -187,7 +172,6 @@ export const genreCatalog: GenreEntry[] = [
     'biglietto',
     'bossa nova lounge',
     'bossa nova',
-    'bossa nova',
     'bossanova',
     'Il tuo numero è il 342, sono al 17: bossa nova e lounge per aspettare con dignità.',
   ),
@@ -196,7 +180,6 @@ export const genreCatalog: GenreEntry[] = [
     'Nonna in cucina',
     'pentola',
     'swing italiano anni 50',
-    'swing',
     'italian',
     'swing',
     'Domenica, sugo sul fuoco e radio accesa: swing e canzoni italiane di una volta, da cucina.',
@@ -208,7 +191,6 @@ export const genreCatalog: GenreEntry[] = [
     'ambient chill work music',
     'chillout',
     'chillout',
-    'chillout',
     'Camera spenta e microfono muto: sottofondo discreto mentre annuisci con convinzione.',
   ),
   fun(
@@ -216,7 +198,6 @@ export const genreCatalog: GenreEntry[] = [
     'Esame domani',
     'libri',
     'deep focus music study',
-    'focus',
     'study',
     'lofi',
     'Hai aperto il libro adesso: beat concentrati e niente parole per la notte prima dell’esame.',

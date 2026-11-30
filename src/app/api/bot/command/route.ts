@@ -1,6 +1,6 @@
 // @polsia:user-owned — API del «Bot Solco».
 //   GET  → stato della quota mensile dell'utente (used / limit / remaining; limit null = Premium).
-//   POST → esegue una ricerca Creative Commons (Audius + radio + podcast) e CONSUMA un utilizzo.
+//   POST → esegue una ricerca (radio + podcast) e CONSUMA un utilizzo.
 // Login richiesto (come gli ascolti); i free hanno 30 ricerche al mese, i Premium illimitati. La
 // POST parte da sameOrigin (mutazione) e da un rate-limit anti-abuso, poi dalla quota mensile.
 import 'server-only';

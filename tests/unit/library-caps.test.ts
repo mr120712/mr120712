@@ -119,7 +119,7 @@ describe('POST /api/music/collections: limiti', () => {
     expect(mocks.prisma.userMusicCollection.create).toHaveBeenCalledOnce();
   });
 
-  it('a raccolta piena non chiama YouTube/Audius per un nuovo elemento', async () => {
+  it('a raccolta piena non chiama YouTube per un nuovo elemento', async () => {
     mocks.prisma.userMusicCollectionItem.count.mockResolvedValueOnce(500);
     const response = await post({ action: 'favorite', source: 'youtube', sourceId: 'dQw4w9WgXcQ' });
     expect(response.status).toBe(409);

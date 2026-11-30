@@ -77,10 +77,10 @@ describe('linkPreviewFor', () => {
     expect(preview.image.startsWith(`${BASE}/search/anteprima.`)).toBe(true);
   });
 
-  it('un brano con il solo id Audius: og:url è il link richiesto', () => {
+  it('un vecchio link con il solo id di una fonte rimossa (au): non descrive più un brano', () => {
     const preview = previewOf('/search?au=J7Xb000');
-    expect(preview.type).toBe('music.song');
-    expect(preview.url).toBe(`${BASE}/search?au=J7Xb000`);
+    expect(preview.type).toBe('website');
+    expect(preview.image).not.toContain('J7Xb000');
   });
 
   it('toglie dal titolo e dall’artista ogni testo che sembra un indirizzo web', () => {
@@ -129,16 +129,13 @@ describe('linkPreviewFor', () => {
     expect(metaContent(html, 'property', 'og:image')).toBe(`${BASE}/quiz/anteprima.jpg?t=Grande`);
   });
 
-  it('un quiz di un brano Audius: l’immagine porta solo l’id', () => {
-    const link = new URL(
-      String(
-        songQuizUrl({ title: 'Luci basse', artist: 'Artista Audius', audiusId: 'J7Xb000' }, BASE),
-      ),
-    );
-    const preview = previewOf(`${link.pathname}${link.search}`);
+  it('un vecchio quiz con &au=<id> (fonte rimossa): l’immagine porta solo il titolo', () => {
+    const link = new URL(String(songQuizUrl({ title: 'Luci basse', artist: 'Artista Uno' }, BASE)));
+    const preview = previewOf(`${link.pathname}${link.search}&au=J7Xb000`);
     expect(preview.title).toBe('Quiz: chi interpreta «Luci basse»?');
-    expect(preview.image).toBe(`${BASE}/quiz/anteprima.jpg?au=J7Xb000`);
-    expect(JSON.stringify(preview)).not.toContain('Artista Audius');
+    expect(preview.image).toBe(`${BASE}/quiz/anteprima.jpg?t=Luci%20basse`);
+    expect(JSON.stringify(preview)).not.toContain('J7Xb000');
+    expect(JSON.stringify(preview)).not.toContain('Artista Uno');
   });
 
   it('un quiz non valido o senza codice: la scheda generica del quiz', () => {

@@ -67,8 +67,6 @@ describe('generi e playlist', () => {
       expect(entry.description.length, entry.slug).toBeGreaterThan(30);
       expect(entry.description.length, entry.slug).toBeLessThanOrEqual(120);
       expect(entry.query, entry.slug).toMatch(/\S/);
-      // La ricerca Audius è breve (genere o mood): il catalogo YouTube in italiano lì non rende.
-      expect(entry.audiusQuery, entry.slug).toMatch(/^[a-z0-9 ]{3,20}$/);
       expect(isPlaylistEntry(entry), entry.slug).toBe(true);
     }
     // «Piede comodino» con il comodino, come chiesto.

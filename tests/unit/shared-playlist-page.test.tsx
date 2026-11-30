@@ -2,7 +2,7 @@
 // @vitest-environment node
 import { renderToStaticMarkup } from 'react-dom/server';
 import sharp from 'sharp';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   getSharedPlaylist: vi.fn(),
@@ -35,7 +35,7 @@ vi.mock('@/lib/business/rate-limit.server', () => ({
   getRateLimitIdentity: (userId: string | null, headers: Headers) =>
     userId ? `user:${userId}` : headers.get('x-real-ip') ? `ip:${headers.get('x-real-ip')}` : null,
 }));
-// The real cover selection (Audius only); only the database read is replaced.
+// Only the database read is replaced.
 vi.mock('@/lib/music/shared-playlists.server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/music/shared-playlists.server')>()),
   getSharedPlaylist: mocks.getSharedPlaylist,
@@ -70,7 +70,8 @@ import { linkPreviewFor } from '@/lib/security/uam-preview';
 
 const SHARE_ID = 'AbCdEfGhIjKlMnOpQrStUv';
 const IMAGE_PATH = `/playlist/${SHARE_ID}/anteprima.jpg`;
-const AUDIUS_COVER =
+// Copertina salvata in passato con un brano di una fonte rimossa: non si scarica mai.
+const LEGACY_COVER =
   'https://audius.co/content/baeaaaiqsec3v4qj7c6afbm4jcuij6qqq4ycn5plde7u6lhldnierwopply35m/480x480.jpg';
 const YOUTUBE_THUMB = 'https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg';
 
@@ -91,7 +92,7 @@ const playlist = {
   name: 'Viaggio notturno',
   owner: 'Giulia',
   itemCount: 2,
-  items: [item('youtube', YOUTUBE_THUMB, 'yt-1'), item('audius', AUDIUS_COVER, 'au-1')],
+  items: [item('youtube', YOUTUBE_THUMB, 'yt-1'), item('audius', LEGACY_COVER, 'au-1')],
   updatedAt: '2026-11-10T12:00:00.000Z',
 };
 
@@ -117,16 +118,7 @@ async function expectJpeg(response: Response) {
 }
 
 let fetched: string[] = [];
-let COVER: Uint8Array;
-let NOISY: Uint8Array;
-let BOMB: Uint8Array;
-
-/** A distinct, valid Audius cover URL per letter. */
-function coverUrl(letter: string) {
-  return `https://audius.co/content/baeaaaiq${letter.repeat(40)}/480x480.jpg`;
-}
-
-/** Every outgoing request is recorded; covers answer with `respond`, nothing reaches the network. */
+/** Every outgoing request is recorded and answered with `respond`; nothing reaches the network. */
 function useCovers(respond: () => Response) {
   vi.stubGlobal(
     'fetch',
@@ -138,34 +130,6 @@ function useCovers(respond: () => Response) {
     }),
   );
 }
-
-beforeAll(async () => {
-  COVER = new Uint8Array(
-    await sharp({ create: { width: 48, height: 48, channels: 3, background: '#7c3aed' } })
-      .jpeg()
-      .toBuffer(),
-  );
-  NOISY = new Uint8Array(
-    await sharp({
-      create: {
-        width: 480,
-        height: 480,
-        channels: 3,
-        background: '#000000',
-        noise: { type: 'gaussian', mean: 128, sigma: 90 },
-      },
-    })
-      .jpeg({ quality: 92 })
-      .toBuffer(),
-  );
-  BOMB = new Uint8Array(COVER);
-  for (let index = 0; index < BOMB.length - 9; index += 1) {
-    if (BOMB[index] === 0xff && (BOMB[index + 1] === 0xc0 || BOMB[index + 1] === 0xc2)) {
-      BOMB.set([12_000 >> 8, 12_000 & 0xff, 12_000 >> 8, 12_000 & 0xff], index + 5);
-      break;
-    }
-  }
-});
 
 beforeEach(() => {
   mocks.getSharedPlaylist.mockReset().mockResolvedValue(playlist);
@@ -425,7 +389,6 @@ describe('anteprima social di una playlist condivisa', () => {
   });
 
   it('se la scheda completa non si disegna, la versione ripiegata non va in cache', async () => {
-    useCovers(() => new Response(COVER, { headers: { 'content-type': 'image/jpeg' } }));
     mocks.failDraws = 1;
     const response = await requestImage();
     await expectJpeg(response);
@@ -433,50 +396,32 @@ describe('anteprima social di una playlist condivisa', () => {
     expect(mocks.failDraws).toBe(0);
   });
 
-  it('una copertina che non è un’immagine vera (o troppo grande) non entra nella scheda', async () => {
-    useCovers(
-      () =>
-        new Response(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]), {
-          headers: { 'content-type': 'image/jpeg' },
-        }),
-    );
-    await expectJpeg(await requestImage());
-    expect(fetched).toContain(AUDIUS_COVER);
-
-    // Pochi KB che dichiarano 12000×12000 pixel: rifiutati prima di decodificarli.
-    useCovers(() => new Response(BOMB, { headers: { 'content-type': 'image/jpeg' } }));
-    const started = Date.now();
-    await expectJpeg(await requestImage());
-    expect(Date.now() - started).toBeLessThan(3_000);
-  });
-
-  it('JPEG leggero anche con 4 copertine fotografiche (WhatsApp: ~300 KB al massimo)', async () => {
-    useCovers(() => new Response(NOISY, { headers: { 'content-type': 'image/jpeg' } }));
-    mocks.getSharedPlaylist.mockResolvedValue({
-      ...playlist,
-      itemCount: 4,
-      items: ['a', 'b', 'c', 'd'].map((letter) => item('audius', coverUrl(letter), letter)),
-    });
+  it('JPEG 1200×630 leggero (WhatsApp: ~300 KB al massimo)', async () => {
     const jpeg = await expectJpeg(await requestImage());
-    expect(fetched).toHaveLength(4);
     expect(jpeg.byteLength).toBeLessThan(250_000);
     const meta = await sharp(jpeg).metadata();
     expect([meta.format, meta.width, meta.height]).toEqual(['jpeg', 1200, 630]);
   });
 
-  it('usa solo copertine Audius: non scarica mai miniature YouTube', async () => {
+  it('non scarica mai copertine: né quelle di una fonte rimossa né le miniature YouTube', async () => {
+    // Anche se una copertina rispondesse, la scheda non la chiede.
+    useCovers(() => new Response(null, { status: 200, headers: { 'content-type': 'image/jpeg' } }));
     await expectJpeg(await requestImage());
-    expect(fetched).toContain(AUDIUS_COVER);
-    expect(fetched.some((url) => url.includes('ytimg.com'))).toBe(false);
+    expect(fetched).toEqual([]);
 
-    // Only YouTube items: the plain Solco card, no cover request at all.
-    fetched = [];
     mocks.getSharedPlaylist.mockResolvedValue({
       ...playlist,
-      items: [item('youtube', YOUTUBE_THUMB, 'yt-1')],
+      itemCount: 4,
+      items: ['a', 'b', 'c', 'd'].map((letter) =>
+        item(
+          'audius',
+          `https://audius.co/content/baeaaaiq${letter.repeat(40)}/480x480.jpg`,
+          letter,
+        ),
+      ),
     });
     await expectJpeg(await requestImage());
-    expect(fetched.some((url) => url.includes('ytimg.com'))).toBe(false);
+    expect(fetched).toEqual([]);
   });
 
   it('reindirizza le query string all’indirizzo canonico senza leggere né disegnare', async () => {

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   togglePlayback: vi.fn(),
   currentTrack: null as { qualifiedId: string } | null,
   status: 'idle' as string,
+  signedIn: true,
 }));
 
 vi.mock('@/lib/api-client', () => ({ apiFetch: mocks.apiFetch }));
@@ -27,24 +28,13 @@ vi.mock('@/components/custom/music/music-player', () => ({
     playTrack: mocks.playTrack,
     togglePlayback: mocks.togglePlayback,
   }),
+  trackStreamPath: (track: { qualifiedId: string }) => `/stream/${track.qualifiedId}`,
+}));
+vi.mock('@/components/custom/music/library-context', () => ({
+  useLibrary: () => ({ signedIn: mocks.signedIn }),
 }));
 
 import { LiveMusicSearch } from '@/components/custom/music/live-music-search';
-
-function track(id: string, title: string, eligible = true) {
-  return {
-    provider: 'audius',
-    id,
-    qualifiedId: `audius:${id}`,
-    title,
-    artistName: `Artista ${title}`,
-    artistUrl: `https://audius.co/artista-${id}`,
-    trackUrl: `https://audius.co/artista-${id}/brano`,
-    artworkUrl: `https://audius.co/art-${id}.jpg`,
-    durationSeconds: 180,
-    playbackEligible: eligible,
-  };
-}
 
 const roots: Array<ReturnType<typeof createRoot>> = [];
 let container: HTMLDivElement;
@@ -80,6 +70,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.currentTrack = null;
   mocks.status = 'idle';
+  mocks.signedIn = true;
   vi.useFakeTimers();
 });
 
@@ -90,50 +81,43 @@ afterEach(() => {
 });
 
 describe('LiveMusicSearch', () => {
-  it('mentre scrivi mostra i migliori brani riproducibili', async () => {
-    mocks.apiFetch.mockResolvedValue({
-      tracks: [track('a', 'Primo'), track('b', 'Secondo'), track('c', 'NonPlay', false)],
-    });
+  it('mentre scrivi chiede solo la Libreria di chi ha fatto l’accesso', async () => {
+    mocks.apiFetch.mockResolvedValue({ query: 'cia', collections: [], tracks: [] });
     render();
     type('cia');
     await flush();
 
-    const searchCall = mocks.apiFetch.mock.calls.find(([url]) =>
-      String(url).startsWith('/api/music/search'),
-    );
-    expect(searchCall?.[0]).toBe('/api/music/search?source=audius&q=cia');
-    const text = container.textContent ?? '';
-    expect(text).toContain('Primo');
-    expect(text).toContain('Secondo');
-    // Il brano non riproducibile non entra tra i suggerimenti.
-    expect(text).not.toContain('NonPlay');
+    expect(mocks.apiFetch.mock.calls.map(([url]) => String(url))).toEqual([
+      '/api/music/library/search?q=cia',
+    ]);
     // C'è la scorciatoia alla ricerca completa.
-    expect(text).toContain('Vedi tutti i risultati');
+    expect(container.textContent ?? '').toContain('Cerca “cia” su Solco');
   });
 
   it('non cerca con meno di 2 caratteri', async () => {
-    mocks.apiFetch.mockResolvedValue({ tracks: [] });
+    mocks.apiFetch.mockResolvedValue({ query: 'a', collections: [], tracks: [] });
     render();
     type('a');
     await flush();
-    expect(
-      mocks.apiFetch.mock.calls.some(([url]) => String(url).startsWith('/api/music/search')),
-    ).toBe(false);
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="listbox"]')).toBeNull();
   });
 
-  it('un clic su un suggerimento avvia la riproduzione dal player', async () => {
-    mocks.apiFetch.mockResolvedValue({ tracks: [track('a', 'Primo')] });
+  it('senza accesso non parte nessuna richiesta: la scorciatoia apre la ricerca completa', async () => {
+    mocks.signedIn = false;
     render();
     type('primo');
     await flush();
 
-    const button = container.querySelector('[id$="-opt-a"]') as HTMLButtonElement;
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+    const button = [...container.querySelectorAll('button')].find((item) =>
+      item.textContent?.startsWith('Cerca “primo”'),
+    ) as HTMLButtonElement;
     expect(button).toBeTruthy();
     act(() => {
       button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     });
-    expect(mocks.playTrack).toHaveBeenCalledTimes(1);
-    const [, streamPath] = mocks.playTrack.mock.calls[0] ?? [];
-    expect(streamPath).toBe('/api/music/audius/tracks/a/stream');
+    expect(mocks.push).toHaveBeenCalledWith('/search?q=primo');
+    expect(mocks.playTrack).not.toHaveBeenCalled();
   });
 });

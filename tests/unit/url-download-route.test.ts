@@ -26,7 +26,7 @@ vi.mock('@/lib/music/url-download.server', () => ({ downloadFromUrl: mocks.downl
 
 import { POST } from '@/app/api/music/download/by-url/route';
 
-function req(url = 'https://audius.co/x/y') {
+function req(url = 'https://files.example/x/y') {
   mocks.readJson.mockResolvedValue({ ok: true, value: { url } });
   return new Request('https://solco.test/api/music/download/by-url', {
     method: 'POST',

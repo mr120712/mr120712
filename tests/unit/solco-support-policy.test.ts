@@ -91,7 +91,7 @@ describe('perimetro dell’assistenza Solco', () => {
     );
     // Diary entries and plays are two different 40-limits: only plays are "ascolti".
     expect(messages[0]?.content).toContain('40 registrazioni nel diario al mese');
-    expect(messages[0]?.content).toContain('fino a 40 ascolti al mese di brani Audius e podcast');
+    expect(messages[0]?.content).toContain('fino a 40 ascolti al mese di podcast');
     // Current plans, as sold on /piani (same prices as solco-pro-pricing.ts).
     expect(messages[0]?.content).toContain(
       "I piani sono Free (gratis), Premium (4,99 € al mese o 49,99 € all'anno), Premium Plus (7,99 € al mese o 79,99 € all'anno), Family (12,99 € al mese o 129,99 € all'anno)",
@@ -104,11 +104,10 @@ describe('perimetro dell’assistenza Solco', () => {
     );
     expect(messages[0]?.content).toContain('statistiche avanzate, temi extra e card senza logo');
     expect(messages[0]?.content).toContain(
-      'verifica accesso, licenza, stream e attribuzione per quel brano',
+      'I video YouTube si riproducono solo nel player ufficiale visibile',
     );
-    expect(messages[0]?.content).toContain(
-      'non dichiarare disponibile un brano senza una verifica positiva',
-    );
+    // Nessun fatto su una fonte che Solco non offre più.
+    expect(messages[0]?.content).not.toMatch(/audius/i);
     expect(messages[0]?.content).not.toContain('senza riproduzione audio');
     expect(messages[1]).toEqual({ role: 'user', content: 'Come registro un ascolto?' });
   });
@@ -122,7 +121,7 @@ describe('perimetro dell’assistenza Solco', () => {
       ?.content;
 
     expect(FREE_MONTHLY_LISTEN_LIMIT).toBe(40);
-    expect(plans).toContain('ascolti al mese di brani Audius e podcast');
+    expect(plans).toContain('ascolti al mese di podcast');
     expect(playListing).toContain('fino a 40 nuove registrazioni al mese');
     expect(supportPrompt).toContain('40 registrazioni nel diario al mese');
     expect(playListing).toContain('diritti di streaming per Solco sono verificabili');

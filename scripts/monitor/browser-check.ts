@@ -162,8 +162,6 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   // Niente /pubblica: la libreria pubblica è spenta (src/lib/features.ts) e la pagina rimanda alla
   // Home, e per questo controllo un rimando è un errore. Riattivandola, rimetti la sua riga qui,
   // come la rimette il menu (src/lib/nav.ts).
-  { path: '/pool', label: 'Record Pool', critical: false },
-  { path: '/classici', label: 'Classici', critical: false },
   { path: '/community', label: 'Community', critical: false },
   { path: '/piani', label: 'Piani', critical: false },
   { path: '/premi', label: 'Invita amici', critical: false },

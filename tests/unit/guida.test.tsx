@@ -241,7 +241,6 @@ describe('pagina /guida', () => {
     expect(text).not.toMatch(/\boppure\s+accanto\b/i);
     expect(text).toContain('tocca Play per ripartire');
     expect(text).toContain('Tocca Play sulla stazione');
-    expect(text).toContain('il simbolo dell’infinito');
   });
 
   it('dice le cose come stanno: Spotify limitato, ascolti usati, punto ricordato, piè di pagina', () => {

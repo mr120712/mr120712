@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ExternalLink,
   Gauge,
-  Infinity as InfinityIcon,
   ListMusic,
   LoaderCircle,
   MicVocal,
@@ -39,19 +38,9 @@ import { ShareMenu } from '@/components/custom/share-menu';
 import { apiFetch } from '@/lib/api-client';
 import { useSession } from '@/lib/auth-client';
 import { FEATURED_FREE_MONTHLY_PLAYS } from '@/lib/business/play-quota';
-import {
-  audiusTrackIdFromQualifiedId,
-  songShareImagePath,
-  songShareText,
-  songShareUrl,
-} from '@/lib/business/social-share';
+import { songShareImagePath, songShareText, songShareUrl } from '@/lib/business/social-share';
 import { QUIZ_SHARE_TITLE, songQuizShare } from '@/lib/business/song-quiz';
 import { HOME_TRACK_COVER_PREFIX } from '@/lib/contracts/home-tracks';
-import {
-  AudiusPlaybackCheckSchema,
-  type AudiusTrackSearchResult,
-  MusicTrendingResponseSchema,
-} from '@/lib/contracts/music';
 import {
   createObjectUrlForArtwork,
   createObjectUrlForTrack,
@@ -68,19 +57,12 @@ import {
   type SpareLoad,
   sameSpareLoad,
   spareReadyFor,
-  wantsSparePreload,
 } from '@/lib/music/audio-decks';
 import {
   declarePlaybackSession,
   primeMediaElement,
   releasePlaybackSession,
 } from '@/lib/music/audio-session';
-import {
-  AUTOPLAY_BATCH,
-  selectAutoplayCandidates,
-  setAutoplay,
-  useAutoplay,
-} from '@/lib/music/autoplay';
 import { parseVideoTitle, videoTitleSong } from '@/lib/music/background-match';
 import { setDataSaver, useDataSaver } from '@/lib/music/data-saver';
 import { isFeaturedPlayId } from '@/lib/music/featured-track-id';
@@ -106,13 +88,11 @@ import {
   type AccessSnapshot,
   decideAdvance,
   isReplay,
-  needsRightsCheck,
   pickNextIndex,
   playsWhileHidden,
   predictPlayBlock,
   type RightsVerdict,
   rememberStart,
-  rightsVerdictFromReason,
   shouldPrefetchNext,
 } from '@/lib/music/playback-prefetch';
 import {
@@ -123,9 +103,9 @@ import {
   usePlaybackSpeed,
 } from '@/lib/music/playback-speed';
 import {
-  failureLink,
   failureMessage,
   OFFLINE_RESUME_MESSAGE,
+  REMOVED_SOURCE_MESSAGE,
   showsFreePlayCounter,
   UNAVAILABLE_SKIP_MESSAGE,
   YOUTUBE_QUEUE_UNPLAYABLE_MESSAGE,
@@ -164,6 +144,7 @@ import { RemoveVideoButton } from './remove-video-button';
 import { YouTubePremiumButton } from './youtube-premium-button';
 
 export type MusicPlaybackMode =
+  // Fonti rimosse: restano solo nei dati salvati in passato (cronologia, code), mai riproducibili.
   | 'audius'
   | 'solco'
   | 'radio'
@@ -180,7 +161,7 @@ export type MusicPlaybackMode =
   // Anche i brani in evidenza della Home (qualifiedId upload:<pathname dello store>, vedi
   // featured-track-id.ts): stream dal proxy /api/music/home-tracks/stream, che richiede l'account e
   // conta gli avvii nel limite Free dei brani in evidenza (30 al mese); il player chiede prima il
-  // permesso di /api/music/plays (solo verifica), come per Audius.
+  // permesso di /api/music/plays (solo verifica).
   | 'upload';
 
 export type MusicPlayerTrack = {
@@ -289,8 +270,6 @@ type MusicPlayerValue = {
   errorMessage: string | null;
   shuffle: boolean;
   repeat: RepeatMode;
-  /** Autoplay continuo: a coda finita prosegue da solo con brani consigliati (fonte lecita Audius). */
-  autoplay: boolean;
   /** Velocità "slowed / sped up" (0.5–2×); 1 = normale. Cambia tono sugli stream HTML5. */
   playbackSpeed: number;
   expanded: boolean;
@@ -299,7 +278,7 @@ type MusicPlayerValue = {
   previewEnded: boolean;
   /** Motivo del blocco dell'ultimo avvio (account free / ospite), null se nessuno. */
   playBlock: PlayBlock | null;
-  /** Ascolti usati questo mese e limite (null = illimitati): Audius e podcast. */
+  /** Ascolti usati questo mese e limite (null = illimitati): podcast. */
   playsUsed: number | null;
   playsLimit: number | null;
   /** Avvii dei brani in evidenza della Home usati questo mese e il loro limite (null = illimitati). */
@@ -324,8 +303,6 @@ type MusicPlayerValue = {
   forgetLocalTracks: (ids: readonly string[] | 'all') => void;
   toggleShuffle: () => void;
   cycleRepeat: () => void;
-  /** Accende/spegne l'autoplay continuo (per dispositivo). */
-  toggleAutoplay: () => void;
   /** Imposta la velocità di riproduzione (ritagliata a 0.5–2×). */
   setSpeed: (speed: number) => void;
   setExpanded: (expanded: boolean) => void;
@@ -350,10 +327,9 @@ type MusicPlayerValue = {
 
 const MusicPlayerContext = createContext<MusicPlayerValue | null>(null);
 
-const safeId = /^[A-Za-z0-9_-]{1,128}$/;
 const HISTORY_THRESHOLD_SECONDS = 30;
 
-/** Le radio e i podcast non passano dalla verifica dei diritti Audius: sono stream pubblici. */
+/** Stream che partono dentro il tocco, senza attese prima dell'audio. */
 export function isOpenStream(track: Pick<MusicPlayerTrack, 'playbackMode'>) {
   return (
     track.playbackMode === 'radio' ||
@@ -372,7 +348,7 @@ const STORAGE_KEY = PLAYER_STORAGE_KEY;
  */
 const FULL_PLAYER_MENU = 'z-[70]';
 const MAX_RECONNECTS = 3;
-/** On-demand streams (Audius, Jamendo, podcast): one immediate retry after a network drop. */
+/** On-demand streams (Jamendo, podcast): one immediate retry after a network drop. */
 const MAX_MEDIA_RETRIES = 1;
 /**
  * Brani di fila che non partono affatto, saltati da soli: oltre, il problema non è del brano (limite
@@ -384,8 +360,6 @@ const MAX_START_FAILURE_SKIPS = 3;
  * connessione è appesa senza un 'error' (encoder bloccato, cambio di rete), si riconnette.
  */
 const LIVE_STALL_MS = 12_000;
-/** Lotto dell'autoplay continuo: una richiesta appesa non lascia il player in 'loading' per sempre. */
-const AUTOPLAY_FETCH_TIMEOUT_MS = 15_000;
 const YOUTUBE_HIDDEN_NOTICE =
   'Il prossimo è un video YouTube: riprende quando torni su Solco. I video non suonano in background.';
 
@@ -429,13 +403,6 @@ function startHeldBack(error: unknown, audio: Pick<HTMLMediaElement, 'getAttribu
 /** Il dispositivo dice di essere senza rete (un ritentativo adesso fallirebbe subito). */
 function isOffline() {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
-}
-
-/** The server's denial reason carried by a failed check (apiFetch puts the JSON body in `cause`). */
-function denialReason(error: unknown): unknown {
-  return error instanceof Error && typeof error.cause === 'object' && error.cause !== null
-    ? (error.cause as { reason?: unknown }).reason
-    : undefined;
 }
 
 function clearTimer(timer: { current: number | null }) {
@@ -535,9 +502,10 @@ function safeStreamPath(path: string, track: MusicPlayerTrack) {
 
 /** Percorso same-origin dello stream di un elemento riproducibile, oppure null. */
 export function trackStreamPath(track: MusicPlayerTrack) {
-  // Fonte rimossa: una coda o una raccolta salvata può ancora contenere i suoi brani (id
-  // `audiocom:<id>` o `upload:audiocom~<id>`). Nessun percorso: non sono più riproducibili.
-  if (/^(audiocom:|upload:audiocom~)/.test(track.qualifiedId)) return null;
+  // Fonti rimosse: una coda, una cronologia o una raccolta salvata può ancora contenere i loro
+  // brani (id `audius:<id>`, `audiocom:<id>` o `upload:audiocom~<id>`). Nessun percorso: non sono
+  // più riproducibili.
+  if (/^(audius:|audiocom:|upload:audiocom~)/.test(track.qualifiedId)) return null;
   if (track.playbackMode === 'radio') {
     const station = /^radio:([A-Za-z0-9_-]{1,128})$/.exec(track.qualifiedId)?.[1];
     return station ? `/api/music/radio/${encodeURIComponent(station)}/stream` : null;
@@ -574,75 +542,11 @@ export function trackStreamPath(track: MusicPlayerTrack) {
     if (stream.startsWith('/api/music/home-tracks/stream?p=')) return stream;
     return null;
   }
-  const match = /^audius:([A-Za-z0-9_-]{1,128})$/.exec(track.qualifiedId);
-  if (!match?.[1]) return null;
-  if (track.playbackMode === 'audius') {
-    return `/api/music/audius/tracks/${encodeURIComponent(match[1])}/stream`;
-  }
-  if (track.playbackMode !== 'solco' || !track.albumId || !safeId.test(track.albumId)) return null;
-  return `/api/music/albums/${encodeURIComponent(track.albumId)}/tracks/${encodeURIComponent(match[1])}/stream`;
+  return null;
 }
 
-/** Brano Audius (dal trending) → traccia del player, per l'autoplay continuo. */
-function audiusResultToTrack(track: AudiusTrackSearchResult): MusicPlayerTrack {
-  return {
-    qualifiedId: track.qualifiedId,
-    title: track.title,
-    artistName: track.artistName,
-    artistUrl: track.artistUrl,
-    artworkUrl: track.artworkUrl,
-    sourceLabel: 'Solco · Audius',
-    sourceUrl: track.trackUrl,
-    sourceUrlLabel: 'Apri il brano su Audius',
-    durationSeconds: track.durationSeconds,
-    playbackMode: 'audius',
-  };
-}
-
-function playbackPath(track: MusicPlayerTrack) {
-  if (isOpenStream(track)) return null;
-  if (track.playbackMode === 'jamendo') {
-    const id = /^jamendo:([0-9]{1,20})$/.exec(track.qualifiedId)?.[1];
-    return id ? `/api/music/jamendo/${id}/playback` : null;
-  }
-  const match = /^audius:([A-Za-z0-9_-]{1,128})$/.exec(track.qualifiedId);
-  if (!match?.[1]) return null;
-  if (track.playbackMode === 'audius') {
-    return `/api/music/audius/tracks/${encodeURIComponent(match[1])}/playback`;
-  }
-  if (track.playbackMode !== 'solco' || !track.albumId || !safeId.test(track.albumId)) return null;
-  return `/api/music/albums/${encodeURIComponent(track.albumId)}/tracks/${encodeURIComponent(match[1])}/playback`;
-}
-
-/** Permesso e verifica dei diritti: su una rete bloccata il player non resta in «caricamento». */
+/** Permesso di ascolto: su una rete bloccata il player non resta in «caricamento». */
 const PLAYBACK_CHECK_TIMEOUT_MS = 8_000;
-
-async function verifyPlayback(track: MusicPlayerTrack) {
-  // Open streams need no check; the listener's own files are never shown to the server.
-  if (isOpenStream(track) || isLocalTrack(track)) return;
-  const path = playbackPath(track);
-  if (!path) throw new Error('Track is not an authorized album item');
-  const verdict = await apiFetch(path, {
-    schema: AudiusPlaybackCheckSchema,
-    signal: AbortSignal.timeout(PLAYBACK_CHECK_TIMEOUT_MS),
-  });
-  if (!verdict.allowed) throw new Error(verdict.reason, { cause: verdict });
-}
-
-/** Rights check prepared before the end of the previous item: GET …/playback never consumes a play. */
-async function prefetchRights(track: MusicPlayerTrack): Promise<RightsVerdict> {
-  const path = playbackPath(track);
-  if (!path) return 'denied';
-  try {
-    const verdict = await apiFetch(path, {
-      schema: AudiusPlaybackCheckSchema,
-      signal: AbortSignal.timeout(PLAYBACK_CHECK_TIMEOUT_MS),
-    });
-    return verdict.allowed ? 'allowed' : rightsVerdictFromReason(verdict.reason);
-  } catch (error) {
-    return rightsVerdictFromReason(denialReason(error));
-  }
-}
 
 /** Why an item did not start: a local file has no server reason, only "not playable here". */
 function playbackFailure(error: unknown, track: MusicPlayerTrack) {
@@ -748,7 +652,7 @@ function isDeviceOnly(track: Pick<MusicPlayerTrack, 'playbackMode' | 'qualifiedI
 export async function requestPlayPermit(qualifiedId: string): Promise<PlayPermit> {
   // A local file needs no permit and counts for nothing (its id never leaves the device); same for
   // a public upload (`upload:<cuid>`). Un brano in evidenza (`upload:<pathname>`) invece chiede il
-  // permesso come Audius: solo una verifica, l'ascolto lo registra la sua route di stream.
+  // permesso: solo una verifica, l'ascolto lo registra la sua route di stream.
   if (qualifiedId.startsWith('local:')) return { allowed: true };
   if (qualifiedId.startsWith('upload:') && !isFeaturedPlayId(qualifiedId)) {
     return { allowed: true };
@@ -797,7 +701,7 @@ export function recordPlay(track: MusicPlayerTrack) {
   // I file locali e i brani della libreria pubblica non vanno nella cronologia: la cronologia non
   // porta lo streamUrl, quindi un upload ricostruito da lì non sarebbe riproducibile (voce morta).
   // Gli upload restano ascoltabili dalla pagina /pubblica (che ha lo streamUrl).
-  if (isDeviceOnly(track) || track.playbackMode === 'upload') return;
+  if (isDeviceOnly(track) || track.playbackMode === 'upload' || !track.playbackMode) return;
   void apiFetch('/api/music/library', {
     method: 'POST',
     body: JSON.stringify({
@@ -811,7 +715,7 @@ export function recordPlay(track: MusicPlayerTrack) {
         sourceUrl: track.sourceUrl,
         albumId: track.albumId ?? null,
         durationSeconds: track.durationSeconds ?? null,
-        playbackMode: track.playbackMode ?? 'audius',
+        playbackMode: track.playbackMode,
       },
     }),
   }).catch(() => undefined);
@@ -958,7 +862,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   // Two <audio> decks (see audio-decks.ts). decks.current is the one playing: every
   // single-element path below uses it and follows the swaps; the spare only preloads the first
-  // seconds of the next Audius/Solco track.
+  // seconds of the next local file.
   const [decks] = useState(() => new AudioDecks());
   const recordedRef = useRef<string | null>(null);
   const [currentTrack, setCurrentTrack] = useState<ActiveTrack | null>(null);
@@ -1117,7 +1021,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     onProgress: (_elapsed: number, _duration: number) => {},
   });
 
-  /** The spare deck stops preloading: queue changed, next item not Audius/Solco, playback stopped. */
+  /** The spare deck stops preloading: queue changed, next item not a local file, playback stopped. */
   const releaseSpare = useCallback(() => {
     decks.spare = null;
     releaseDeck(decks.spareDeck);
@@ -1185,7 +1089,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   /**
    * Aggiorna il conteggio del brano a cui si riferisce il permesso: quello dei brani in evidenza
-   * (30 al mese) o quello del catalogo (40: Audius, podcast; le fonti esenti ricevono
+   * (30 al mese) o quello del catalogo (40: podcast; le fonti esenti ricevono
    * comunque i numeri del catalogo). I due conteggi restano separati anche nell'istantanea usata
    * per prevedere il brano successivo (predictPlayBlock).
    */
@@ -1425,22 +1329,14 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         }
       }
       try {
-        // Check Audius's stream authorization before requesting audio bytes.
         // Open streams start synchronously inside the tap: iOS Safari blocks play() after an await.
         // The permit request runs alongside: open streams must start inside the tap (iOS).
         const permitRequest = requestPlayPermit(track.qualifiedId);
         // Anche i brani in evidenza aspettano il permesso (solo verifica: la loro route di stream
         // rifiuterebbe comunque oltre i 30 avvii Free del mese), così il blocco si mostra subito,
-        // senza una richiesta di stream destinata al 402. Come per Audius, il load() di
-        // releaseAudio dentro il tocco ha già sbloccato l'elemento su iOS: play() dopo l'attesa
-        // funziona.
+        // senza una richiesta di stream destinata al 402. Il load() di releaseAudio dentro il
+        // tocco ha già sbloccato l'elemento su iOS: play() dopo l'attesa funziona.
         if (!isOpenStream(track) || isFeaturedPlayId(track.qualifiedId)) {
-          // Permesso e verifica dei diritti partono insieme (non dipendono l'uno dall'altra): un
-          // giro di rete in meno prima del primo byte. Il rifiuto della verifica si legge dopo.
-          const rightsCheck = verifyPlayback(track).then(
-            () => null,
-            (error: unknown) => error ?? new Error('Playback check failed'),
-          );
           const early = await permitRequest;
           if (request !== playRequestRef.current) return false;
           applyPermit(early, track.qualifiedId);
@@ -1449,10 +1345,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
             setStatus('idle');
             return false;
           }
-          // Nessuna verifica /playback per gli stream aperti: ritorna subito.
-          const rightsError = await rightsCheck;
-          if (request !== playRequestRef.current) return false;
-          if (rightsError) throw rightsError;
         }
         // iOS: declare a music session right before play() (Apple: activate when playback starts).
         declarePlaybackSession();
@@ -1512,7 +1404,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       if (!safePath || !trackStreamPath(track)) {
         releaseAudio();
         setStatus('error');
-        setErrorMessage('Il brano non ha un percorso Audius verificabile.');
+        setErrorMessage(REMOVED_SOURCE_MESSAGE);
         return false;
       }
       // Local files: the player makes (and revokes) their covers itself, and they link nowhere.
@@ -1833,17 +1725,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         releaseAudio();
       },
     );
-    // A local file never asks the server anything (verifyPlayback returns at once for it).
-    verifyPlayback(track).catch((error: unknown) => {
-      if (request !== playRequestRef.current) return;
-      // Only a denial about this item (rights, Pro expired) stops it. A network error (phone just
-      // woken, Wi-Fi ↔ mobile) or a transient reason (rate limit, catalogue or entitlement check
-      // down) leaves the decision to the stream route, which enforces rights and quota anyway.
-      if (rightsVerdictFromReason(denialReason(error)) !== 'denied') return;
-      releaseAudio();
-      setStatus('error');
-      setErrorMessage(failureMessage(error, track));
-    });
   };
 
   /** Play from a button, the lock screen, the notification or the headset. */
@@ -1895,23 +1776,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     () => setRepeat((value) => (value === 'off' ? 'all' : value === 'all' ? 'one' : 'off')),
     [],
   );
-
-  const autoplay = useAutoplay();
-  const autoplayRef = useRef(autoplay);
-  autoplayRef.current = autoplay;
-  const toggleAutoplay = useCallback(() => setAutoplay(!autoplayRef.current), []);
-  // Brani già visti dall'autoplay in questa sessione: niente ripetizioni immediate.
-  const autoplaySeenRef = useRef<Set<string>>(new Set());
-  // Evita continuazioni concorrenti: la richiesta (playRequestRef) per cui una è in corso.
-  const autoplayBusyRef = useRef<number | null>(null);
-  // Lotto dell'autoplay preparato ~20 s prima della fine della coda (vedi prepareAutoplay), per il
-  // brano `from` ("indice|qualifiedId"), e l'ultimo brano per cui si è tentata la preparazione.
-  const autoplayNextRef = useRef<{
-    from: string;
-    picks: ActiveTrack[];
-    rights: RightsVerdict;
-  } | null>(null);
-  const autoplayPrepRef = useRef<string | null>(null);
 
   const live = isLiveTrack(currentTrack);
   const hasNext =
@@ -2007,24 +1871,14 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   );
 
   /**
-   * First seconds of the next Audius/Solco track on the spare deck, once its rights are verified
-   * and no Free-plan block is predicted. The stream answers a Range from byte 0 with the first
-   * chunk only and records no play for it; the play counts when the track really continues.
-   * preloadDeck uses preload='metadata' (never 'auto'), so a paused spare never asks for that
-   * counted continuation by itself.
-   *
-   * A local file (`localUrl`: its object URL) is preloaded the same way: nothing is asked of the
-   * server and nothing can block it, so only the plan (next item, no repeat one) matters.
+   * First seconds of the next local file (`localUrl`: its object URL) on the spare deck: nothing
+   * is asked of the server and nothing can block it, so only the plan (next item, no repeat one)
+   * matters. Streams from the server are never preloaded there: the spare is released.
    */
   const dataSaver = useDataSaver();
   const dataSaverRef = useRef(dataSaver);
   dataSaverRef.current = dataSaver;
-  const preloadOnSpare = (
-    index: number,
-    next: ActiveTrack,
-    rights: RightsVerdict,
-    localUrl: string | null = null,
-  ) => {
+  const preloadOnSpare = (index: number, next: ActiveTrack, localUrl: string | null = null) => {
     const spare = decks.spareDeck;
     if (!spare) return;
     // Risparmio dati: non precaricare in anticipo l'audio del brano successivo.
@@ -2033,21 +1887,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       return;
     }
     const planned = repeat === 'one' ? null : followingIndex(repeat === 'all');
-    const wantsPreload =
-      localUrl !== null
-        ? GAPLESS_DECKS_ENABLED && repeat !== 'one'
-        : wantsSparePreload({
-            enabled: GAPLESS_DECKS_ENABLED,
-            mode: next.playbackMode,
-            repeatOne: repeat === 'one',
-            decision: decideAdvance({
-              mode: next.playbackMode,
-              qualifiedId: next.qualifiedId,
-              rights,
-              access: accessRef.current,
-              replay: isReplay(startedAtRef.current, next.qualifiedId, Date.now()),
-            }),
-          });
+    const wantsPreload = localUrl !== null && GAPLESS_DECKS_ENABLED && repeat !== 'one';
     if (planned !== index || queue[index]?.qualifiedId !== next.qualifiedId || !wantsPreload) {
       releaseSpare();
       return;
@@ -2063,59 +1903,14 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const preloadOnSpareRef = useRef(preloadOnSpare);
   preloadOnSpareRef.current = preloadOnSpare;
 
-  // About 20 s before the end: freeze the next item and check it with requests that never
-  // consume a Free play (rights: GET …/playback; quota: GET /api/music/access); warm its artwork.
-  // Then the spare deck preloads its first seconds (Audius/Solco only, see preloadOnSpare).
-  /**
-   * Autoplay continuo, fine coda: ~20 s prima della fine si preparano il lotto che segue (Audius
-   * trending), i diritti del primo brano e il limite Free, con richieste che non consumano ascolti.
-   * A 'ended' il primo parte così nello stesso evento (startPreparedAutoplay), senza tre attese di
-   * rete in silenzio: iOS sospende una pagina bloccata che tace. Se qualcosa manca, a fine coda resta
-   * il percorso con la rete (continueAutoplay).
-   */
-  const prepareAutoplay = () => {
-    if (!currentTrack || isLiveTrack(currentTrack)) return;
-    const from = `${queueIndex}|${currentTrack.qualifiedId}`;
-    // Un tentativo per brano, anche se fallisce: timeupdate arriva ~4 volte al secondo e un errore
-    // non deve diventare una raffica di richieste (a fine brano resta il percorso con la rete).
-    if (autoplayPrepRef.current === from) return;
-    autoplayPrepRef.current = from;
-    const request = playRequestRef.current;
-    const seen = new Set(autoplaySeenRef.current);
-    for (const item of queue) seen.add(item.qualifiedId);
-    void (async () => {
-      try {
-        const data = await apiFetch('/api/music/trending', {
-          schema: MusicTrendingResponseSchema,
-          signal: AbortSignal.timeout(AUTOPLAY_FETCH_TIMEOUT_MS),
-        });
-        if (request !== playRequestRef.current) return;
-        const picks = selectAutoplayCandidates(data.tracks, seen, AUTOPLAY_BATCH)
-          .map(audiusResultToTrack)
-          .flatMap((track): ActiveTrack[] => {
-            const path = trackStreamPath(track);
-            return path ? [{ ...track, streamPath: path }] : [];
-          });
-        const first = picks[0];
-        if (!first) return;
-        const [rights] = await Promise.all([prefetchRights(first), loadAccess()]);
-        if (request !== playRequestRef.current) return;
-        autoplayNextRef.current = { from, picks, rights };
-      } catch {
-        // Lotto non disponibile adesso: a fine coda resta il percorso con la rete.
-      }
-    })();
-  };
-
+  // About 20 s before the end: freeze the next item and check it with a request that never
+  // consumes a Free play (quota: GET /api/music/access); warm its artwork. A local file is also
+  // preloaded on the spare deck (see preloadOnSpare).
   const prepareNext = () => {
     if (!currentTrack) return;
     const index = followingIndex(repeat === 'all');
     const next = index === null ? undefined : queue[index];
-    if (index === null || !next) {
-      // Ultimo elemento della coda con l'autoplay continuo acceso: si prepara il lotto che segue.
-      if (index === null && autoplayRef.current && repeat !== 'one') prepareAutoplay();
-      return;
-    }
+    if (index === null || !next) return;
     // "Ripeti brano" loops this item: no object URL for a next file that will not play.
     if (repeat === 'one' && isLocalTrack(next)) return;
     const from = `${queueIndex}|${currentTrack.qualifiedId}`;
@@ -2144,7 +1939,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       void loadLocalSource(next).then((source) => {
         if (preparedRef.current !== entry || !source.ok) return;
         entry.rights = 'allowed';
-        preloadOnSpareRef.current(index, next, 'allowed', source.url);
+        preloadOnSpareRef.current(index, next, source.url);
       });
       return;
     }
@@ -2158,13 +1953,10 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       }
     }
     if (!playsWhileHidden(next.playbackMode)) return;
-    const rights: Promise<RightsVerdict> = needsRightsCheck(next.playbackMode)
-      ? prefetchRights(next)
-      : Promise.resolve('allowed');
-    void Promise.all([rights, loadAccess()]).then(([verdict]) => {
+    void loadAccess().then(() => {
       if (preparedRef.current !== entry) return;
-      entry.rights = verdict;
-      preloadOnSpareRef.current(index, next, verdict);
+      entry.rights = 'allowed';
+      preloadOnSpareRef.current(index, next);
     });
   };
 
@@ -2353,9 +2145,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   };
 
   /**
-   * Starts queue item `index` synchronously when that is safe: an audio item whose rights were
-   * verified ahead (Audius/Solco) or an open stream (Jamendo, podcast, radio), with no Free-plan
-   * block predicted. iOS suspends a locked page soon after its audio stops, so a network wait
+   * Starts queue item `index` synchronously when that is safe: an open stream (Jamendo, podcast,
+   * radio, featured track), with no Free-plan block predicted. iOS suspends a locked page soon after its audio stops, so a network wait
    * here would stop the queue until the phone is unlocked. Returns false when the normal path
    * (with its network checks) has to run instead.
    */
@@ -2446,97 +2237,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     void playQueueIndex(index);
   };
 
-  // Autoplay continuo: a coda finita (senza ripetizione) prosegue da solo con brani consigliati da
-  // una fonte lecita (Audius trending). Niente YouTube/terzi. Si ferma da solo quando non ci sono più
-  // brani nuovi (dedup per sessione), quindi non cresce all'infinito.
-  // false: non è partita (una continuazione per questa stessa richiesta è già in corso).
-  const continueAutoplay = (): boolean => {
-    // Una sola continuazione per richiesta. È legata a playRequestRef: una rimasta appesa (rete) non
-    // blocca quelle delle code successive, perché chiudere o avviare altro fa avanzare la richiesta.
-    if (autoplayBusyRef.current === playRequestRef.current) return false;
-    // Istantanea della richiesta: se durante il fetch l'utente chiude il player o avvia altro
-    // (stopPlayback/un nuovo brano incrementano playRequestRef), la continuazione si annulla e non
-    // resuscita la riproduzione.
-    const request = playRequestRef.current;
-    autoplayBusyRef.current = request;
-    setStatus('loading');
-    const seen = autoplaySeenRef.current;
-    for (const item of queue) seen.add(item.qualifiedId);
-    const current = currentTrackRef.current;
-    if (current) seen.add(current.qualifiedId);
-    void (async () => {
-      try {
-        const data = await apiFetch('/api/music/trending', {
-          schema: MusicTrendingResponseSchema,
-          // Una richiesta appesa non lascia il player in 'loading' (pulsanti disattivati).
-          signal: AbortSignal.timeout(AUTOPLAY_FETCH_TIMEOUT_MS),
-        });
-        if (request !== playRequestRef.current) return;
-        const picks = selectAutoplayCandidates(data.tracks, seen, AUTOPLAY_BATCH).map(
-          audiusResultToTrack,
-        );
-        const first = picks[0];
-        const path = first ? trackStreamPath(first) : null;
-        if (!first || !path) {
-          releaseAudio();
-          setStatus('ended');
-          return;
-        }
-        for (const pick of picks) seen.add(pick.qualifiedId);
-        await playTrack(first, path, picks);
-      } catch {
-        if (request === playRequestRef.current) {
-          releaseAudio();
-          setStatus('ended');
-        }
-      } finally {
-        if (autoplayBusyRef.current === request) autoplayBusyRef.current = null;
-      }
-    })();
-    return true;
-  };
-
-  /**
-   * Autoplay continuo con il lotto preparato prima della fine (prepareAutoplay): il primo brano
-   * parte nello stesso evento 'ended', senza attese di rete, come un normale passaggio al successivo.
-   * false: niente di pronto per questo brano, o un limite/diritto da verificare (percorso di rete).
-   */
-  const startPreparedAutoplay = (): boolean => {
-    const prepared = autoplayNextRef.current;
-    autoplayNextRef.current = null;
-    const audio = decks.current;
-    const current = currentTrack;
-    if (!prepared || !audio || !current) return false;
-    if (prepared.from !== `${queueIndex}|${current.qualifiedId}`) return false;
-    const first = prepared.picks[0];
-    if (!first) return false;
-    const decision = decideAdvance({
-      mode: first.playbackMode,
-      qualifiedId: first.qualifiedId,
-      rights: prepared.rights,
-      access: accessRef.current,
-      replay: isReplay(startedAtRef.current, first.qualifiedId, Date.now()),
-    });
-    if (decision.kind !== 'switch') return false;
-    const seen = autoplaySeenRef.current;
-    for (const item of queue) seen.add(item.qualifiedId);
-    for (const pick of prepared.picks) seen.add(pick.qualifiedId);
-    // Una coda nuova, come in playTrack: nulla della coda finita (piani, preparazioni, playlist
-    // YouTube, punto di ripresa) passa a questa.
-    releaseSpare();
-    nextPlanRef.current = null;
-    preparedRef.current = null;
-    pendingSeekRef.current = null;
-    missStreakRef.current = 0;
-    ytRunRef.current = null;
-    ytAtRef.current = null;
-    ytPendingRef.current = null;
-    queueRef.current = prepared.picks;
-    setQueue(prepared.picks);
-    setSessionPlaybackState('playing');
-    return startSynchronously(0, first, audio);
-  };
-
   const handleEnded = () => {
     const audio = decks.current;
     if (currentTrack && audio && isLiveTrack(currentTrack)) {
@@ -2563,17 +2263,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       setSessionPlaybackState('playing');
       if (!advanceTo(index)) void playQueueIndex(index);
       return;
-    }
-    if (autoplayRef.current) {
-      // Coda finita e autoplay acceso: prosegui con brani consigliati, senza fermarti. Il lotto
-      // preparato prima della fine parte subito; altrimenti lo si chiede alla rete.
-      if (startPreparedAutoplay()) return;
-      if (continueAutoplay()) {
-        setSessionPlaybackState('playing');
-        return;
-      }
-      // Continuazione già in corso per questa richiesta: il player non resta «in riproduzione»
-      // senza audio, finisce come senza autoplay.
     }
     releaseAudio();
     setStatus('ended');
@@ -2772,7 +2461,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       return;
     }
     // Non è partito affatto (rifiutato al primo byte, file sparito dopo un aggiornamento del
-    // catalogo, nodo Audius in errore) e non è un ritentativo fallito: escluso il limite Free, si
+    // catalogo, fonte in errore) e non è un ritentativo fallito: escluso il limite Free, si
     // passa al successivo come per video e file locali, invece di fermare tutta la coda. Una ripresa
     // con un punto salvato per questo elemento (coda ripristinata, errore in pausa, ritorno della
     // rete) era già partita: non si salta, e il prossimo Play riprende da quel punto.
@@ -2796,7 +2485,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         ? failureMessage(null, track)
         : track.playbackMode === 'jamendo'
           ? 'Lo stream Jamendo si è interrotto. Riprova.'
-          : 'Lo stream Audius è terminato con un errore. L’audio è stato fermato.',
+          : 'Lo stream è terminato con un errore. L’audio è stato fermato.',
     );
     releaseAudio();
     explainStreamFailure(
@@ -3045,13 +2734,11 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   })();
   // "Condividi": brano (artista e titolo) o radio in diretta, con un link alla ricerca di Solco sul
   // sito pubblico. Mai per i file dell'utente (privati) né per i podcast.
-  // Per un brano Audius il link porta il suo id: la scheda delle anteprime social (copertina,
-  // titolo, artista) la legge il server da Audius, mai da un URL nel link. imageUrl è la stessa
-  // scheda che la pagina mette in og:image per quel link; va allegata nel menu del telefono.
+  // imageUrl è la stessa scheda che la pagina mette in og:image per quel link; va allegata nel
+  // menu del telefono.
   const shareTarget = (() => {
     if (songSearch) {
-      const audiusId = audiusTrackIdFromQualifiedId(currentTrack?.qualifiedId);
-      const url = songShareUrl(songSearch.title, songSearch.artist, undefined, audiusId);
+      const url = songShareUrl(songSearch.title, songSearch.artist);
       return {
         title: songSearch.title,
         text: songShareText(songSearch.title, songSearch.artist),
@@ -3071,8 +2758,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     return null;
   })();
   // "Sfida un amico": il quiz del brano (/quiz), solo con titolo e artista. Il link porta la
-  // risposta codificata (mai leggibile nel testo, nel link o nell'anteprima); per un brano Audius
-  // anche il suo id, come "Condividi": la scheda la disegna il server leggendo il brano da Audius.
+  // risposta codificata (mai leggibile nel testo, nel link o nell'anteprima).
   // Per un video YouTube solo se il titolo è «Artista - Titolo»: altrimenti l'artista di songSearch
   // è il canale (un'etichetta, chi ha caricato il video), una risposta sbagliata o già scritta nel
   // titolo. Stessa regola del mazzo dei tuoi ascolti (historyDeck).
@@ -3085,11 +2771,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     ) {
       return null;
     }
-    return songQuizShare({
-      title: songSearch.title,
-      artist: songSearch.artist,
-      audiusId: audiusTrackIdFromQualifiedId(currentTrack.qualifiedId),
-    });
+    return songQuizShare({ title: songSearch.title, artist: songSearch.artist });
   })();
   // The YouTube Music link opens the same video when the track is a YouTube video.
   const songSearchVideoId = currentTrack?.qualifiedId.startsWith('youtube:')
@@ -3384,7 +3066,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
           ytPendingRef.current = { index: -1, from: index };
         }
       }
-      // Last video of the run (or a single video): the queue goes on (Audius, podcast, …).
+      // Last video of the run (or a single video): the queue goes on (podcast, radio, …).
       handleEnded();
     },
     onBuffering: () => {
@@ -3612,7 +3294,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   }, [status, youtubeActive]);
 
   // YouTube's terms: no background playback. Pause when Solco is hidden; a video that was playing
-  // gets the "video fermato" notice (with the Audius alternative) when the listener is back.
+  // gets the "video fermato" notice (with the background alternative) when the listener is back.
   useEffect(() => {
     if (!youtubeActive) return;
     const pauseHidden = () => {
@@ -3767,16 +3449,23 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       // Solo in un player vuoto: se l'ascoltatore ha già avviato qualcosa (sessione arrivata in
       // ritardo), la coda salvata non sostituisce coda, titolo e schermata di blocco di ciò che suona.
       if (request !== playRequestRef.current || currentTrackRef.current) return;
-      const restored = items
-        .map((item) => {
-          const path = item ? trackStreamPath(item) : null;
-          return path ? { ...item, streamPath: path } : null;
-        })
-        .filter((item): item is ActiveTrack => item !== null);
-      const track = restored[index];
+      // Gli elementi senza percorso (es. brani di una fonte rimossa) escono dalla coda: l'indice
+      // salvato si riporta sulla coda rimasta. Se era uno di quelli, si riparte dal primo che lo
+      // seguiva (o dall'ultimo rimasto), dall'inizio.
+      const kept = items.flatMap((item, at): { at: number; track: ActiveTrack }[] => {
+        const path = item ? trackStreamPath(item) : null;
+        return path ? [{ at, track: { ...item, streamPath: path } }] : [];
+      });
+      const restored = kept.map((entry) => entry.track);
+      const sameItem = kept.findIndex((entry) => entry.at === index);
+      const following = kept.findIndex((entry) => entry.at > index);
+      const restoredIndex =
+        sameItem >= 0 ? sameItem : following >= 0 ? following : restored.length - 1;
+      if (sameItem < 0) position = null;
+      const track = restored[restoredIndex];
       if (!track) return;
       setQueue(restored);
-      setQueueIndex(index);
+      setQueueIndex(restoredIndex);
       setCurrentTrack(track);
       setStatus('idle');
       if (!isLiveTrack(track) && position !== null && position > 5) {
@@ -4041,7 +3730,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     return 'stopped';
   };
 
-  // The YouTube video on screen, offered as the same song on Audius ("Ascolta in background").
+  // The YouTube video on screen, offered as the same song in background ("Ascolta in background").
   const backgroundVideo =
     currentTrack && currentVideoId && youtubeActive
       ? {
@@ -4069,8 +3758,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         }
       />
     ) : null;
-  const errorLink = failureLink(errorMessage, currentTrack);
-  // Testo: solo brani in evidenza, upload degli utenti e file del dispositivo (mai Audius,
+  // Testo: solo brani in evidenza, upload degli utenti e file del dispositivo (mai
   // YouTube, radio, podcast): il server decide poi se il brano ha davvero un testo autorizzato.
   const lyricsTarget = lyricsTargetFor(currentTrack);
   // Un brano in evidenza della Home usa il suo conteggio (30 avvii al mese con Free): contatore e
@@ -4144,7 +3832,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       errorMessage,
       shuffle,
       repeat,
-      autoplay,
       playbackSpeed,
       expanded,
       premium,
@@ -4163,7 +3850,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       forgetLocalTracks,
       toggleShuffle,
       cycleRepeat,
-      toggleAutoplay,
       setSpeed: setPlaybackSpeed,
       setExpanded,
       primeAudio,
@@ -4179,7 +3865,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       errorMessage,
       shuffle,
       repeat,
-      autoplay,
       playbackSpeed,
       expanded,
       premium,
@@ -4198,7 +3883,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       forgetLocalTracks,
       toggleShuffle,
       cycleRepeat,
-      toggleAutoplay,
       primeAudio,
       isCurrentTrack,
       replaceCurrentTrack,
@@ -4310,16 +3994,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
                 <SkipForward aria-hidden="true" />
               </button>
               <button
-                className={`${styles.miniSkip} ${styles.miniAutoplay}`}
-                type="button"
-                onClick={toggleAutoplay}
-                aria-pressed={autoplay}
-                aria-label="Autoplay continuo: a coda finita continua con brani consigliati"
-                title="Autoplay continuo"
-              >
-                <InfinityIcon aria-hidden="true" />
-              </button>
-              <button
                 className={styles.miniSkip}
                 type="button"
                 onClick={stopPlayback}
@@ -4340,7 +4014,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
                   <>
                     Hai usato i {featuredPlaysLimit ?? FEATURED_FREE_MONTHLY_PLAYS} ascolti gratuiti
                     dei brani in evidenza di questo mese: il conteggio riparte il mese prossimo.
-                    Puoi continuare con brani Audius, podcast, radio e video YouTube.
+                    Puoi continuare con podcast, radio e video YouTube.
                   </>
                 ) : (
                   <>
@@ -4353,14 +4027,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
             {errorMessage && !showFull ? (
               <output className={styles.miniError} aria-live="polite">
                 {errorMessage}
-                {errorLink ? (
-                  <>
-                    {' '}
-                    <a href={errorLink.href} target="_blank" rel="noreferrer">
-                      {errorLink.label}
-                    </a>
-                  </>
-                ) : null}
               </output>
             ) : null}
             <MiniProgress store={elapsedStore} duration={durationSeconds} live={live} />
@@ -4460,14 +4126,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
                     {errorMessage ? (
                       <output className={styles.playerError} aria-live="polite">
                         {errorMessage}
-                        {errorLink ? (
-                          <>
-                            {' '}
-                            <a href={errorLink.href} target="_blank" rel="noreferrer">
-                              {errorLink.label}
-                            </a>
-                          </>
-                        ) : null}
                       </output>
                     ) : null}
                   </div>
@@ -4479,11 +4137,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
                       onSeek={seekTo}
                       disabled={live || durationSeconds <= 0 || status === 'loading'}
                       label={
-                        live
-                          ? 'Diretta radio: avanzamento non disponibile'
-                          : isLocalTrack(currentTrack)
-                            ? 'Avanzamento brano'
-                            : 'Avanzamento brano Audius'
+                        live ? 'Diretta radio: avanzamento non disponibile' : 'Avanzamento brano'
                       }
                     />
                     <span className={styles.time}>
@@ -4548,16 +4202,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
                           <Repeat aria-hidden="true" />
                         )}
                       </button>
-                      <button
-                        className={styles.toggle}
-                        type="button"
-                        onClick={toggleAutoplay}
-                        aria-pressed={autoplay}
-                        aria-label="Autoplay continuo: a coda finita continua con brani consigliati"
-                        title="Autoplay continuo"
-                      >
-                        <InfinityIcon aria-hidden="true" />
-                      </button>
                     </div>
                   </div>
                 </div>
@@ -4593,11 +4237,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
                     <a href={currentTrack.sourceUrl} target="_blank" rel="noreferrer">
                       {currentTrack.sourceUrlLabel ?? `Apri la fonte ${currentTrack.sourceLabel}`}{' '}
                       <ExternalLink aria-hidden="true" />
-                    </a>
-                  ) : null}
-                  {currentTrack.artistUrl ? (
-                    <a href={currentTrack.artistUrl} target="_blank" rel="noreferrer">
-                      Profilo artista Audius <ExternalLink aria-hidden="true" />
                     </a>
                   ) : null}
                 </span>
@@ -4688,11 +4327,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
                             <strong>{item.title}</strong>
                             <span>{item.artistName}</span>
                           </button>
-                          {item.artistUrl ? (
-                            <a href={item.artistUrl} target="_blank" rel="noreferrer">
-                              Profilo Audius
-                            </a>
-                          ) : null}
                         </div>
                       </li>
                     );

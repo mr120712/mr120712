@@ -29,7 +29,6 @@ import {
   type OfflinePlan,
   offlineBatchSummary,
   offlineSavedCount,
-  resolveDownloadableSongs,
   runOfflineDownloadBatch,
   subscribeLocalMusicChanged,
 } from '@/components/custom/music/offline-download';
@@ -37,7 +36,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import styles from './offline-download-button.module.css';
 
-type Phase = 'idle' | 'resolving' | 'running' | 'done';
+type Phase = 'idle' | 'running' | 'done';
 
 export function OfflineDownloadButton({
   label,
@@ -62,7 +61,7 @@ export function OfflineDownloadButton({
   /** Nota sopra l'elenco dei brani che restano solo in streaming. */
   onlineOnlyNote?: string;
 }) {
-  const { downloadable, onlineOnly, resolvable } = plan;
+  const { downloadable, onlineOnly } = plan;
   const [phase, setPhase] = useState<Phase>('idle');
   const [progress, setProgress] = useState<OfflineBatchProgress | null>(null);
   const [result, setResult] = useState<OfflineBatchResult | null>(null);
@@ -72,33 +71,10 @@ export function OfflineDownloadButton({
   const onlineOnlyId = `${idPrefix}-online-only`;
 
   const run = useCallback(async () => {
-    if (runningRef.current || (downloadable.length === 0 && resolvable.length === 0)) return;
+    if (runningRef.current || downloadable.length === 0) return;
     runningRef.current = true;
     setResult(null);
-
-    // Prima cerca una versione Audius scaricabile dei brani importati (Spotify/elenco).
-    let targets = downloadable;
-    if (resolvable.length > 0) {
-      setPhase('resolving');
-      const resolution = await resolveDownloadableSongs(resolvable);
-      targets = [...downloadable, ...resolution.targets];
-    }
-    if (targets.length === 0) {
-      runningRef.current = false;
-      setProgress(null);
-      setResult({
-        stopped: null,
-        stopMessage: null,
-        saved: [],
-        already: [],
-        onlineOnly: [],
-        failed: [],
-      });
-      setPhase('done');
-      toast.error('Nessuna versione scaricabile trovata per i brani importati.');
-      buttonRef.current?.focus();
-      return;
-    }
+    const targets = downloadable;
 
     setPhase('running');
     setProgress({ processed: 0, total: targets.length, title: '' });
@@ -119,10 +95,10 @@ export function OfflineDownloadButton({
     }
     // Il focus resta sul pulsante (non si smonta): l'ascoltatore può scaricare di nuovo.
     buttonRef.current?.focus();
-  }, [downloadable, resolvable, onSaved]);
+  }, [downloadable, onSaved]);
 
-  // Niente da scaricare né da cercare: una nota chiara, più l'elenco di cosa resta online.
-  if (downloadable.length === 0 && resolvable.length === 0) {
+  // Niente da scaricare: una nota chiara, più l'elenco di cosa resta online.
+  if (downloadable.length === 0) {
     if (onlineOnly.length === 0) return null;
     return (
       <div className={styles.wrap}>
@@ -136,18 +112,13 @@ export function OfflineDownloadButton({
   }
 
   const running = phase === 'running';
-  const resolving = phase === 'resolving';
-  const busy = running || resolving || undefined;
+  const busy = running || undefined;
   const count = downloadable.length;
-  const buttonText = resolving
-    ? 'Cerco versioni scaricabili…'
-    : running
-      ? 'Scarico…'
-      : phase === 'done'
-        ? 'Scarica di nuovo'
-        : resolvable.length > 0
-          ? actionLabel
-          : `${actionLabel} (${count})`;
+  const buttonText = running
+    ? 'Scarico…'
+    : phase === 'done'
+      ? 'Scarica di nuovo'
+      : `${actionLabel} (${count})`;
 
   return (
     <div className={styles.wrap}>
@@ -204,17 +175,6 @@ export function OfflineDownloadButton({
 
       {phase === 'done' && result ? <BatchSummary result={result} /> : null}
 
-      {resolvable.length > 0 && phase === 'idle' ? (
-        <p className={styles.note}>
-          <Info aria-hidden="true" />
-          <span>
-            {resolvable.length === 1
-              ? '1 brano importato: al download cerco una versione scaricabile su Audius (non sempre disponibile; niente audio da Spotify).'
-              : `${resolvable.length} brani importati: al download cerco una versione scaricabile su Audius (non sempre disponibile; niente audio da Spotify).`}
-          </span>
-        </p>
-      ) : null}
-
       {onlineOnly.length > 0 ? (
         <OnlineOnlyList id={onlineOnlyId} items={onlineOnly} note={onlineOnlyNote} />
       ) : null}
@@ -255,8 +215,8 @@ function BatchSummary({ result }: { result: OfflineBatchResult }) {
           ))}
         </ul>
       ) : null}
-      {/* Brani che il server ha riportato tra i soli-streaming durante il lotto (es. un Audius che */}
-      {/* l'artista non ha reso scaricabile): si elencano col loro motivo, così nessuno sparisce. */}
+      {/* Brani che il server ha riportato tra i soli-streaming durante il lotto: si elencano col */}
+      {/* loro motivo, così nessuno sparisce. */}
       {onlineOnly.length > 0 ? (
         <div className={styles.onlineOnly}>
           <p className={styles.onlineOnlyLead}>

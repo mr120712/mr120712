@@ -6,12 +6,10 @@ import {
   GAPLESS_DECKS_ENABLED,
   HAVE_METADATA,
   preloadDeck,
-  preloadsOnSpare,
   releaseDeck,
   type SpareLoad,
   sameSpareLoad,
   spareReadyFor,
-  wantsSparePreload,
 } from '@/lib/music/audio-decks';
 
 function fakeDeck(init: { src?: string; readyState?: number; error?: MediaError | null } = {}) {
@@ -40,40 +38,13 @@ function fakeDeck(init: { src?: string; readyState?: number; error?: MediaError 
 
 const held: SpareLoad = {
   index: 1,
-  qualifiedId: 'audius:track-b',
-  src: '/api/music/audius/tracks/track-b/stream',
+  qualifiedId: 'local:track-b',
+  src: 'blob:https://solco.test/track-b',
 };
 
-describe('interruttore e fonti', () => {
-  it('è acceso e precarica solo brani on-demand Audius e album Solco', () => {
+describe('interruttore', () => {
+  it('è acceso', () => {
     expect(GAPLESS_DECKS_ENABLED).toBe(true);
-    expect(preloadsOnSpare('audius')).toBe(true);
-    expect(preloadsOnSpare('solco')).toBe(true);
-    for (const mode of ['podcast', 'radio', 'jamendo', 'youtube', 'song', null, undefined]) {
-      expect(preloadsOnSpare(mode)).toBe(false);
-    }
-  });
-
-  it('precarica solo quando a fine brano partirebbe da solo, mai con "ripeti brano" o spento', () => {
-    const switchNow = { kind: 'switch' } as const;
-    const base = { enabled: true, mode: 'audius', repeatOne: false, decision: switchNow };
-    expect(wantsSparePreload(base)).toBe(true);
-    expect(wantsSparePreload({ ...base, mode: 'solco' })).toBe(true);
-    expect(wantsSparePreload({ ...base, enabled: false })).toBe(false);
-    expect(wantsSparePreload({ ...base, repeatOne: true })).toBe(false);
-    expect(wantsSparePreload({ ...base, mode: 'podcast' })).toBe(false);
-    expect(wantsSparePreload({ ...base, mode: 'youtube' })).toBe(false);
-    // Upload pubblici (stream diretto 'upload'): mai precaricati.
-    expect(wantsSparePreload({ ...base, mode: 'upload' })).toBe(false);
-    // Rights not verified yet, Free limit or guest predicted, rights denied: no download at all.
-    expect(wantsSparePreload({ ...base, decision: { kind: 'async' } })).toBe(false);
-    expect(
-      wantsSparePreload({ ...base, decision: { kind: 'blocked', reason: 'monthly_limit' } }),
-    ).toBe(false);
-    expect(
-      wantsSparePreload({ ...base, decision: { kind: 'blocked', reason: 'login_required' } }),
-    ).toBe(false);
-    expect(wantsSparePreload({ ...base, decision: { kind: 'denied' } })).toBe(false);
   });
 });
 
@@ -82,10 +53,8 @@ describe('riserva pronta', () => {
     expect(sameSpareLoad(held, { ...held })).toBe(true);
     expect(sameSpareLoad(null, held)).toBe(false);
     expect(sameSpareLoad(held, { ...held, index: 2 })).toBe(false);
-    expect(sameSpareLoad(held, { ...held, qualifiedId: 'audius:track-c' })).toBe(false);
-    expect(sameSpareLoad(held, { ...held, src: '/api/music/audius/tracks/track-c/stream' })).toBe(
-      false,
-    );
+    expect(sameSpareLoad(held, { ...held, qualifiedId: 'local:track-c' })).toBe(false);
+    expect(sameSpareLoad(held, { ...held, src: 'blob:https://solco.test/track-c' })).toBe(false);
   });
 
   it('parte solo con esattamente quel brano e almeno i suoi metadati (preload metadata)', () => {
@@ -102,9 +71,9 @@ describe('riserva pronta', () => {
     const deck = fakeDeck({ src: held.src, readyState: 4 });
     expect(spareReadyFor(null, held, held)).toBe(false);
     expect(spareReadyFor(deck, null, held)).toBe(false);
-    expect(spareReadyFor(deck, held, { ...held, qualifiedId: 'audius:track-c' })).toBe(false);
+    expect(spareReadyFor(deck, held, { ...held, qualifiedId: 'local:track-c' })).toBe(false);
     expect(spareReadyFor(deck, held, { ...held, index: 0 })).toBe(false);
-    const other = fakeDeck({ src: '/api/music/audius/tracks/track-c/stream', readyState: 4 });
+    const other = fakeDeck({ src: 'blob:https://solco.test/track-c', readyState: 4 });
     expect(spareReadyFor(other, held, held)).toBe(false);
     const failed = fakeDeck({ src: held.src, readyState: 4, error: {} as MediaError });
     expect(spareReadyFor(failed, held, held)).toBe(false);

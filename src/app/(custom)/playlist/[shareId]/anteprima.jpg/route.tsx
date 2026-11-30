@@ -1,28 +1,25 @@
-// @polsia:user-owned — anteprima social (JPEG 1200×630) di una playlist condivisa: nome, prima
-// parola del nome del proprietario e fino a 4 copertine Audius. Mai miniature YouTube: le
-// piattaforme social conservano l'immagine senza scadenza, i dati della YouTube API restano meno
-// di 30 giorni. Un solo indirizzo (le query string vengono reindirizzate), un limite per IP che
+// @polsia:user-owned — anteprima social (JPEG 1200×630) di una playlist condivisa: nome e prima
+// parola del nome del proprietario, con l'iniziale al posto della copertina. Mai miniature
+// YouTube: le piattaforme social conservano l'immagine senza scadenza, i dati della YouTube API
+// restano meno di 30 giorni. Un solo indirizzo (le query string vengono reindirizzate), un limite per IP che
 // non blocca mai se il limitatore non risponde e una cache CDN breve: un link che smette di essere
-// condiviso smette di mostrare l'anteprima entro circa 5 minuti. Se la playlist non è condivisa,
-// le copertine non arrivano o il disegno fallisce, risponde con una scheda tipografica; un errore
+// condiviso smette di mostrare l'anteprima entro circa 5 minuti. Se la playlist non è condivisa
+// o il disegno fallisce, risponde con una scheda tipografica; un errore
 // di lettura o un disegno ripiegato per un'eccezione non vanno mai in cache (no-store), perché i
 // crawler dei link conservano la prima immagine che ricevono. Mai indicizzata (X-Robots-Tag).
-// Copertine scaricate e ricodificate da loadOgCover (og-card.server: SSRF-safe, 2 MB, 3 s, limite
-// di pixel); immagine finale in JPEG, leggera abbastanza per l'anteprima di WhatsApp.
+// Immagine finale in JPEG, leggera abbastanza per l'anteprima di WhatsApp.
 // Server-only by nature (a route handler); its data modules carry the 'server-only' marker.
 import { brandVisual, siteName } from '@/lib/brand';
 import { consumeRateLimit, getRateLimitIdentity } from '@/lib/business/rate-limit.server';
 import { artInitial } from '@/lib/music/art-initial';
 import { isShareId, sharedPlaylistImagePath } from '@/lib/music/playlist-share';
-import { getSharedPlaylist, sharedPlaylistCovers } from '@/lib/music/shared-playlists.server';
-import { loadOgCover, ogCardResponse } from '@/lib/og-card.server';
+import { getSharedPlaylist } from '@/lib/music/shared-playlists.server';
+import { ogCardResponse } from '@/lib/og-card.server';
 
 export const dynamic = 'force-dynamic';
 
 const COVER_BOX = 420;
 const COVER_BORDER = 1;
-/** Inside the 1px border: two 210px tiles would not fit on one row and the grid would wrap. */
-const COVER_INNER = COVER_BOX - COVER_BORDER * 2;
 /** Card width minus side padding, cover block and gap. */
 const TEXT_WIDTH = 1200 - 72 * 2 - COVER_BOX - 56;
 // Never in image search, even when the image is found through a public post.
@@ -45,15 +42,13 @@ function songCount(count: number) {
   return count === 1 ? '1 brano' : `${count} brani`;
 }
 
-type CardData = { name: string; owner: string; itemCount: number; covers: string[] } | null;
+type CardData = { name: string; owner: string; itemCount: number } | null;
 /** `failed`: the read itself failed (database down, timeout), which is not "not shared". */
 type CardLookup = { data: CardData; failed: boolean };
 
 function Card({ data }: { data: CardData }) {
   const { background, foreground } = brandVisual.og;
   const name = data ? clip(data.name, 70) : 'Playlist condivisa';
-  const covers = data?.covers ?? [];
-  const grid = covers.length >= 4 ? covers.slice(0, 4) : covers.slice(0, 1);
   const muted = 'rgba(250, 250, 250, 0.62)';
 
   return (
@@ -84,34 +79,20 @@ function Card({ data }: { data: CardData }) {
           border: `${COVER_BORDER}px solid rgba(255, 255, 255, 0.16)`,
         }}
       >
-        {grid.length > 0 ? (
-          grid.map((src) => (
-            // biome-ignore lint/performance/noImgElement: next/og renders plain <img>.
-            <img
-              key={src}
-              src={src}
-              alt=""
-              width={grid.length === 4 ? COVER_INNER / 2 : COVER_INNER}
-              height={grid.length === 4 ? COVER_INNER / 2 : COVER_INNER}
-              style={{ objectFit: 'cover' }}
-            />
-          ))
-        ) : (
-          <div
-            style={{
-              width: '100%',
-              height: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 200,
-              fontWeight: 700,
-              letterSpacing: '-0.06em',
-            }}
-          >
-            {artInitial(name)}
-          </div>
-        )}
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 200,
+            fontWeight: 700,
+            letterSpacing: '-0.06em',
+          }}
+        >
+          {artInitial(name)}
+        </div>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', width: TEXT_WIDTH }}>
@@ -182,19 +163,8 @@ async function cardData(shareId: string): Promise<CardLookup> {
   try {
     const playlist = await getSharedPlaylist(shareId);
     if (!playlist) return { data: null, failed: false };
-    // Covers come only from Audius (sharedPlaylistCovers), drawn at most COVER_INNER wide.
-    const loaded = await Promise.all(
-      sharedPlaylistCovers(playlist.items).map((src) =>
-        loadOgCover(src, COVER_INNER, { background: brandVisual.og.background }),
-      ),
-    );
     return {
-      data: {
-        name: playlist.name,
-        owner: playlist.owner,
-        itemCount: playlist.itemCount,
-        covers: loaded.filter((src): src is string => Boolean(src)),
-      },
+      data: { name: playlist.name, owner: playlist.owner, itemCount: playlist.itemCount },
       failed: false,
     };
   } catch {
@@ -250,10 +220,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ shar
   }
 
   const { data, failed } = await cardData(shareId);
-  // Full card, then without covers, then the typographic card. Only the card that was meant to be
+  // Full card, then the typographic card. Only the card that was meant to be
   // drawn goes in the public cache: after a read error, or once a drawing had to fall back, the
   // answer is no-store so a short blip never sticks to the link's preview.
-  const attempts: CardData[] = data ? [data, { ...data, covers: [] }, null] : [null];
+  const attempts: CardData[] = data ? [data, null] : [null];
   for (const [index, attempt] of attempts.entries()) {
     try {
       return await ogCardResponse(

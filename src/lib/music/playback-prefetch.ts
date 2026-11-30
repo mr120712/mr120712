@@ -3,10 +3,10 @@
 // iOS sospende una pagina bloccata o in background poco dopo che l'audio si ferma, e Chrome
 // rallenta i timer delle pagine nascoste. Il passaggio al brano successivo quindi deve avvenire
 // nello stesso evento 'ended', senza attese di rete: ~20 secondi prima della fine il player
-// prepara il successivo (scelta congelata, anche in casuale; verifica dei diritti e del limite Free
-// con richieste che NON consumano ascolti; copertina in cache). Per Audius e gli album Solco un
-// secondo elemento <audio> ne carica anche i primi secondi e a fine brano parte subito (vedi
-// audio-decks.ts); altrimenti si cambia src sullo stesso elemento e si chiama play().
+// prepara il successivo (scelta congelata, anche in casuale; verifica del limite Free con richieste
+// che NON consumano ascolti; copertina in cache). Per i file del dispositivo un secondo elemento
+// <audio> ne carica anche i primi secondi e a fine brano parte subito (vedi audio-decks.ts);
+// altrimenti si cambia src sullo stesso elemento e si chiama play().
 //
 // Mai consumare un ascolto in anticipo: niente POST /api/music/plays prima che il brano parta. Il
 // precaricamento chiede allo /stream solo un Range da 0, servito come primo blocco che non conta.
@@ -29,11 +29,6 @@ export function shouldPrefetchNext(input: {
 /** YouTube (e i brani importati, che diventano video YouTube) non suonano mai a pagina nascosta. */
 export function playsWhileHidden(mode: string | null | undefined) {
   return mode !== 'youtube' && mode !== 'song';
-}
-
-/** Fonti che il server autorizza brano per brano (GET …/playback, senza consumare ascolti). */
-export function needsRightsCheck(mode: string | null | undefined) {
-  return mode === 'audius' || mode === 'solco';
 }
 
 /**
@@ -74,7 +69,7 @@ export function pickNextIndex(input: {
 export type AccessSnapshot = {
   signedIn: boolean;
   premium: boolean;
-  /** Ascolti del mese del catalogo (Audius, podcast) e il loro tetto (null: illimitati). */
+  /** Ascolti del mese del catalogo (podcast) e il loro tetto (null: illimitati). */
   playsUsed: number | null;
   playsLimit: number | null;
   /** Avvii del mese dei brani in evidenza della Home e il loro tetto (null: illimitati o ignoto). */
@@ -125,32 +120,10 @@ export function predictPlayBlock(
 
 export type RightsVerdict = 'pending' | 'allowed' | 'denied';
 
-/** Rifiuti temporanei o globali: non dicono nulla del brano, decide il percorso normale. */
-const TRANSIENT_DENIALS = new Set([
-  'rate_limited',
-  'catalog_unavailable',
-  'source_inactive',
-  'entitlement_unavailable',
-  'access_unknown',
-  'state_unknown',
-]);
-
-/**
- * Esito della verifica anticipata dal motivo di rifiuto del server. Solo un rifiuto che riguarda
- * il brano stesso (non trasmissibile, diritti, abbonamento) lo fa saltare; errori di rete o
- * temporanei restano 'pending' e il brano segue il percorso normale con il messaggio esatto.
- */
-export function rightsVerdictFromReason(reason: unknown): RightsVerdict {
-  if (typeof reason !== 'string' || reason.length === 0 || TRANSIENT_DENIALS.has(reason)) {
-    return 'pending';
-  }
-  return 'denied';
-}
-
 export type AdvanceDecision =
   /** Avvio sincrono nello stesso evento: deck di riserva già pronto o nuovo src sull'elemento attivo. */
   | { kind: 'switch' }
-  /** Percorso normale con verifiche di rete (video YouTube, diritti non ancora verificati). */
+  /** Percorso normale con verifiche di rete (video YouTube). */
   | { kind: 'async' }
   /** Il server rifiuterebbe l'avvio: mostra l'invito invece di una richiesta destinata al 402. */
   | { kind: 'blocked'; reason: PredictedBlock }
@@ -166,7 +139,6 @@ export function decideAdvance(input: {
 }): AdvanceDecision {
   if (!playsWhileHidden(input.mode)) return { kind: 'async' };
   if (input.rights === 'denied') return { kind: 'denied' };
-  if (needsRightsCheck(input.mode) && input.rights !== 'allowed') return { kind: 'async' };
   const blocked = predictPlayBlock(input.access, {
     qualifiedId: input.qualifiedId,
     replay: input.replay,

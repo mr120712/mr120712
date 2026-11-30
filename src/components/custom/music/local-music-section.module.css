@@ -231,7 +231,7 @@
   color: var(--primary);
 }
 
-/* Pill for a downloaded track (Audius / Podcast), next to the title. */
+/* Pill for a downloaded track (Scaricato / Podcast), next to the title. */
 .sourceBadge {
   flex: none;
   padding: 1px 7px;

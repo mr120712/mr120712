@@ -1,7 +1,6 @@
 // @polsia:user-owned
 import {
   ArrowRight,
-  AudioLines,
   BarChart3,
   Bot,
   Clapperboard,
@@ -77,20 +76,6 @@ export default function AdminPage() {
           <Button asChild variant="outline" className="mt-1 justify-between">
             <Link href="/admin/app-ios">
               Apri app iOS
-              <ArrowRight aria-hidden="true" className="size-4" />
-            </Link>
-          </Button>
-        </article>
-        <article className="grid content-start gap-3 rounded-xl border border-border bg-card p-6">
-          <AudioLines aria-hidden="true" className="size-5 text-primary" />
-          <h2 className="font-semibold text-card-foreground">Diritti musicali</h2>
-          <p className="text-sm leading-6 text-muted-foreground">
-            Registra fonti audio private e prove correnti per il brano esatto. L’accesso resta
-            chiuso finché Pro e autorizzazione non risultano verificati dal server.
-          </p>
-          <Button asChild variant="outline" className="mt-1 justify-between">
-            <Link href="/admin/music-rights">
-              Gestisci fonti e prove
               <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
           </Button>

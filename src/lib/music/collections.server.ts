@@ -1,13 +1,6 @@
 // @polsia:user-owned
 import 'server-only';
 import { prisma } from '@/lib/db';
-import {
-  getAudiusPlaybackReasonText,
-  isAudiusOpenMusicLicense,
-  normalizeAudiusTracks,
-} from '@/lib/music/audius';
-import { createAudiusApiClient } from '@/lib/music/audius-api.server';
-import { getAudiusActivation } from '@/lib/music/audius-source.server';
 import { readYouTubeApiKey } from '@/lib/music/music-api.server';
 import { normalizePlaylistDescription } from '@/lib/music/playlist-share';
 import { noteYouTubeQuotaExceeded, takeYouTubeUnits } from '@/lib/music/youtube-budget.server';
@@ -26,7 +19,6 @@ export class MusicCollectionError extends Error {
       | 'invalid_source'
       | 'source_inactive'
       | 'metadata_unavailable'
-      | 'license_not_allowed'
       | 'duplicate_name'
       | 'not_found',
     message: string,
@@ -75,6 +67,22 @@ export function withoutExpiredYouTubeMetadata<T extends { source: string; expire
   return { ...item, ...EXPIRED_YOUTUBE_METADATA } as T;
 }
 
+/**
+ * Un elemento salvato da una fonte rimossa (source 'audius'): resta elencato con titolo e artista,
+ * ma senza copertina né link, così né il server né il browser contattano più quella fonte.
+ */
+export function withoutRemovedSourceLinks<
+  T extends {
+    source: string;
+    artworkUrl: string | null;
+    sourceUrl: string | null;
+    artistUrl: string | null;
+  },
+>(item: T): T {
+  if (item.source !== 'audius') return item;
+  return { ...item, artworkUrl: null, sourceUrl: null, artistUrl: null };
+}
+
 export async function getUserMusicCollections(userId: string) {
   await expireYouTubeCollectionMetadata(new Date(), userId);
   await prisma.userMusicCollection.upsert({
@@ -98,110 +106,63 @@ export async function getUserMusicCollections(userId: string) {
     description:
       collection.kind === 'playlist' ? normalizePlaylistDescription(collection.description) : null,
     createdAt: collection.createdAt.toISOString(),
-    items: collection.items.map((item) => ({
-      id: item.id,
-      source: item.source,
-      sourceId: item.sourceId,
-      title: item.title,
-      creatorName: item.creatorName,
-      artworkUrl: item.artworkUrl,
-      sourceUrl: item.sourceUrl,
-      artistUrl: item.artistUrl,
-      durationSeconds: item.durationSeconds,
-      createdAt: item.createdAt.toISOString(),
-      expiresAt: item.expiresAt?.toISOString() ?? null,
-    })),
+    items: collection.items.map((item) =>
+      withoutRemovedSourceLinks({
+        id: item.id,
+        source: item.source,
+        sourceId: item.sourceId,
+        title: item.title,
+        creatorName: item.creatorName,
+        artworkUrl: item.artworkUrl,
+        sourceUrl: item.sourceUrl,
+        artistUrl: item.artistUrl,
+        durationSeconds: item.durationSeconds,
+        createdAt: item.createdAt.toISOString(),
+        expiresAt: item.expiresAt?.toISOString() ?? null,
+      }),
+    ),
   }));
 }
 
-async function collectionMetadata(source: 'audius' | 'youtube', sourceId: string) {
-  if (source === 'youtube') {
-    const key = readYouTubeApiKey();
-    if (!key)
-      throw new MusicCollectionError(
-        'source_inactive',
-        'Manca il segreto server-side YOUTUBE_DATA_API_KEY.',
-      );
-    // 1 quota unit, from the library share of the daily 1-unit budget (youtube-budget.server).
-    if (!(await takeYouTubeUnits(1, { purpose: 'library' }))) {
-      throw new MusicCollectionError(
-        'metadata_unavailable',
-        'Le verifiche YouTube sono finite per ora: riprova più tardi.',
-      );
-    }
-    const result = await getYouTubeVideoDetails(sourceId, key);
-    if (result.outcome === 'quota_exceeded') await noteYouTubeQuotaExceeded('units');
-    if (result.outcome !== 'found') {
-      throw new MusicCollectionError(
-        'metadata_unavailable',
-        'YouTube non ha confermato i metadati correnti del video.',
-      );
-    }
-    const video = result.details.video;
-    return {
-      source,
-      sourceId,
-      title: video.title,
-      creatorName: video.channelTitle,
-      artworkUrl: video.thumbnailUrl,
-      sourceUrl: `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`,
-      artistUrl: null,
-      durationSeconds: null,
-      expiresAt: youtubeMetadataExpiry(),
-    };
-  }
-
-  const activation = getAudiusActivation();
-  if (!activation.active) {
+async function collectionMetadata(source: 'youtube', sourceId: string) {
+  const key = readYouTubeApiKey();
+  if (!key)
     throw new MusicCollectionError(
       'source_inactive',
-      'Audius non è configurata: manca AUDIUS_API_KEY lato server.',
+      'Manca il segreto server-side YOUTUBE_DATA_API_KEY.',
     );
-  }
-  const client = createAudiusApiClient({ apiKey: activation.apiKey });
-  let payload: unknown;
-  try {
-    payload = await client.getTrack(sourceId);
-  } catch {
+  // 1 quota unit, from the library share of the daily 1-unit budget (youtube-budget.server).
+  if (!(await takeYouTubeUnits(1, { purpose: 'library' }))) {
     throw new MusicCollectionError(
       'metadata_unavailable',
-      'Audius non ha confermato i metadati correnti del brano.',
+      'Le verifiche YouTube sono finite per ora: riprova più tardi.',
     );
   }
-  const track = normalizeAudiusTracks(payload, true).find((item) => item.id === sourceId);
-  if (!track?.artistName || !track.artistUrl) {
+  const result = await getYouTubeVideoDetails(sourceId, key);
+  if (result.outcome === 'quota_exceeded') await noteYouTubeQuotaExceeded('units');
+  if (result.outcome !== 'found') {
     throw new MusicCollectionError(
       'metadata_unavailable',
-      'Audius non ha restituito attribuzione completa per questo brano.',
+      'YouTube non ha confermato i metadati correnti del video.',
     );
   }
-  // Only Open Music License tracks play on Solco: a track under another licence is not saved
-  // (its play button could only fail). The stream route re-checks the licence on every play.
-  if (track.playbackReason === 'license_not_allowed' || !isAudiusOpenMusicLicense(track.license)) {
-    throw new MusicCollectionError(
-      'license_not_allowed',
-      getAudiusPlaybackReasonText('license_not_allowed'),
-    );
-  }
+  const video = result.details.video;
   return {
     source,
     sourceId,
-    title: track.title,
-    creatorName: track.artistName,
-    artworkUrl: track.artworkUrl,
-    sourceUrl: track.trackUrl,
-    artistUrl: track.artistUrl,
-    durationSeconds: track.durationSeconds,
-    expiresAt: null,
+    title: video.title,
+    creatorName: video.channelTitle,
+    artworkUrl: video.thumbnailUrl,
+    sourceUrl: `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`,
+    artistUrl: null,
+    durationSeconds: null,
+    expiresAt: youtubeMetadataExpiry(),
   };
 }
 
-export async function resolveCollectionItem(source: 'audius' | 'youtube', sourceId: string) {
-  if (source === 'youtube' && !/^[A-Za-z0-9_-]{11}$/.test(sourceId)) {
+export async function resolveCollectionItem(source: 'youtube', sourceId: string) {
+  if (!/^[A-Za-z0-9_-]{11}$/.test(sourceId)) {
     throw new MusicCollectionError('invalid_source', 'ID video YouTube non valido.');
-  }
-  if (source === 'audius' && !/^[A-Za-z0-9_-]{1,128}$/.test(sourceId)) {
-    throw new MusicCollectionError('invalid_source', 'ID brano Audius non valido.');
   }
   return collectionMetadata(source, sourceId);
 }

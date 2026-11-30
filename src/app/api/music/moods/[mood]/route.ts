@@ -1,5 +1,4 @@
-// @polsia:user-owned — feed per mood della Home: brani Audius (solo OML riproducibili), radio dal vivo,
-// podcast e playlist Solco collegate. Ogni fonte ha il suo tempo massimo e il suo stato, così una
+// @polsia:user-owned — feed per mood della Home: radio dal vivo, podcast e playlist Solco collegate. Ogni fonte ha il suo tempo massimo e il suo stato, così una
 // fonte lenta o in errore non blocca le altre. Nessuna ricerca YouTube (quota scarsa).
 import 'server-only';
 import { NextResponse } from 'next/server';
@@ -15,16 +14,11 @@ import {
   MOOD_GENRE_LIMIT,
   MOOD_PODCAST_LIMIT,
   MOOD_STATION_LIMIT,
-  MOOD_TRACK_LIMIT,
   MoodFeedResponseSchema,
   type MoodGenreLink,
   MoodGenreLinkSchema,
   type MoodSectionStatus,
-  type MoodTrack,
-  MoodTrackSchema,
 } from '@/lib/contracts/moods';
-import type { AudiusTrackSearchResult } from '@/lib/contracts/music';
-import { getAudiusMoodTracks } from '@/lib/music/audius-source.server';
 import { findGenre } from '@/lib/music/genre-catalog';
 import { findMood, type MoodEntry } from '@/lib/music/moods';
 import { searchPodcasts } from '@/lib/music/podcasts.server';
@@ -32,27 +26,17 @@ import { listStations } from '@/lib/music/radio-browser.server';
 
 export const dynamic = 'force-dynamic';
 /**
- * Explicit function limit, above the slowest source deadline (12 s) plus the rate-limit check:
+ * Explicit function limit, above the slowest source deadline (9 s) plus the rate-limit check:
  * without it a Vercel function outside Fluid Compute stops at its 10 s default.
  */
 export const maxDuration = 20;
 
 /**
  * Tempo massimo per fonte: oltre, la sezione risponde "unavailable" e le altre proseguono.
- * Each client gives a single host 8 s (Audius) or 6 s (Radio Browser mirror) before trying the
- * next: these deadlines leave room for one fallback host instead of cutting it off.
+ * The Radio Browser client gives a single mirror 6 s before trying the next: these deadlines
+ * leave room for one fallback host instead of cutting it off.
  */
-const SOURCE_TIMEOUT_MS = { audius: 12_000, radio: 9_000, podcasts: 6_500 } as const;
-/**
- * Il massimo che Audius accetta, sempre in una sola richiesta: tra i brani più popolari di un mood
- * la maggior parte è "All rights reserved" e viene scartata, quindi ne servono molti per arrivare a 20.
- */
-const AUDIUS_FETCH_LIMIT = 100;
-/**
- * Prima 3 brani per artista, così un solo catalogo non riempie i primi brani del mood; se così
- * restano posti liberi, li riempiono gli altri brani riproducibili (vedi moodTracks).
- */
-const MOOD_TRACKS_PER_ARTIST = 3;
+const SOURCE_TIMEOUT_MS = { radio: 9_000, podcasts: 6_500 } as const;
 /**
  * Stazioni chieste per tag: più delle 8 mostrate, perché i doppioni (stessa radio in più bitrate,
  * codec o canali dello stesso sito) vengono scartati.
@@ -82,61 +66,6 @@ function validItems<T>(schema: ZodType<T>, rows: readonly unknown[]): T[] {
     const parsed = schema.safeParse(row);
     return parsed.success ? [parsed.data] : [];
   });
-}
-
-function toMoodTrack(track: AudiusTrackSearchResult) {
-  return {
-    id: track.id,
-    qualifiedId: track.qualifiedId,
-    title: track.title,
-    artistName: track.artistName,
-    artistUrl: track.artistUrl,
-    trackUrl: track.trackUrl,
-    artworkUrl: track.artworkUrl,
-    durationSeconds: track.durationSeconds,
-    license: track.license,
-    licensorName: track.licensorName,
-    copyrightNotice: track.copyrightNotice,
-    attributionRemovalRequested: track.attributionRemovalRequested,
-    playbackEligible: track.playbackEligible,
-    playbackReason: track.playbackReason,
-  };
-}
-
-async function moodTracks(mood: MoodEntry): Promise<Section<MoodTrack>> {
-  const result = await getAudiusMoodTracks({
-    moods: mood.audius.moods,
-    genres: mood.audius.genres,
-    limit: AUDIUS_FETCH_LIMIT,
-  });
-  if (result.outcome === 'inactive' || result.outcome === 'unavailable') return unavailable();
-  // Only tracks Solco may stream (Audius Open Music License): the normaliser marks the others
-  // license_not_allowed, and they are left out as in the other Audius sections.
-  // Variety first: at most 3 tracks per artist, in popularity order. One catalogue can hold a third
-  // of the results (College Music in Relax), so the playable tracks over the cap then fill the
-  // places still free, in the same order: the first rows stay varied and the mood reaches 20
-  // whenever Audius has that many playable tracks (measured live: Relax 48, Notte 38, Focus 61).
-  const perArtist = new Map<string, number>();
-  const varied: AudiusTrackSearchResult[] = [];
-  const overCap: AudiusTrackSearchResult[] = [];
-  for (const track of result.tracks) {
-    if (!track.playbackEligible) continue;
-    const artist = track.artistId || track.artistName;
-    const count = perArtist.get(artist) ?? 0;
-    if (count < MOOD_TRACKS_PER_ARTIST) {
-      perArtist.set(artist, count + 1);
-      varied.push(track);
-    } else {
-      overCap.push(track);
-    }
-  }
-  return {
-    status: 'results',
-    items: validItems(MoodTrackSchema, [...varied, ...overCap].map(toMoodTrack)).slice(
-      0,
-      MOOD_TRACK_LIMIT,
-    ),
-  };
 }
 
 /**
@@ -235,21 +164,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ mood
   const limited = identity ? await enforceRateLimit('music.catalog', identity) : null;
   if (limited) return limited;
 
-  const [tracks, stations, podcasts] = await Promise.all([
-    withDeadline(() => moodTracks(mood), SOURCE_TIMEOUT_MS.audius, unavailable<MoodTrack>()),
+  const [stations, podcasts] = await Promise.all([
     withDeadline(() => moodStations(mood), SOURCE_TIMEOUT_MS.radio, unavailable<RadioStation>()),
     withDeadline(() => moodPodcasts(mood), SOURCE_TIMEOUT_MS.podcasts, unavailable<Podcast>()),
   ]);
   const body = MoodFeedResponseSchema.parse({
     mood: { id: mood.id, label: mood.label, description: mood.description },
-    tracks,
     stations,
     podcasts,
     genres: moodGenres(mood),
   });
 
   return NextResponse.json(body, {
-    headers: { 'Cache-Control': moodCacheControl([body.tracks, body.stations, body.podcasts]) },
+    headers: { 'Cache-Control': moodCacheControl([body.stations, body.podcasts]) },
   });
 }
 
@@ -259,7 +186,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ mood
  *   CDN and 5 in the browser, like the sibling catalogue routes (switching chips back and forth
  *   does not refetch);
  * - one source down but another with something to show: one minute, without stale reuse, so a
- *   short Audius outage is not served to a whole region for twenty minutes;
+ *   short outage is not served to a whole region for twenty minutes;
  * - nothing to show: not cached.
  */
 function moodCacheControl(sections: readonly Section<unknown>[]) {

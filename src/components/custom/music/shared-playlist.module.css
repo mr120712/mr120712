@@ -269,11 +269,6 @@
   color: color-mix(in srgb, #e62117 70%, var(--foreground));
 }
 
-.badge[data-source="audius"] {
-  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
-  color: var(--primary);
-}
-
 .unavailable {
   color: var(--muted-foreground);
   font-size: 0.75rem;

@@ -1,5 +1,5 @@
 // @polsia:user-owned — "Scarica da URL": incolli un link e il server lo scarica SOLO se la sorgente è
-// consentita (un TUO upload su Solco, verificato per proprietario, oppure un brano Audius scaricabile).
+// consentita (un TUO upload su Solco, verificato per proprietario).
 // Richiede login, è same-origin, è limitato (music.download, con prenotazione+rimborso) e il fetch è
 // SSRF-safe con tetto di 50 MB. Non è un proxy aperto: YouTube/Spotify e i link arbitrari sono rifiutati.
 import 'server-only';

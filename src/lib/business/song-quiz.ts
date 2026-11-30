@@ -9,7 +9,6 @@
 // cifratura (chi vuole barare può decodificarlo), è un modo per non mostrare la risposta.
 // La lettura del codice è totale: qualsiasi input rovinato dà null, mai un errore.
 import {
-  audiusTrackIdOrNull,
   publicShareUrl,
   SONG_SHARE_URL_MAX,
   searchParamsRecord,
@@ -18,8 +17,8 @@ import {
 } from '@/lib/business/social-share';
 import { publicSiteUrl } from '@/lib/public-links';
 
-/** Un quiz letto da un link: testo già pulito; `audiusId` lo verifica il server prima dell'uso. */
-export type SongQuiz = { title: string; artist: string; audiusId: string | null };
+/** Un quiz letto da un link: testo già pulito. */
+export type SongQuiz = { title: string; artist: string };
 
 type ParamRecord = Record<string, string | string[] | undefined>;
 
@@ -100,7 +99,7 @@ function withoutArtistPart(title: string, artist: string): string {
 
 /**
  * Titolo e artista di un quiz, puliti, solo se la domanda non svela la risposta. Molti brani
- * (Audius, Jamendo) hanno titoli come «Artista - Titolo (feat. …)»: quella parte si toglie; se
+ * (es. Jamendo) hanno titoli come «Artista - Titolo (feat. …)»: quella parte si toglie; se
  * l'artista resta comunque leggibile nel titolo (es. «Killer Queen» dei Queen) il quiz non si fa.
  * null anche senza titolo o senza artista. Idempotente sul proprio risultato.
  */
@@ -184,27 +183,24 @@ export function decodeSongQuizCode(code: unknown): { title: string; artist: stri
 }
 
 /**
- * Link pubblico del quiz di un brano: <base>/quiz?c=<codice>, più &au=<id> per un brano Audius
- * (la scheda di anteprima ne legge titolo e copertina dal server). Resta sotto SONG_SHARE_URL_MAX
+ * Link pubblico del quiz di un brano: <base>/quiz?c=<codice>. Resta sotto SONG_SHARE_URL_MAX
  * (chi non ha un account passa dall'accesso e torna qui) e il codice sotto QUIZ_CODE_MAX: se
  * serve si accorcia il titolo, mai l'artista. null senza titolo o senza artista, o se il titolo
  * svela l'artista (quizSong).
  */
 export function songQuizUrl(
-  song: { title: string; artist: string | null; audiusId?: string | null },
+  song: { title: string; artist: string | null },
   base = publicSiteUrl(),
 ): string | null {
   const clean = quizSong(song);
   if (!clean) return null;
-  const id = audiusTrackIdOrNull(song.audiusId);
-  const idParam = id ? `&au=${id}` : '';
   let chars = Array.from(clean.title);
   while (chars.length > 0) {
     // Anche il titolo accorciato passa dalle stesse regole: il codice si rilegge identico.
     const short = quizSong({ title: chars.join(''), artist: clean.artist });
     if (short) {
       const code = encodeCode(short.title, short.artist);
-      const url = publicShareUrl(`${QUIZ_PATH}?c=${code}${idParam}`, base);
+      const url = publicShareUrl(`${QUIZ_PATH}?c=${code}`, base);
       if (code.length <= QUIZ_CODE_MAX && url.length <= SONG_SHARE_URL_MAX) return url;
     }
     chars = chars.slice(0, -1);
@@ -212,11 +208,9 @@ export function songQuizUrl(
   return null;
 }
 
-/** Il quiz di un link (c obbligatorio, au facoltativo), o null se c manca o non è valido. */
+/** Il quiz di un link (c obbligatorio), o null se c manca o non è valido. */
 export function songQuizFromParams(params: ParamRecord): SongQuiz | null {
-  const decoded = decodeSongQuizCode(firstParam(params.c));
-  if (!decoded) return null;
-  return { ...decoded, audiusId: audiusTrackIdOrNull(firstParam(params.au)) };
+  return decodeSongQuizCode(firstParam(params.c));
 }
 
 /**
@@ -225,7 +219,7 @@ export function songQuizFromParams(params: ParamRecord): SongQuiz | null {
  * l'artista, eventualmente accorciato). null se il brano non può diventare un quiz.
  */
 export function songQuizShare(
-  song: { title: string; artist: string | null; audiusId?: string | null },
+  song: { title: string; artist: string | null },
   base = publicSiteUrl(),
 ): { title: string; text: string; url: string; imageUrl: string } | null {
   const url = songQuizUrl(song, base);
@@ -253,28 +247,20 @@ export function quizPagePath(quiz: SongQuiz | null): string {
 }
 
 /**
- * Indirizzo canonico della scheda di anteprima (JPEG 1200×630) di un quiz. Mai l'artista: con un
- * id Audius solo ?au=<id> (titolo e copertina sfocata arrivano da Audius), altrimenti ?t=<titolo>,
- * senza brano la scheda generica. Pulisce da sé il titolo, così il menu di condivisione e la pagina
+ * Indirizzo canonico della scheda di anteprima (JPEG 1200×630) di un quiz. Mai l'artista:
+ * ?t=<titolo>, senza brano la scheda generica. Pulisce da sé il titolo, così il menu di condivisione e la pagina
  * ottengono lo stesso identico indirizzo (una sola voce nella CDN).
  */
-export function quizPreviewImagePath(
-  quiz: { title?: string | null; audiusId?: string | null } | null,
-): string {
-  const audiusId = audiusTrackIdOrNull(quiz?.audiusId);
-  if (audiusId) return `${QUIZ_PREVIEW_IMAGE_BASE}?au=${audiusId}`;
+export function quizPreviewImagePath(quiz: { title?: string | null } | null): string {
   const title = quizText(quiz?.title ?? '', 'title');
   return title ? `${QUIZ_PREVIEW_IMAGE_BASE}?t=${strictEncode(title)}` : QUIZ_PREVIEW_IMAGE_BASE;
 }
 
-/** La scheda chiesta all'immagine (parametri t e au), o null per la scheda generica. */
-export function quizImageFromParams(
-  params: ParamRecord,
-): { title: string; audiusId: string | null } | null {
-  const audiusId = audiusTrackIdOrNull(firstParam(params.au));
+/** La scheda chiesta all'immagine (parametro t), o null per la scheda generica. */
+export function quizImageFromParams(params: ParamRecord): { title: string } | null {
   const title = quizText(firstParam(params.t), 'title');
-  if (!title && !audiusId) return null;
-  return { title, audiusId };
+  if (!title) return null;
+  return { title };
 }
 
 /**

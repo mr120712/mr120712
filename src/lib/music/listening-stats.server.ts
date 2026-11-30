@@ -4,6 +4,7 @@
 import 'server-only';
 import type { ListeningStats } from '@/lib/contracts/listening-stats';
 import { prisma } from '@/lib/db';
+import { isRemovedSourceId, REMOVED_SOURCE_LABEL } from '@/lib/music/library.server';
 
 /** Quante righe di storico considerare al massimo (brani distinti più recenti). */
 const MAX_ROWS = 2000;
@@ -14,6 +15,7 @@ export async function getListeningStats(userId: string): Promise<ListeningStats>
   const rows = await prisma.userPlaybackHistory.findMany({
     where: { userId },
     select: {
+      qualifiedId: true,
       title: true,
       artistName: true,
       sourceLabel: true,
@@ -38,7 +40,10 @@ export async function getListeningStats(userId: string): Promise<ListeningStats>
     }
     const artist = row.artistName.trim();
     if (artist) artists.set(artist, (artists.get(artist) ?? 0) + plays);
-    const source = row.sourceLabel.trim();
+    // Gli ascolti di una fonte rimossa restano contati, sotto un'etichetta neutra.
+    const source = isRemovedSourceId(row.qualifiedId)
+      ? REMOVED_SOURCE_LABEL
+      : row.sourceLabel.trim();
     if (source) sources.set(source, (sources.get(source) ?? 0) + plays);
   }
 

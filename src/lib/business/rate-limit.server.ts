@@ -8,14 +8,14 @@ type WindowLimit = { requests: number; windowMs: number };
 
 export const ACTION_RATE_LIMITS = {
   // Ricerca musicale: di fatto illimitata per gli utenti veri. Resta solo un tetto molto alto
-  // contro gli script (ogni ricerca interroga l'API Audius dal budget condiviso: senza alcun
-  // limite un bot potrebbe esaurirlo e degradare la ricerca per tutti). La quota YouTube ha i
+  // contro gli script (ogni ricerca interroga radio, podcast e l'indice dei brani in evidenza:
+  // senza alcun limite un bot potrebbe degradare la ricerca per tutti). La quota YouTube ha i
   // suoi limiti dedicati (youtube.search.global, music.search.youtube), qui non toccati.
   'music.search': [
     { requests: 60, windowMs: 10_000 },
     { requests: 5000, windowMs: 86_400_000 },
   ],
-  // Anonymous catalogue proxies (Audius, podcasts, radio, Jamendo, YouTube video details).
+  // Anonymous catalogue proxies (podcasts, radio, Jamendo, YouTube video details).
   'music.catalog': [
     { requests: 60, windowMs: 60_000 },
     { requests: 1500, windowMs: 86_400_000 },
@@ -40,22 +40,12 @@ export const ACTION_RATE_LIMITS = {
     { requests: 30, windowMs: 60_000 },
     { requests: 600, windowMs: 86_400_000 },
   ],
-  // Social preview image of a shared playlist or song (DB/Audius read + covers + drawing), per IP.
+  // Social preview image of a shared playlist or song (DB read + drawing), per IP.
   // Generous: link-preview crawlers fetch from few addresses; the CDN absorbs repeated hits.
   'share.og': [
     { requests: 120, windowMs: 60_000 },
     { requests: 3000, windowMs: 86_400_000 },
   ],
-  // Anteprime dei brani condivisi: lettura del brano da Audius (solo se la cache in memoria non lo
-  // conosce già; una sola richiesta ad Audius per lettura). Prima un limite per IP, così un solo
-  // indirizzo non consuma il tetto di tutti; poi un tetto giornaliero per l'intera app, che protegge
-  // il budget mensile Audius condiviso con ricerca e player. Oltre l'uno o l'altro la scheda resta
-  // generica (nessuna lettura).
-  'share.og.audius': [
-    { requests: 20, windowMs: 60_000 },
-    { requests: 300, windowMs: 86_400_000 },
-  ],
-  'share.og.audius.global': [{ requests: 1500, windowMs: 86_400_000 }],
   // Verification emails: per recipient address, and app-wide.
   'auth.verification_email': [
     { requests: 3, windowMs: 3_600_000 },
@@ -160,25 +150,6 @@ export const ACTION_RATE_LIMITS = {
     { requests: 60, windowMs: 86_400_000 },
   ],
   'solco_ai.analyze.global': [{ requests: 2_000, windowMs: 86_400_000 }],
-  // «Crea playlist»: ogni proposta legge il catalogo Audius (una o due richieste, in cache per 10
-  // minuti) e non tocca mai YouTube. Largo per l'uso vero (Sostituisci, Aggiungi altri), ferma gli
-  // script che svuoterebbero il budget Audius condiviso.
-  'playlist.engine.suggest': [
-    { requests: 20, windowMs: 60_000 },
-    { requests: 300, windowMs: 86_400_000 },
-  ],
-  // Le proposte con l'AI sono richieste a Claude a pagamento: poche al minuto e 30 al giorno per
-  // account, più un tetto giornaliero per l'intera app.
-  'playlist.engine.ai': [
-    { requests: 4, windowMs: 60_000 },
-    { requests: 30, windowMs: 86_400_000 },
-  ],
-  'playlist.engine.ai.global': [{ requests: 400, windowMs: 86_400_000 }],
-  // Salvataggio di una bozza di «Crea playlist» come playlist della Libreria (una scrittura sola).
-  'playlist.engine.save': [
-    { requests: 10, windowMs: 600_000 },
-    { requests: 60, windowMs: 86_400_000 },
-  ],
   // Generatore di annunci TikTok con Claude 5.5 (azione admin): ogni call è una richiesta a pagamento.
   // Qualche tentativo al minuto per admin, un tetto giornaliero, più un tetto app-wide.
   'tiktok.announce.admin': [
@@ -199,21 +170,6 @@ export const ACTION_RATE_LIMITS = {
     { requests: 60, windowMs: 86_400_000 },
   ],
   'music.resolve_song.global': [{ requests: 40, windowMs: 86_400_000 }],
-  // «Potrebbe piacerti»: lettura dei consigli personali (Home e «Altri consigli»), per account.
-  // I candidati si rifanno al massimo ogni 6 ore: qui si ferma solo chi ricarica a raffica.
-  'music.recommendations': [
-    { requests: 30, windowMs: 60_000 },
-    { requests: 600, windowMs: 86_400_000 },
-  ],
-  // «Non mi interessa» / «Annulla» sui brani consigliati, per account.
-  'music.recommendations.feedback': [
-    { requests: 30, windowMs: 60_000 },
-    { requests: 300, windowMs: 86_400_000 },
-  ],
-  // Suggerimenti AI dei consigli (solo Premium): UNA richiesta a Claude ogni 24 ore per account,
-  // più un tetto giornaliero per l'intera app.
-  'music.recommendations.ai': [{ requests: 1, windowMs: 86_400_000 }],
-  'music.recommendations.ai.global': [{ requests: 300, windowMs: 86_400_000 }],
   'ai.chat': [
     { requests: 12, windowMs: 60_000 },
     { requests: 60, windowMs: 3_600_000 },
@@ -330,7 +286,7 @@ export const ACTION_RATE_LIMITS = {
     { requests: 3, windowMs: 600_000 },
     { requests: 20, windowMs: 86_400_000 },
   ],
-  // "Scarica il permesso": download offline di un brano consentito (Audius scaricabile, podcast).
+  // "Scarica il permesso": download offline di un brano consentito (podcast, brano in evidenza).
   // Ogni download trasferisce il file intero dal proxy: pochi al minuto e 20 al giorno per account.
   'music.download': [
     { requests: 5, windowMs: 60_000 },
@@ -346,12 +302,6 @@ export const ACTION_RATE_LIMITS = {
   'iap.verify': [
     { requests: 15, windowMs: 60_000 },
     { requests: 150, windowMs: 86_400_000 },
-  ],
-  // Ricerca su Audius di una versione scaricabile dei brani importati (batch, ogni chiamata è un
-  // lotto): poche al minuto per account, con un tetto giornaliero.
-  'music.resolve_download': [
-    { requests: 6, windowMs: 60_000 },
-    { requests: 60, windowMs: 86_400_000 },
   ],
   // Registrazione di un brano caricato sul sito: ogni chiamata ispeziona un file privato.
   // Poche al minuto per account, con un tetto giornaliero contro il riempimento dell'archivio.
@@ -619,8 +569,6 @@ const actionLabels: Record<RateLimitAction, string> = {
   'music.cover': 'le copertine',
   'music.lyrics': 'i testi dei brani',
   'share.og': 'le anteprime dei link condivisi',
-  'share.og.audius': 'le anteprime dei brani condivisi',
-  'share.og.audius.global': 'le anteprime dei brani condivisi di oggi',
   'auth.verification_email': 'le email di verifica',
   'auth.verification_email.global': 'le email di verifica di oggi',
   'auth.reset_email': 'le email di recupero password',
@@ -649,20 +597,12 @@ const actionLabels: Record<RateLimitAction, string> = {
   'ai.organize.global': 'le organizzazioni con l’AI di oggi',
   'solco_ai.analyze': 'le domande a Solco AI',
   'solco_ai.analyze.global': 'le domande a Solco AI di oggi',
-  'playlist.engine.suggest': 'le proposte di «Crea playlist»',
-  'playlist.engine.ai': 'le playlist proposte dall’AI',
-  'playlist.engine.ai.global': 'le playlist proposte dall’AI di oggi',
-  'playlist.engine.save': 'il salvataggio delle playlist create',
   'tiktok.announce.admin': 'gli annunci TikTok con l’AI',
   'tiktok.announce.global': 'gli annunci TikTok con l’AI di oggi',
   'tiktok.publish.admin': 'le pubblicazioni su TikTok',
   'tiktok.publish.global': 'le pubblicazioni su TikTok di oggi',
   'music.resolve_song': 'le ricerche dei brani importati',
   'music.resolve_song.global': 'le ricerche dei brani importati di oggi',
-  'music.recommendations': 'i brani consigliati',
-  'music.recommendations.feedback': 'i «Non mi interessa» sui consigli',
-  'music.recommendations.ai': 'i consigli con l’AI di oggi',
-  'music.recommendations.ai.global': 'i consigli con l’AI di oggi',
   'ai.chat': 'le richieste all’assistente',
   'ai.reserve': 'le richieste alla riserva AI',
   'ai.reserve.heavy': 'le richieste alla riserva AI (quota estesa)',
@@ -692,7 +632,6 @@ const actionLabels: Record<RateLimitAction, string> = {
   'music.download.global': 'i download offline di oggi',
   'subscriptions.checkout': 'l’avvio dei pagamenti',
   'iap.verify': 'le verifiche degli acquisti in-app',
-  'music.resolve_download': 'le ricerche di versioni scaricabili',
   'recordings.write': 'le registrazioni dei brani',
   'lyrics.transcribe': 'le trascrizioni dei testi con l’IA',
   'lyrics.transcribe.global': 'le trascrizioni dei testi con l’IA di oggi',

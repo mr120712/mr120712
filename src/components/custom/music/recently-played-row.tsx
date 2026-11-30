@@ -3,11 +3,13 @@
 
 import { Pause, Play } from 'lucide-react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import { FallbackArt } from '@/components/custom/music/fallback-art';
 import { useLibrary } from '@/components/custom/music/library-context';
 import { historyToTrack } from '@/components/custom/music/live-tracks';
 import { trackStreamPath, useMusicPlayer } from '@/components/custom/music/music-player';
 import type { HistoryEntry } from '@/lib/contracts/library';
+import { REMOVED_SOURCE_MESSAGE } from '@/lib/music/player-messages';
 import styles from './discover.module.css';
 
 export function useHistoryPlayback() {
@@ -22,7 +24,12 @@ export function useHistoryPlayback() {
       }
       const track = historyToTrack(entry);
       const path = trackStreamPath(track);
-      if (path) void player.playTrack(track, path, queue.map(historyToTrack));
+      if (!path) {
+        // Ascolto salvato da una fonte che Solco non offre più: resta in elenco, ma non parte.
+        toast.error(REMOVED_SOURCE_MESSAGE);
+        return;
+      }
+      void player.playTrack(track, path, queue.map(historyToTrack));
     },
   };
 }

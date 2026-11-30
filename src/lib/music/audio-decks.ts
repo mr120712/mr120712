@@ -3,22 +3,16 @@
 //
 // Con un solo elemento l'audio del brano successivo veniva richiesto solo all'evento 'ended':
 // ~2 s di silenzio tra due brani, e su iOS una pagina bloccata che tace rischia la sospensione.
-// Per i brani on-demand Audius e degli album Solco il player tiene due "deck": quello attivo
+// Per i file del dispositivo ("La tua musica") il player tiene due "deck": quello attivo
 // suona, quello di riserva carica i primi secondi del successivo ~20 s prima della fine (lo stesso
 // momento della preparazione in playback-prefetch.ts). A 'ended' la riserva parte con play() nello
 // stesso evento e i ruoli si scambiano; se non è pronta o play() fallisce, il player torna al cambio
 // di src sull'elemento che suonava (il percorso a un solo elemento, che non cambia).
 //
-// Ascolti Free: il precaricamento è una richiesta Range da 0, a cui lo stream risponde con al
-// massimo i primi 384 KiB senza contare l'ascolto; il seguito (Range dal byte 393216 in poi) conta.
-// Per questo la riserva carica sempre con preload='metadata', mai 'auto': con 'auto' un elemento
-// fermo continua a bufferizzare e, finito il primo blocco, chiede da solo il seguito (Chromium lo
-// fa subito, AVFoundation su iOS bufferizza in anticipo), consumando un ascolto per un brano che
-// forse nessuno sentirà. Con 'metadata' il browser tiene solo poche decine di KB in anticipo e
-// sospende la prima risposta molto prima della fine del blocco; il seguito parte solo con play().
+// La riserva carica sempre con preload='metadata', mai 'auto': il browser tiene solo poche decine
+// di KB in anticipo; il seguito parte solo con play().
 //
-// Podcast, radio, Jamendo e YouTube restano sul percorso a un solo elemento.
-import type { AdvanceDecision } from '@/lib/music/playback-prefetch';
+// Brani in evidenza, podcast, radio, Jamendo e YouTube restano sul percorso a un solo elemento.
 
 /**
  * Interruttore unico del doppio elemento. false: un solo <audio>, nessun precaricamento, cambio di
@@ -32,11 +26,6 @@ export const GAPLESS_DECKS_ENABLED = true;
  */
 export const HAVE_METADATA = 1;
 
-/** Brani che la riserva può precaricare: on-demand Audius e album Solco, mai stream aperti o video. */
-export function preloadsOnSpare(mode: string | null | undefined) {
-  return mode === 'audius' || mode === 'solco';
-}
-
 /** Il brano che la riserva sta caricando: posizione nella coda, brano e percorso dello stream. */
 export type SpareLoad = { index: number; qualifiedId: string; src: string };
 
@@ -46,25 +35,6 @@ export function sameSpareLoad(held: SpareLoad | null, wanted: SpareLoad) {
     held.index === wanted.index &&
     held.qualifiedId === wanted.qualifiedId &&
     held.src === wanted.src
-  );
-}
-
-/**
- * Precaricare il successivo sulla riserva? Solo Audius/Solco, solo quando a fine brano partirebbe
- * da solo (diritti già verificati, nessun limite Free previsto: `decideAdvance` dice 'switch') e
- * non con "ripeti brano" (l'elemento va in loop e non passa al successivo).
- */
-export function wantsSparePreload(input: {
-  enabled: boolean;
-  mode: string | null | undefined;
-  repeatOne: boolean;
-  decision: AdvanceDecision;
-}) {
-  return (
-    input.enabled &&
-    !input.repeatOne &&
-    preloadsOnSpare(input.mode) &&
-    input.decision.kind === 'switch'
   );
 }
 
@@ -91,7 +61,7 @@ export function spareReadyFor(
 
 /**
  * Inizia a scaricare i primi byte del brano sulla riserva ferma (non la fa mai suonare). Mai
- * preload='auto': vedi l'intestazione sul limite Free.
+ * preload='auto': vedi l'intestazione.
  */
 export function preloadDeck(deck: DeckElement, src: string) {
   deck.preload = 'metadata';

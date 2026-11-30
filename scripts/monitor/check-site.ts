@@ -212,8 +212,6 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   // Niente /pubblica: la libreria pubblica è spenta (src/lib/features.ts) e la pagina rimanda alla
   // Home, e per questo controllo un rimando è un errore. Riattivandola, rimetti la sua riga qui,
   // come la rimette il menu (src/lib/nav.ts).
-  { path: '/pool', label: 'Record Pool', critical: false },
-  { path: '/classici', label: 'Classici', critical: false },
   { path: '/community', label: 'Community', critical: false },
   { path: '/piani', label: 'Piani', critical: false },
   { path: '/premi', label: 'Invita amici', critical: false },
@@ -244,7 +242,6 @@ export const INTERNAL_CHECKS: Record<string, { label: string; critical: boolean 
   google_signin: { label: 'Accesso con Google', critical: true },
   youtube_quota: { label: 'Quota YouTube', critical: false },
   youtube_search: { label: 'Ricerca YouTube', critical: false },
-  audius: { label: 'Audius', critical: false },
   radio: { label: 'Radio', critical: false },
   podcasts: { label: 'Podcast', critical: false },
   jamendo: { label: 'Jamendo', critical: false },
@@ -268,16 +265,14 @@ const CHECK_LABELS: Record<string, string> = {
   signup_route: 'Registrazione (modulo)',
   catalog_radio: 'Catalogo radio',
   catalog_podcasts: 'Catalogo podcast',
-  catalog_audius: 'Catalogo Audius',
   internal_status: 'Controlli interni (/api/status)',
   [FIREWALL_BLIND_ID]: 'Visibilità del monitor (firewall di Vercel)',
 };
 
-/** Stesse richieste che fa l'app (riga radio della home, podcast in evidenza, tendenze). */
+/** Stesse richieste che fa l'app (riga radio della home, podcast in evidenza). */
 export const CATALOG_PATHS = {
   radio: '/api/music/radio?limit=16&country=IT',
   podcasts: '/api/music/podcasts',
-  audius: '/api/music/trending',
 } as const;
 
 const INTERNAL_PREFIX = 'internal:';
@@ -1200,23 +1195,6 @@ export async function checkCatalogPodcasts(deps: MonitorDeps): Promise<CheckOutc
   );
 }
 
-export async function checkCatalogAudius(deps: MonitorDeps): Promise<CheckOutcome> {
-  const { status, body } = await getJson(deps, CATALOG_PATHS.audius);
-  if (status !== 200) return fail(`HTTP ${status}`);
-  if (!isRecord(body) || !Array.isArray(body.tracks)) return fail('Risposta non valida');
-  const tracks = body.tracks.length;
-  const albums = Array.isArray(body.albums) ? body.albums.length : 0;
-  if (tracks + albums > 0) {
-    return ok(`${tracks === 1 ? '1 brano' : `${tracks} brani`} e ${albums} album di tendenza`);
-  }
-  const source = isRecord(body.sourceStatus) ? body.sourceStatus : {};
-  if (source.active === false && source.unavailableReason === 'not_configured') {
-    // Scelta di configurazione, non un guasto: lo stesso criterio di "Jamendo non configurato".
-    return warn('Audius non è configurato sul server (manca AUDIUS_API_KEY): sezione vuota');
-  }
-  return fail(body.outcome === 'unavailable' ? 'Audius non risponde' : 'Nessun brano di tendenza');
-}
-
 // ---------- Controlli interni (/api/status) ----------
 
 export type PublicStatusBody = {
@@ -1404,7 +1382,6 @@ export async function runAllChecks(deps: MonitorDeps): Promise<CheckResult[]> {
     single('signup_route', true, checkSignupRoute),
     single('catalog_radio', false, checkCatalogRadio),
     single('catalog_podcasts', false, checkCatalogPodcasts),
-    single('catalog_audius', false, checkCatalogAudius),
     () => checkInternalStatus(deps),
   ];
   const results = (await mapLimit(tasks, CONCURRENCY, (task) => task())).flat();

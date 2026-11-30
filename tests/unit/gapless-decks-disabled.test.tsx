@@ -21,16 +21,16 @@ import {
   useMusicPlayer,
 } from '@/components/custom/music/music-player';
 
-const audiusA: MusicPlayerTrack = {
-  qualifiedId: 'audius:track-a',
+const trackA: MusicPlayerTrack = {
+  qualifiedId: 'jamendo:101',
   title: 'Alba',
   artistName: 'Artista Uno',
-  sourceLabel: 'Audius',
+  sourceLabel: 'Jamendo',
   sourceUrl: null,
   durationSeconds: 200,
-  playbackMode: 'audius',
+  playbackMode: 'jamendo',
 };
-const audiusB: MusicPlayerTrack = { ...audiusA, qualifiedId: 'audius:track-b', title: 'Brezza' };
+const trackB: MusicPlayerTrack = { ...trackA, qualifiedId: 'jamendo:102', title: 'Brezza' };
 
 function Probe() {
   const player = useMusicPlayer();
@@ -39,7 +39,7 @@ function Probe() {
       <button
         type="button"
         onClick={() =>
-          void player.playTrack(audiusA, trackStreamPath(audiusA) ?? '', [audiusA, audiusB])
+          void player.playTrack(trackA, trackStreamPath(trackA) ?? '', [trackA, trackB])
         }
       >
         Avvia
@@ -109,7 +109,7 @@ describe('doppio elemento spento', () => {
       (container.querySelector('button') as HTMLButtonElement).click();
       await flush();
     });
-    expect(audio.getAttribute('src')).toBe('/api/music/audius/tracks/track-a/stream');
+    expect(audio.getAttribute('src')).toBe('/api/music/jamendo/101/stream');
 
     Object.defineProperty(audio, 'duration', { configurable: true, value: 200 });
     Object.defineProperty(audio, 'currentTime', { configurable: true, writable: true, value: 185 });
@@ -118,12 +118,8 @@ describe('doppio elemento spento', () => {
       await flush();
     });
     await act(flush);
-    // Rights still prepared ahead, but no element loads the next stream early.
-    expect(mocks.apiFetch).toHaveBeenLastCalledWith(
-      '/api/music/audius/tracks/track-b/playback',
-      expect.anything(),
-    );
-    expect(audio.getAttribute('src')).toBe('/api/music/audius/tracks/track-a/stream');
+    // The next item is prepared ahead, but no element loads its stream early.
+    expect(audio.getAttribute('src')).toBe('/api/music/jamendo/101/stream');
 
     const play = vi.mocked(HTMLMediaElement.prototype.play);
     play.mockClear();
@@ -133,7 +129,7 @@ describe('doppio elemento spento', () => {
       expect(play.mock.contexts).toEqual([audio]);
       await flush();
     });
-    expect(audio.getAttribute('src')).toBe('/api/music/audius/tracks/track-b/stream');
+    expect(audio.getAttribute('src')).toBe('/api/music/jamendo/102/stream');
     expect(container.textContent).toContain('Brezza');
   });
 });

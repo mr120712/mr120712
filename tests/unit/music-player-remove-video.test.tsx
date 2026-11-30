@@ -30,12 +30,12 @@ const second = videoToTrack({
 });
 
 const audioVersion: MusicPlayerTrack = {
-  qualifiedId: 'audius:a1',
+  qualifiedId: 'jamendo:41',
   title: 'Primo Video',
   artistName: 'Canale',
-  sourceLabel: 'Audius',
+  sourceLabel: 'Jamendo',
   sourceUrl: null,
-  playbackMode: 'audius',
+  playbackMode: 'jamendo',
 };
 
 const roots: Array<ReturnType<typeof createRoot>> = [];
@@ -77,7 +77,7 @@ function Probe({ queue }: { queue: MusicPlayerTrack[] }) {
         type="button"
         data-replace
         onClick={() =>
-          void player.replaceCurrentTrack(audioVersion, '/api/music/audius/tracks/a1/stream')
+          void player.replaceCurrentTrack(audioVersion, '/api/music/jamendo/41/stream')
         }
       >
         Sostituisci
@@ -124,7 +124,7 @@ beforeEach(() => {
   minutes += 1;
   vi.setSystemTime(Date.now() + 60_000 * minutes);
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  // Nessun catalogo solo audio attivo (Audius/Jamendo): "Rimuovi video" toglie subito il video.
+  // Nessun catalogo solo audio attivo (catalogo Solco/Jamendo): "Rimuovi video" toglie subito il video.
   vi.stubGlobal(
     'fetch',
     vi.fn(
@@ -195,9 +195,9 @@ describe('player: "Rimuovi video"', () => {
       container.querySelector<HTMLButtonElement>('button[data-replace]')?.click();
       await settle();
     });
-    expect(current(container)).toBe('audius:a1');
+    expect(current(container)).toBe('jamendo:41');
     expect(container.querySelector('output[data-queue]')?.textContent).toBe(
-      `audius:a1,${second.qualifiedId}`,
+      `jamendo:41,${second.qualifiedId}`,
     );
   });
 });

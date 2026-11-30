@@ -1,7 +1,7 @@
 // @polsia:user-owned — «Scarica offline» nella ricerca unificata: sulla riga di un brano in
 // evidenza compare lo stesso pulsante a icona delle pagine d'artista e di cartella SOLO quando il
 // server manda `offline` true e il brano ha il suo id opaco (shareId). Per ogni altra riga (brano
-// senza permesso, senza id, non dichiarato, Audius, radio, podcast) non c'è nessun pulsante e la
+// senza permesso, senza id, non dichiarato, video YouTube, radio, podcast) non c'è nessun pulsante e la
 // riga resta com'era. Senza accesso il pulsante dice che serve accedere; un tocco non fa mai
 // partire il brano. Su un telefono la riga con tre pulsanti lascia meno spazio alla colonna del
 // testo: «Ascolta su YouTube» ha lì un margine più stretto (una riga a 390 px) e la sua icona non
@@ -96,32 +96,17 @@ const badId = featured('Id rovinato', { shareId: 'troppo-corto', offline: true }
 // Non dichiarato in diritti.json: né id né `offline` (come lo manda il server).
 const undeclared = featured('Non dichiarato');
 
-const audiusTrack = {
-  provider: 'audius',
-  id: 'abc123',
-  qualifiedId: 'audius:abc123',
-  title: 'Brano Audius',
-  artistName: 'Artista',
-  artistHandle: 'artista',
-  artistId: 'art1',
-  artistQualifiedId: 'audius:art1',
-  artistUrl: 'https://audius.co/artista',
-  trackUrl: 'https://audius.co/artista/brano',
-  artworkUrl: null,
-  durationSeconds: 215,
-  genre: null,
-  mood: null,
-  tags: null,
-  releaseDate: null,
-  license: null,
-  licensorName: null,
-  copyrightNotice: null,
-  producerCopyrightNotice: null,
-  attributionRemovalRequested: false,
-  attributionComplete: true,
-  playbackEligible: true,
-  playbackReason: 'ready',
+const video = {
+  provider: 'youtube',
+  videoId: 'solo2222sol',
+  title: 'Video in elenco',
+  channelTitle: 'Canale',
+  channelId: null,
+  description: null,
+  publishedAt: null,
+  thumbnailUrl: null,
 };
+
 const station = {
   id: 'radio1',
   name: 'Radio di prova',
@@ -155,20 +140,13 @@ const response = {
       track,
       youtubeAlternative: null,
     })),
-    {
-      kind: 'audius',
-      key: 'audius:abc123',
-      score: 50,
-      track: audiusTrack,
-      youtubeAlternative: null,
-    },
+    { kind: 'youtube', key: 'youtube:solo2222sol', score: 50, video },
     { kind: 'radio', key: 'radio:radio1', score: 40, station },
     { kind: 'podcast', key: 'podcast:99', score: 30, podcast },
   ],
   sources: {
     featured: { status: 'results', tracks: FEATURED },
-    audius: { status: 'results', tracks: [audiusTrack], artists: [], playlists: [], albums: [] },
-    youtube: { status: 'skipped', videos: [] },
+    youtube: { status: 'results', videos: [video] },
     radio: { status: 'results', stations: [station] },
     podcasts: { status: 'results', podcasts: [podcast] },
   },

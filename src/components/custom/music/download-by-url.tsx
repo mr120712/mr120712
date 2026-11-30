@@ -1,6 +1,5 @@
 // @polsia:user-owned — "Scarica da URL": incolli un link e scarichi il file sul dispositivo. La rotta
-// accetta SOLO i tuoi upload su Solco (verificati per proprietario) o brani Audius scaricabili; i link
-// esterni sono rifiutati con un messaggio chiaro. Il download è binario, quindi NON passa da apiFetch.
+// accetta SOLO i tuoi upload su Solco (verificati per proprietario); i link esterni sono rifiutati con un messaggio chiaro. Il download è binario, quindi NON passa da apiFetch.
 'use client';
 
 import { Download, Loader2 } from 'lucide-react';

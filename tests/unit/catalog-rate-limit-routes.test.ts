@@ -7,29 +7,18 @@ const mocks = vi.hoisted(() => ({
   noteQuota: vi.fn(async () => undefined),
   storedChart: vi.fn(),
   enforceRateLimit: vi.fn(),
-  check: vi.fn(),
-  streamTrack: vi.fn(),
   consumePlay: vi.fn(),
   getDetails: vi.fn(),
   searchPodcasts: vi.fn(),
   topPodcasts: vi.fn(),
   listStations: vi.fn(),
   listJamendoTracks: vi.fn(),
-  albumCatalog: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/business/rate-limit.server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/business/rate-limit.server')>()),
   enforceRateLimit: mocks.enforceRateLimit,
-}));
-vi.mock('@/lib/music/audius-playback.server', () => ({
-  createAudiusPlaybackService: () => ({
-    configured: true,
-    check: mocks.check,
-    streamTrack: mocks.streamTrack,
-  }),
-  playbackFailureStatus: () => 503,
 }));
 vi.mock('@/lib/business/play-quota.server', () => ({
   consumePlayForCurrentUser: mocks.consumePlay,
@@ -66,13 +55,7 @@ vi.mock('@/lib/music/jamendo.server', () => ({ listJamendoTracks: mocks.listJame
 // Rate limit of the switched-on catalogue (switched off, it answers "not_configured" before the
 // limit: covered in jamendo-license.test.ts).
 vi.mock('@/lib/music/jamendo-license', () => ({ jamendoEnabled: () => true }));
-vi.mock('@/lib/music/audius-source.server', () => ({
-  getAudiusAlbumCatalogDetail: mocks.albumCatalog,
-}));
 
-import { GET as albumDetail } from '@/app/api/music/albums/[albumId]/route';
-import { GET as audiusPlayback } from '@/app/api/music/audius/tracks/[trackId]/playback/route';
-import { GET as audiusStream } from '@/app/api/music/audius/tracks/[trackId]/stream/route';
 import { GET as jamendo } from '@/app/api/music/jamendo/route';
 import { GET as podcasts } from '@/app/api/music/podcasts/route';
 import { GET as radio } from '@/app/api/music/radio/route';
@@ -103,18 +86,6 @@ function rateLimited() {
 }
 
 const routes = {
-  audiusPlayback: () =>
-    audiusPlayback(request('/api/music/audius/tracks/track-71/playback'), {
-      params: Promise.resolve({ trackId: 'track-71' }),
-    }),
-  audiusStream: () =>
-    audiusStream(request('/api/music/audius/tracks/track-71/stream'), {
-      params: Promise.resolve({ trackId: 'track-71' }),
-    }),
-  albumDetail: () =>
-    albumDetail(request('/api/music/albums/album-71'), {
-      params: Promise.resolve({ albumId: 'album-71' }),
-    }),
   youtubeVideo: () =>
     youtubeVideo(request(`/api/music/youtube/videos/${video.videoId}`), {
       params: Promise.resolve({ videoId: video.videoId }),
@@ -126,9 +97,6 @@ const routes = {
 };
 
 const upstreams = {
-  audiusPlayback: [mocks.check],
-  audiusStream: [mocks.consumePlay, mocks.check, mocks.streamTrack],
-  albumDetail: [mocks.albumCatalog],
   youtubeVideo: [mocks.getDetails],
   youtubeCharts: [mocks.storedChart],
   podcasts: [mocks.searchPodcasts, mocks.topPodcasts],
@@ -139,14 +107,12 @@ const upstreams = {
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
   mocks.enforceRateLimit.mockResolvedValue(null);
-  mocks.check.mockResolvedValue({ allowed: true });
   mocks.consumePlay.mockResolvedValue({ allowed: false, reason: 'login_required' });
   mocks.getDetails.mockResolvedValue({ outcome: 'found', details: { video, madeForKids: false } });
   mocks.searchPodcasts.mockResolvedValue({ outcome: 'no_results', podcasts: [] });
   mocks.topPodcasts.mockResolvedValue({ outcome: 'no_results', podcasts: [] });
   mocks.listStations.mockResolvedValue({ outcome: 'no_results', stations: [] });
   mocks.listJamendoTracks.mockResolvedValue({ outcome: 'no_results', tracks: [] });
-  mocks.albumCatalog.mockResolvedValue({ state: 'not_found', reason: 'album_not_found' });
   mocks.takeUnits.mockResolvedValue(true);
   mocks.storedChart.mockResolvedValue({
     chart: { outcome: 'no_results', videos: [] },
@@ -180,11 +146,10 @@ describe('limite per IP sui proxy anonimi del catalogo', () => {
   });
 
   it('lascia passare le richieste entro il limite', async () => {
-    const response = await routes.audiusPlayback();
+    const response = await routes.radio();
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ allowed: true });
-    expect(mocks.check).toHaveBeenCalledWith('track-71');
+    expect(mocks.listStations).toHaveBeenCalledTimes(1);
   });
 });
 

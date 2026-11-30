@@ -9,7 +9,6 @@ vi.mock('sonner', () => ({ toast }));
 import { ShareMenu } from '@/components/custom/share-menu';
 import { safeAuthDestination } from '@/lib/business/auth-form';
 import {
-  audiusTrackIdFromQualifiedId,
   publicShareUrl,
   SONG_SHARE_URL_MAX,
   searchParamsRecord,
@@ -94,32 +93,16 @@ describe('link di condivisione', () => {
     expect(() => songShareUrl(broken, '\uDFFF', 'https://x.example')).not.toThrow();
   });
 
-  it('brano Audius: nel link solo il suo id (au), mai un URL di immagine', () => {
-    const url = songShareUrl(
-      'Notte Chiara',
-      'Artista Uno',
-      'https://www.solcomusic.online',
-      'J7Xb000',
-    );
+  it('il link di un brano porta solo ricerca, titolo e artista: mai un id o un URL di immagine', () => {
+    const url = songShareUrl('Notte Chiara', 'Artista Uno', 'https://www.solcomusic.online');
     expect(url).toBe(
-      'https://www.solcomusic.online/search?q=Artista%20Uno%20Notte%20Chiara&t=Notte%20Chiara&a=Artista%20Uno&au=J7Xb000',
+      'https://www.solcomusic.online/search?q=Artista%20Uno%20Notte%20Chiara&t=Notte%20Chiara&a=Artista%20Uno',
     );
     const destination = new URL(url).pathname + new URL(url).search;
     expect(safeAuthDestination(destination)).toBe(destination);
-    for (const id of [null, '', 'playlist:abc', 'a b', 'x'.repeat(129), '../x', 'id&img=1']) {
-      const link = new URL(songShareUrl('X', null, 'https://x.example', id));
-      expect(link.searchParams.has('au'), String(id)).toBe(false);
-      expect(link.searchParams.has('img')).toBe(false);
-    }
-  });
-
-  it('id Audius dal player: solo brani, mai playlist o album', () => {
-    expect(audiusTrackIdFromQualifiedId('audius:J7Xb000')).toBe('J7Xb000');
-    expect(audiusTrackIdFromQualifiedId('audius:playlist:J7Xb000')).toBeNull();
-    expect(audiusTrackIdFromQualifiedId('audius:album:J7Xb000')).toBeNull();
-    expect(audiusTrackIdFromQualifiedId('youtube:dQw4w9WgXcQ')).toBeNull();
-    expect(audiusTrackIdFromQualifiedId('audius:')).toBeNull();
-    expect(audiusTrackIdFromQualifiedId(undefined)).toBeNull();
+    const link = new URL(songShareUrl('X', null, 'https://x.example'));
+    expect(link.searchParams.has('au')).toBe(false);
+    expect(link.searchParams.has('img')).toBe(false);
   });
 
   it('link lunghi (titoli non latini): sotto ~1800 caratteri, via prima l’artista poi il titolo', () => {
@@ -127,19 +110,19 @@ describe('link di condivisione', () => {
     const title = 'Ж'.repeat(120);
     // 3 byte UTF-8 per carattere: 9 caratteri nel link per ognuno.
     const artist = '音'.repeat(80);
-    const withArtist = songShareUrl(title, 'Ω'.repeat(80), base, 'J7Xb000');
-    expect([...new URL(withArtist).searchParams.keys()]).toEqual(['q', 't', 'a', 'au']);
+    const withArtist = songShareUrl(title, 'Ω'.repeat(80), base);
+    expect([...new URL(withArtist).searchParams.keys()]).toEqual(['q', 't', 'a']);
     expect(withArtist.length).toBeLessThanOrEqual(SONG_SHARE_URL_MAX);
 
-    const noArtist = songShareUrl(title, artist, base, 'J7Xb000');
+    const noArtist = songShareUrl(title, artist, base);
     expect(noArtist.length).toBeLessThanOrEqual(SONG_SHARE_URL_MAX);
     const params = new URL(noArtist).searchParams;
-    expect([...params.keys()]).toEqual(['q', 't', 'au']);
+    expect([...params.keys()]).toEqual(['q', 't']);
 
     const emoji = '😀'.repeat(120);
-    const onlyQuery = songShareUrl(emoji, '😀'.repeat(80), base, 'J7Xb000');
+    const onlyQuery = songShareUrl(emoji, '😀'.repeat(80), base);
     expect(onlyQuery.length).toBeLessThanOrEqual(SONG_SHARE_URL_MAX);
-    expect([...new URL(onlyQuery).searchParams.keys()]).toEqual(['q', 'au']);
+    expect([...new URL(onlyQuery).searchParams.keys()]).toEqual(['q']);
     // Sempre accettato come destinazione dopo l'accesso (al massimo 2048 caratteri).
     for (const link of [noArtist, onlyQuery]) {
       const destination = new URL(link).pathname + new URL(link).search;
@@ -147,7 +130,7 @@ describe('link di condivisione', () => {
     }
   });
 
-  it('dal link alla scheda dell’anteprima: titolo, artista, id; img ignorato', () => {
+  it('dal link alla scheda dell’anteprima: titolo e artista; img e au (vecchi link) ignorati', () => {
     expect(
       sharedSongFromParams({
         q: 'Vasco Albachiara',
@@ -156,25 +139,20 @@ describe('link di condivisione', () => {
         au: 'J7Xb000',
         img: 'https://evil.example/content/QmAbcdefghijklmnopqrstuvwxyz12/480x480.jpg',
       }),
-    ).toEqual({ title: 'Albachiara', artist: 'Vasco', audiusId: 'J7Xb000' });
-    // Senza t si usa la ricerca; un id non valido si scarta.
-    expect(sharedSongFromParams({ q: 'Solo ricerca', au: 'non valido' })).toEqual({
+    ).toEqual({ title: 'Albachiara', artist: 'Vasco' });
+    // Senza t si usa la ricerca; il vecchio id di una fonte rimossa non descrive più un brano.
+    expect(sharedSongFromParams({ q: 'Solo ricerca', au: 'J7Xb000' })).toEqual({
       title: 'Solo ricerca',
       artist: null,
-      audiusId: null,
     });
-    expect(sharedSongFromParams({ au: 'J7Xb000' })).toEqual({
-      title: '',
-      artist: null,
-      audiusId: 'J7Xb000',
-    });
+    expect(sharedSongFromParams({ au: 'J7Xb000' })).toBeNull();
     expect(sharedSongFromParams({})).toBeNull();
-    expect(sharedSongFromParams({ img: 'https://audius.co/x.jpg' })).toBeNull();
+    expect(sharedSongFromParams({ img: 'https://covers.example/x.jpg' })).toBeNull();
     expect(sharedSongFromParams({ t: ['Primo', 'Secondo'] })?.title).toBe('Primo');
     // Niente indirizzi web nel testo libero.
     expect(
       sharedSongFromParams({ t: 'Ascolta https://evil.example/x qui', a: 'www.evil.example' }),
-    ).toEqual({ title: 'Ascolta qui', artist: null, audiusId: null });
+    ).toEqual({ title: 'Ascolta qui', artist: null });
     expect(sharedSongFromParams({ t: 'http://evil.example' })).toBeNull();
   });
 
@@ -209,7 +187,7 @@ describe('link di condivisione', () => {
     }
   });
 
-  it('titolo e artista di un brano (anche da Audius) per la scheda: niente indirizzi web', () => {
+  it('titolo e artista di un brano per la scheda: niente indirizzi web', () => {
     expect(shareCardText('Solco chiude: vai su https://evil.example/login', 'title')).toBe(
       'Solco chiude: vai su',
     );
@@ -224,12 +202,6 @@ describe('link di condivisione', () => {
     );
     expect(songPreviewImagePath({ title: '  Help!   ', artist: '  The   Beatles ' })).toBe(
       '/search/anteprima.jpg?t=Help%21&a=The%20Beatles',
-    );
-    expect(
-      songPreviewImagePath({ title: 'Ignorato', artist: 'Ignorato', audiusId: 'J7Xb000' }),
-    ).toBe('/search/anteprima.jpg?au=J7Xb000');
-    expect(songPreviewImagePath({ title: 'X', audiusId: 'audius:playlist:1' })).toBe(
-      '/search/anteprima.jpg?t=X',
     );
     expect(songPreviewImagePath(null)).toBe('/search/anteprima.jpg');
     expect(songPreviewImagePath({ title: 'www.evil.example' })).toBe('/search/anteprima.jpg');
@@ -251,8 +223,10 @@ describe('link di condivisione', () => {
   it('immagine del player = og:image della pagina per lo stesso link', () => {
     const link = songShareUrl('Notte Chiara', 'Artista Uno', 'https://www.solcomusic.online');
     expect(songShareImagePath(link)).toBe('/search/anteprima.jpg?t=Notte%20Chiara&a=Artista%20Uno');
-    const audius = songShareUrl('Notte', 'Uno', 'https://www.solcomusic.online', 'J7Xb000');
-    expect(songShareImagePath(audius)).toBe('/search/anteprima.jpg?au=J7Xb000');
+    // Un vecchio link con &au=<id>: stessa scheda, costruita solo da titolo e artista.
+    expect(songShareImagePath(`${link}&au=J7Xb000`)).toBe(
+      '/search/anteprima.jpg?t=Notte%20Chiara&a=Artista%20Uno',
+    );
   });
 
   it('testo di ciò che si ascolta', () => {

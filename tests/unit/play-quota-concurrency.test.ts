@@ -157,7 +157,7 @@ function fillQuota(userId: string, plays: number) {
   for (let i = 0; i < plays; i += 1) {
     fake.committed.push({
       userId,
-      qualifiedId: `audius:old-${i}`,
+      qualifiedId: `podcast:1~old-${i}`,
       month: romeMonth(now),
       createdAt: new Date(now.getTime() - 2 * REPLAY_WINDOW_MS),
     });
@@ -184,11 +184,11 @@ describe('consumePlay: letture e scrittura in una transazione Serializable', () 
   it('due richieste concorrenti dello stesso brano (Range, prefetch + play) contano una volta', async () => {
     fake.raceOn(2);
     const decisions = await Promise.all([
-      consumePlay(user, 'audius:track-71', now),
-      consumePlay(user, 'audius:track-71', now),
+      consumePlay(user, 'podcast:1~track-71', now),
+      consumePlay(user, 'podcast:1~track-71', now),
     ]);
 
-    expect(rowsFor(user.id, 'audius:track-71')).toHaveLength(1);
+    expect(rowsFor(user.id, 'podcast:1~track-71')).toHaveLength(1);
     expect(decisions).toContainEqual({
       allowed: true,
       counted: true,
@@ -214,7 +214,7 @@ describe('consumePlay: letture e scrittura in una transazione Serializable', () 
     fillQuota(user.id, FREE_MONTHLY_PLAYS - 1);
     fake.raceOn(2);
     const decisions = await Promise.all([
-      consumePlay(user, 'audius:last-free', now),
+      consumePlay(user, 'podcast:1~last-free', now),
       consumePlay(user, 'podcast:123~episode-1', now),
     ]);
 
@@ -239,8 +239,8 @@ describe('consumePlay: letture e scrittura in una transazione Serializable', () 
     fillQuota('second', FREE_MONTHLY_PLAYS - 1);
     fake.raceOn(2);
     const [first, second] = await Promise.all([
-      consumePlay({ id: 'first' }, 'audius:shared-track', now),
-      consumePlay({ id: 'second' }, 'audius:shared-track', now),
+      consumePlay({ id: 'first' }, 'podcast:1~shared-track', now),
+      consumePlay({ id: 'second' }, 'podcast:1~shared-track', now),
     ]);
 
     expect(first).toEqual({
@@ -258,14 +258,14 @@ describe('consumePlay: letture e scrittura in una transazione Serializable', () 
       .mockRejectedValueOnce(serializationFailure())
       .mockRejectedValueOnce(Object.assign(new Error('serialization_failure'), { code: '40001' }));
 
-    expect(await consumePlay(user, 'audius:retry-track', now)).toEqual({
+    expect(await consumePlay(user, 'podcast:1~retry-track', now)).toEqual({
       allowed: true,
       counted: true,
       used: 1,
       limit: FREE_MONTHLY_PLAYS,
     });
     expect(fake.transaction).toHaveBeenCalledTimes(3);
-    expect(rowsFor(user.id, 'audius:retry-track')).toHaveLength(1);
+    expect(rowsFor(user.id, 'podcast:1~retry-track')).toHaveLength(1);
   });
 
   it.each([
@@ -284,7 +284,7 @@ describe('consumePlay: letture e scrittura in una transazione Serializable', () 
   ])('conflitti oltre i tentativi (%s): errore controllato, nessuna riga', async (_name, error) => {
     fake.transaction.mockRejectedValue(error);
 
-    const attempt = consumePlay(user, 'audius:busy-track', now);
+    const attempt = consumePlay(user, 'podcast:1~busy-track', now);
     await expect(attempt).rejects.toBeInstanceOf(PlayQuotaUnavailableError);
     await expect(attempt).rejects.toHaveProperty('cause', error);
     expect(fake.transaction).toHaveBeenCalledTimes(PLAY_RECORD_ATTEMPTS);
@@ -295,7 +295,7 @@ describe('consumePlay: letture e scrittura in una transazione Serializable', () 
     const unreachable = Object.assign(new Error("Can't reach database server"), { code: 'P1001' });
     fake.transaction.mockRejectedValue(unreachable);
 
-    await expect(consumePlay(user, 'audius:down-db', now)).rejects.toBe(unreachable);
+    await expect(consumePlay(user, 'podcast:1~down-db', now)).rejects.toBe(unreachable);
     expect(fake.transaction).toHaveBeenCalledTimes(1);
     expect(fake.committed).toHaveLength(0);
   });
@@ -314,12 +314,12 @@ describe('consumePlay: letture e scrittura in una transazione Serializable', () 
       used: FREE_MONTHLY_PLAYS,
       limit: FREE_MONTHLY_PLAYS,
     });
-    expect(await consumePlay(null, 'audius:guest-track', now)).toMatchObject({
+    expect(await consumePlay(null, 'podcast:1~guest-track', now)).toMatchObject({
       allowed: false,
       reason: 'login_required',
     });
     fake.premium.mockResolvedValue(true);
-    expect(await consumePlay(user, 'audius:paid-track', now)).toEqual({
+    expect(await consumePlay(user, 'podcast:1~paid-track', now)).toEqual({
       allowed: true,
       counted: false,
       used: 0,

@@ -6,14 +6,11 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/db', () => ({ prisma: {} }));
 
 import { OFFLINE_DOWNLOAD_META_HEADER } from '@/lib/contracts/offline';
-import { AudiusApiError } from '@/lib/music/audius-api.server';
 import {
-  downloadAudiusAudio,
   fetchBoundedAudio,
   offlineDownloadError,
   offlineDownloadResponse,
   readBoundedBody,
-  resolveAudiusDownload,
   resolveDownloadMime,
 } from '@/lib/music/offline-download.server';
 
@@ -126,123 +123,30 @@ describe('resolveDownloadMime', () => {
   });
 });
 
-// --- Audius: risoluzione e byte -------------------------------------------------------------
-
-const PLAYABLE_AUDIUS = {
-  id: 'trk-1',
-  title: 'Brano aperto',
-  permalink: '/artista/brano-aperto',
-  user: { id: 'usr-1', handle: 'artista', name: 'Artista' },
-  artwork: { '480x480': 'https://audius.co/cover.jpg' },
-  is_available: true,
-  is_streamable: true,
-  license: null,
-  is_stream_gated: false,
-  access: { stream: true },
-  access_authorities: null,
-  is_downloadable: true,
-  duration: 200,
-};
-
-function fakeClient(overrides: Record<string, unknown> = {}, stream?: () => Promise<Response>) {
-  return {
-    getTrack: vi.fn(async () => ({ data: { ...PLAYABLE_AUDIUS, ...overrides } })),
-    streamTrack: vi.fn(stream ?? (async () => audioResponse([1, 2, 3]))),
-  };
-}
-
-describe('resolveAudiusDownload', () => {
-  it('consente un brano riproducibile e scaricabile, con attribuzione completa', async () => {
-    const resolution = await resolveAudiusDownload('trk-1', fakeClient());
-    expect(resolution).toEqual({
-      ok: true,
-      title: 'Brano aperto',
-      artist: 'Artista',
-      sourceUrl: 'https://audius.co/artista/brano-aperto',
-      durationSeconds: 200,
-      attribution: {
-        sourceName: 'Audius',
-        sourceUrl: 'https://audius.co/artista/brano-aperto',
-        licenseName: 'Audius Open Music License',
-        licenseUrl: 'https://openaudiofoundation.org/open-music-license.pdf',
-        creditLine: '© Artista',
-      },
-    });
-  });
-
-  it('nega un brano non reso scaricabile dall’artista', async () => {
-    const resolution = await resolveAudiusDownload('trk-1', fakeClient({ is_downloadable: false }));
-    expect(resolution).toEqual({ ok: false, reason: 'not_downloadable' });
-  });
-
-  it('nega un brano con licenza non aperta (prima del download)', async () => {
-    const resolution = await resolveAudiusDownload(
-      'trk-1',
-      fakeClient({ license: 'All rights reserved' }),
-    );
-    expect(resolution).toEqual({ ok: false, reason: 'license_not_allowed' });
-  });
-
-  it('propaga il limite di richieste Audius', async () => {
-    const client = {
-      getTrack: vi.fn(async () => {
-        throw new AudiusApiError('rate_limited', 'limite', 42);
-      }),
-      streamTrack: vi.fn(),
-    };
-    expect(await resolveAudiusDownload('trk-1', client)).toEqual({
-      ok: false,
-      reason: 'rate_limited',
-      retryAfterSeconds: 42,
-    });
-  });
-});
-
-describe('downloadAudiusAudio', () => {
-  it('restituisce i byte audio dal flusso ufficiale', async () => {
-    const result = await downloadAudiusAudio('trk-1', fakeClient());
-    expect(result).toEqual({
-      ok: true,
-      bytes: new Uint8Array([1, 2, 3]),
-      contentType: 'audio/mpeg',
-    });
-  });
-
-  it('rifiuta un brano più grande del tetto', async () => {
-    const result = await downloadAudiusAudio('trk-1', fakeClient(), 1);
-    expect(result).toEqual({ ok: false, reason: 'too_large' });
-  });
-
-  it('rifiuta una risposta che non è audio', async () => {
-    const client = fakeClient({}, async () => audioResponse([1], 'text/html'));
-    expect(await downloadAudiusAudio('trk-1', client)).toEqual({ ok: false, reason: 'not_audio' });
-  });
-});
-
 describe('risposte HTTP del download', () => {
   it('restituisce i byte con i metadati validati nell’header', async () => {
     const response = offlineDownloadResponse(new Uint8Array([1, 2, 3]), 'audio/mpeg', {
-      source: 'audius-download',
-      downloadKey: 'audius:trk-1',
-      title: 'Brano aperto',
-      artist: 'Artista',
-      album: null,
+      source: 'podcast-download',
+      downloadKey: 'podcast:42~ep-1',
+      title: 'Episodio aperto',
+      artist: 'Autore',
+      album: 'Il podcast',
       durationSeconds: 200,
       mimeType: 'audio/mpeg',
       attribution: {
-        sourceName: 'Audius',
-        sourceUrl: 'https://audius.co/artista/brano-aperto',
-        licenseName: 'Audius Open Music License',
-        licenseUrl: 'https://openaudiofoundation.org/open-music-license.pdf',
-        creditLine: '© Artista',
+        sourceName: 'Il podcast',
+        sourceUrl: 'https://podcast.example/ep-1',
+        licenseName: null,
+        licenseUrl: null,
+        creditLine: 'Autore',
       },
     });
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('audio/mpeg');
     const header = response.headers.get(OFFLINE_DOWNLOAD_META_HEADER);
     const meta = JSON.parse(Buffer.from(header ?? '', 'base64').toString('utf8'));
-    expect(meta.source).toBe('audius-download');
-    expect(meta.downloadKey).toBe('audius:trk-1');
+    expect(meta.source).toBe('podcast-download');
+    expect(meta.downloadKey).toBe('podcast:42~ep-1');
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
   });
 

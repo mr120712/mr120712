@@ -24,31 +24,16 @@ vi.mock('@/components/custom/music/music-player', () => ({
 }));
 
 const video = { videoId: 'abcdefghijk', title: 'Artista Uno - Notte Chiara', channelTitle: 'X' };
-const audiusTrack = {
-  provider: 'audius',
-  id: 'a1',
-  qualifiedId: 'audius:a1',
+// Brano Jamendo di prova: la seconda fonte, dopo il catalogo Solco.
+const jamendoTrack = {
+  id: '4242',
   title: 'Notte Chiara',
   artistName: 'Artista Uno',
-  artistHandle: 'artistauno',
-  artistId: 'u1',
-  artistQualifiedId: 'audius:u1',
-  artistUrl: 'https://audius.co/artistauno',
-  trackUrl: 'https://audius.co/artistauno/notte-chiara',
-  artworkUrl: 'https://example.test/a.jpg',
+  albumName: null,
+  artworkUrl: null,
   durationSeconds: 200,
-  genre: null,
-  mood: null,
-  tags: null,
-  releaseDate: null,
-  license: null,
-  licensorName: null,
-  copyrightNotice: null,
-  producerCopyrightNotice: null,
-  attributionRemovalRequested: false,
-  attributionComplete: true,
-  playbackEligible: true,
-  playbackReason: 'ready',
+  pageUrl: 'https://www.jamendo.com/track/4242',
+  licenseUrl: null,
 };
 
 // Brani di prova (non brani reali): servono solo a verificare la scelta della fonte.
@@ -60,47 +45,33 @@ const featuredTrack = {
   durationSeconds: 200,
   artworkUrl: null,
 };
-type SolcoSources = { featured?: unknown[] };
-
-function respond(url: string, audiusTracks: unknown[], solco: SolcoSources = {}) {
-  if (url.includes('source-status')) return { sources: [{ id: 'audius', active: true }] };
-  if (url.includes('/api/music/jamendo')) return { outcome: 'not_configured', tracks: [] };
-  if (url.includes('/api/music/background-sources')) {
-    const featured = solco.featured ?? [];
-    return {
-      featured: { status: featured.length ? 'results' : 'empty', tracks: featured },
-    };
+/** Risposte delle due fonti: catalogo Solco (anche per il controllo ?q=test) e Jamendo. */
+function respond(url: string, featured: unknown[], jamendo: unknown[] = []) {
+  if (url.includes('/api/music/jamendo')) {
+    // Il controllo di disponibilità (?q=test) dice solo se Jamendo è configurato.
+    return jamendo.length
+      ? { outcome: 'results', tracks: url.endsWith('?q=test') ? [] : jamendo }
+      : { outcome: 'not_configured', tracks: [] };
   }
   return {
-    source: 'audius',
-    outcome: audiusTracks.length ? 'results' : 'no_results',
-    tracks: audiusTracks,
-    artists: [],
-    playlists: [],
-    albums: [],
-    videos: [],
-    sourceStatus: {
-      id: 'audius',
-      label: 'Audius',
-      active: true,
-      searchOutcome: 'results',
-      summary: 'ok',
-      prerequisite: 'ok',
-    },
+    featured: { status: featured.length ? 'results' : 'empty', tracks: featured, configured: true },
   };
+}
+
+/** Vero per la ricerca del brano nel catalogo Solco (non per il controllo ?q=test). */
+function isSongSearch(url: string) {
+  return url.includes('/api/music/background-sources') && !url.endsWith('?q=test');
 }
 
 const roots: ReturnType<typeof createRoot>[] = [];
 
-async function mount(audiusTracks: unknown[], searchFails = false, solco: SolcoSources = {}) {
+async function mount(featured: unknown[], searchFails = false, jamendo: unknown[] = []) {
   vi.resetModules();
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
-      if (searchFails && String(url).includes('/api/music/search')) {
-        throw new TypeError('Failed to fetch');
-      }
-      return new Response(JSON.stringify(respond(String(url), audiusTracks, solco)));
+      if (searchFails && isSongSearch(String(url))) throw new TypeError('Failed to fetch');
+      return new Response(JSON.stringify(respond(String(url), featured, jamendo)));
     }),
   );
   const { BackgroundListenButton } = await import(
@@ -140,18 +111,30 @@ afterEach(async () => {
 });
 
 describe('pulsante Ascolta in background', () => {
-  it('avvia lo stesso brano da Audius al posto del video, senza buttare la coda', async () => {
-    const container = await mount([audiusTrack]);
+  it('avvia lo stesso brano da Jamendo al posto del video, senza buttare la coda', async () => {
+    const container = await mount([], false, [jamendoTrack]);
     await click(container);
     expect(mocks.replaceCurrentTrack).toHaveBeenCalledWith(
-      expect.objectContaining({ qualifiedId: 'audius:a1', playbackMode: 'audius' }),
-      '/api/music/audius/tracks/a1/stream',
+      expect.objectContaining({ qualifiedId: 'jamendo:4242', playbackMode: 'jamendo' }),
+      '/api/music/jamendo/4242/stream',
     );
     expect(mocks.playTrack).not.toHaveBeenCalled();
   });
 
-  it('il catalogo in evidenza di Solco viene prima di Audius', async () => {
-    const container = await mount([audiusTrack], false, { featured: [featuredTrack] });
+  it('non chiede mai nulla alla fonte rimossa: solo catalogo Solco e Jamendo', async () => {
+    const container = await mount([featuredTrack], false, [jamendoTrack]);
+    await click(container);
+    const urls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.map(([url]) =>
+      String(url),
+    );
+    expect(urls.length).toBeGreaterThan(0);
+    for (const url of urls) {
+      expect(url).not.toMatch(/audius|source-status|\/api\/music\/search/);
+    }
+  });
+
+  it('il catalogo in evidenza di Solco viene prima di Jamendo', async () => {
+    const container = await mount([featuredTrack], false, [jamendoTrack]);
     await click(container);
     expect(mocks.replaceCurrentTrack).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -163,9 +146,7 @@ describe('pulsante Ascolta in background', () => {
   });
 
   it('un brano in evidenza con un altro artista non viene scambiato per quello del video', async () => {
-    const container = await mount([], false, {
-      featured: [{ ...featuredTrack, artist: 'Altro Nome' }],
-    });
+    const container = await mount([{ ...featuredTrack, artist: 'Altro Nome' }]);
     await click(container);
     expect(mocks.replaceCurrentTrack).not.toHaveBeenCalled();
   });
@@ -181,7 +162,7 @@ describe('pulsante Ascolta in background', () => {
   });
 
   it('una ricerca fallita invita a riprovare, senza dire che il brano non esiste', async () => {
-    const container = await mount([audiusTrack], true);
+    const container = await mount([featuredTrack], true);
     await click(container);
     expect(mocks.playTrack).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledTimes(1);
@@ -191,7 +172,7 @@ describe('pulsante Ascolta in background', () => {
   });
 
   it('se intanto il video è cambiato, non avvia nulla e non dice nulla', async () => {
-    const container = await mount([audiusTrack]);
+    const container = await mount([featuredTrack]);
     mocks.current = 'youtube:zzzzzzzzzzz';
     await click(container);
     expect(mocks.playTrack).not.toHaveBeenCalled();
@@ -202,7 +183,7 @@ describe('pulsante Ascolta in background', () => {
 
   it('se la versione audio non parte, niente «In background»: lo dice e rimanda al player', async () => {
     mocks.replaceCurrentTrack.mockResolvedValue(false);
-    const container = await mount([audiusTrack]);
+    const container = await mount([featuredTrack]);
     await click(container);
     expect(mocks.replaceCurrentTrack).toHaveBeenCalledTimes(1);
     expect(mocks.success).not.toHaveBeenCalled();
@@ -214,9 +195,48 @@ describe('pulsante Ascolta in background', () => {
 
   it('se la versione audio parte, conferma l’ascolto in background', async () => {
     mocks.replaceCurrentTrack.mockResolvedValue(true);
-    const container = await mount([audiusTrack]);
+    const container = await mount([featuredTrack]);
     await click(container);
-    expect(mocks.success).toHaveBeenCalledWith('In background: Notte Chiara · Audius');
+    expect(mocks.success).toHaveBeenCalledWith('In background: Notte Chiara · In evidenza');
+  });
+
+  it('si mostra con il catalogo Solco O con Jamendo configurati; con nessuno dei due resta nascosto', async () => {
+    const cases = [
+      { featured: true, jamendo: false, shown: true },
+      { featured: false, jamendo: true, shown: true },
+      { featured: false, jamendo: false, shown: false },
+    ];
+    for (const { featured, jamendo, shown } of cases) {
+      vi.resetModules();
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) =>
+          String(url).includes('/api/music/jamendo')
+            ? new Response(
+                JSON.stringify({ outcome: jamendo ? 'no_results' : 'not_configured', tracks: [] }),
+              )
+            : new Response(
+                JSON.stringify({
+                  featured: { status: 'unavailable', tracks: [], configured: featured },
+                }),
+              ),
+        ),
+      );
+      const { BackgroundListenButton } = await import(
+        '@/components/custom/music/background-listen-button'
+      );
+      const container = document.createElement('div');
+      const root = createRoot(container);
+      roots.push(root);
+      await act(async () => root.render(<BackgroundListenButton video={video} />));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(
+        container.querySelector('button') !== null,
+        JSON.stringify({ featured, jamendo }),
+      ).toBe(shown);
+    }
   });
 
   it('un controllo fallito si ripete quando torna la rete, senza rimontare il pulsante', async () => {
@@ -225,8 +245,10 @@ describe('pulsante Ascolta in background', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
-        if (failing && String(url).includes('source-status')) throw new TypeError('offline');
-        return new Response(JSON.stringify(respond(String(url), [audiusTrack])));
+        if (failing && String(url).includes('/api/music/background-sources')) {
+          throw new TypeError('offline');
+        }
+        return new Response(JSON.stringify(respond(String(url), [featuredTrack])));
       }),
     );
     const { BackgroundListenButton } = await import(
@@ -255,8 +277,10 @@ describe('pulsante Ascolta in background', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
-        if (failing && String(url).includes('source-status')) throw new TypeError('offline');
-        return new Response(JSON.stringify(respond(String(url), [audiusTrack])));
+        if (failing && String(url).includes('/api/music/background-sources')) {
+          throw new TypeError('offline');
+        }
+        return new Response(JSON.stringify(respond(String(url), [featuredTrack])));
       }),
     );
     const { BackgroundListenButton } = await import(

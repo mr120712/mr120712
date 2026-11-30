@@ -45,7 +45,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { shareId } = await params;
   const valid = isShareId(shareId);
-  // The preview image is drawn by ./anteprima.jpg/route.tsx (name, first name, Audius covers).
+  // The preview image is drawn by ./anteprima.jpg/route.tsx (name, first name).
   const image = valid ? sharedPlaylistImagePath(shareId) : null;
   // og:url: il percorso canonico della playlist (metadataBase lo rende assoluto), lo stesso
   // dell'anteprima in modalità attacco (uam-preview.ts).

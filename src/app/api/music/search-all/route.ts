@@ -1,6 +1,6 @@
 // @polsia:user-owned — GET /api/music/search-all: ricerca unificata. Una query interroga in
-// parallelo Audius (sempre), YouTube (SOLO all'invio esplicito, youtubeConsent=accepted, per non
-// bruciare la quota mentre si digita), radio e podcast, ognuna con il suo tempo massimo e il suo
+// parallelo YouTube (SOLO all'invio esplicito, youtubeConsent=accepted, per non bruciare la quota
+// mentre si digita), radio e podcast, ognuna con il suo tempo massimo e il suo
 // stato, così una fonte lenta o in errore non blocca le altre. Riusa le funzioni di ricerca già
 // esistenti (incluso il budget YouTube con l'avviso quando la quota è finita): qui nulla cambia i
 // loro limiti. Restituisce un elenco unico ordinato e deduplicato più le sezioni per fonte.
@@ -19,20 +19,10 @@ import {
   RadioStationSchema,
 } from '@/lib/contracts/library';
 import {
-  type AudiusAlbumSearchResult,
-  AudiusAlbumSearchSchema,
-  type AudiusArtistSearchResult,
-  AudiusArtistSearchSchema,
-  type AudiusPlaylistSearchResult,
-  AudiusPlaylistSearchSchema,
-  type AudiusTrackSearchResult,
-  AudiusTrackSearchSchema,
   type YouTubeVideoSearchResult,
   YouTubeVideoSearchResultSchema,
 } from '@/lib/contracts/music';
 import {
-  UNIFIED_AUDIUS_LIST_LIMIT,
-  UNIFIED_AUDIUS_TRACK_LIMIT,
   UNIFIED_FEATURED_LIMIT,
   UNIFIED_FEATURED_PARAM,
   UNIFIED_PODCAST_LIMIT,
@@ -48,12 +38,11 @@ import { listStations } from '@/lib/music/radio-browser.server';
 import { rankUnifiedResults } from '@/lib/music/unified-search';
 
 export const dynamic = 'force-dynamic';
-/** Oltre il tempo massimo della fonte più lenta (Audius 12 s) più il controllo del limite. */
+/** Oltre il tempo massimo della fonte più lenta (YouTube 10 s) più il controllo del limite. */
 export const maxDuration = 20;
 
 /** Tempo massimo per fonte: oltre, la sezione è "unavailable" e le altre proseguono. */
 const SOURCE_TIMEOUT_MS = {
-  audius: 12_000,
   youtube: 10_000,
   radio: 9_000,
   podcasts: 6_500,
@@ -66,13 +55,6 @@ const RADIO_FETCH_LIMIT = 12;
 
 const privateHeaders = { 'Cache-Control': 'private, no-store, no-cache, must-revalidate' };
 
-type AudiusSection = {
-  status: UnifiedSourceStatus;
-  tracks: AudiusTrackSearchResult[];
-  artists: AudiusArtistSearchResult[];
-  playlists: AudiusPlaylistSearchResult[];
-  albums: AudiusAlbumSearchResult[];
-};
 type YouTubeSection = {
   status: UnifiedSourceStatus;
   videos: YouTubeVideoSearchResult[];
@@ -106,36 +88,6 @@ function sectionStatus(outcome: string, count: number): UnifiedSourceStatus {
   if (outcome === 'unavailable' || outcome === 'inactive') return 'unavailable';
   return count > 0 ? 'results' : 'empty';
 }
-
-async function audiusSection(query: string): Promise<AudiusSection> {
-  const result = await searchMusic('audius', query);
-  const tracks = validItems(AudiusTrackSearchSchema, result.tracks).slice(
-    0,
-    UNIFIED_AUDIUS_LIST_LIMIT,
-  );
-  const artists = validItems(AudiusArtistSearchSchema, result.artists).slice(
-    0,
-    UNIFIED_AUDIUS_LIST_LIMIT,
-  );
-  const playlists = validItems(AudiusPlaylistSearchSchema, result.playlists).slice(
-    0,
-    UNIFIED_AUDIUS_LIST_LIMIT,
-  );
-  const albums = validItems(AudiusAlbumSearchSchema, result.albums).slice(
-    0,
-    UNIFIED_AUDIUS_LIST_LIMIT,
-  );
-  const count = tracks.length + artists.length + playlists.length + albums.length;
-  return { status: sectionStatus(result.outcome, count), tracks, artists, playlists, albums };
-}
-
-const AUDIUS_UNAVAILABLE: AudiusSection = {
-  status: 'unavailable',
-  tracks: [],
-  artists: [],
-  playlists: [],
-  albums: [],
-};
 
 async function youtubeSection(query: string, identity: string | null): Promise<YouTubeSection> {
   const result = await searchMusic('youtube', query, { youtubeIdentity: identity });
@@ -178,7 +130,7 @@ const FEATURED_UNAVAILABLE: FeaturedSection = { status: 'unavailable', tracks: [
  * Cache HTTP:
  * - con YouTube (dati per identità: quota personale/di connessione e avviso) mai in cache, così non
  *   si serve ad altri un "unavailable" YouTube né l'avviso di un altro ascoltatore;
- * - senza YouTube (Audius + radio + podcast, dati pubblici uguali per tutti) breve cache condivisa
+ * - senza YouTube (radio + podcast, dati pubblici uguali per tutti) breve cache condivisa
  *   secondo le regole delle route di catalogo; niente cache se non c'è nulla da mostrare;
  * - con brani in evidenza nella risposta al massimo 1 minuto in cache condivisa (niente cache nel
  *   browser né stale-while-revalidate): un diritto revocato in diritti.json sparisce dalla ricerca
@@ -224,8 +176,7 @@ export async function GET(request: Request) {
     }
   }
 
-  const [audius, youtube, radio, podcasts, featured] = await Promise.all([
-    withDeadline(() => audiusSection(query), SOURCE_TIMEOUT_MS.audius, AUDIUS_UNAVAILABLE),
+  const [youtube, radio, podcasts, featured] = await Promise.all([
     youtubeRequested
       ? withDeadline(
           () => youtubeSection(query, identity),
@@ -243,7 +194,6 @@ export async function GET(request: Request) {
   const results = rankUnifiedResults({
     query,
     featuredTracks: featured?.tracks ?? [],
-    audiusTracks: audius.tracks.slice(0, UNIFIED_AUDIUS_TRACK_LIMIT),
     youtubeVideos: youtube.videos,
     stations: radio.stations,
     podcasts: podcasts.podcasts,
@@ -254,13 +204,6 @@ export async function GET(request: Request) {
     youtubeRequested,
     results,
     sources: {
-      audius: {
-        status: audius.status,
-        tracks: audius.tracks,
-        artists: audius.artists,
-        playlists: audius.playlists,
-        albums: audius.albums,
-      },
       youtube: { status: youtube.status, videos: youtube.videos },
       radio: { status: radio.status, stations: radio.stations },
       podcasts: { status: podcasts.status, podcasts: podcasts.podcasts },
@@ -273,7 +216,7 @@ export async function GET(request: Request) {
   // tutti, come la Home); YouTube (per identità) forza no-store.
   const cacheControl = unifiedCacheControl(
     youtubeRequested,
-    [audius.status, radio.status, podcasts.status, ...(featured ? [featured.status] : [])],
+    [radio.status, podcasts.status, ...(featured ? [featured.status] : [])],
     featured?.status === 'results',
   );
   return NextResponse.json(body, { headers: { 'Cache-Control': cacheControl } });

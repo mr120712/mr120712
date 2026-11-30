@@ -423,7 +423,7 @@ body.has-music-player.has-video-dock {
   );
 }
 
-/* The "video stopped, continue with Audius" notice makes the dock taller: keep the end of the
+/* The "video stopped, continue in background" notice makes the dock taller: keep the end of the
    page reachable above it while the notice is shown. */
 body.has-music-player.has-video-dock:has([data-background-switch-notice]) {
   padding-bottom: calc(

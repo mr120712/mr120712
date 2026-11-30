@@ -1,5 +1,5 @@
-// @polsia:user-owned — conta e limita gli ascolti degli account free: 40 al mese per Audius e
-// podcast, e un conteggio a parte di 30 avvii al mese per i brani in evidenza della Home.
+// @polsia:user-owned — conta e limita gli ascolti degli account free: 40 al mese per il
+// catalogo (podcast), e un conteggio a parte di 30 avvii al mese per i brani in evidenza della Home.
 import 'server-only';
 import type { Prisma } from '@prisma/client';
 import {
@@ -39,7 +39,7 @@ export class PlayQuotaUnavailableError extends Error {
   }
 }
 
-/** Ascolti del mese del catalogo (Audius, podcast): le righe non esenti. */
+/** Ascolti del mese del catalogo (podcast): le righe non esenti. */
 function countMonthlyPlays(db: MusicPlayClient, userId: string, now: Date) {
   // YouTube and radio rows recorded before their exemption never count either; `upload:` rows are
   // the featured tracks, which have their own count (countMonthlyFeaturedPlays).

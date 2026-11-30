@@ -1,5 +1,5 @@
 // @polsia:user-owned — contratto del «Bot Solco» (POST /api/bot/command): l'utente invia una
-// ricerca, il bot risponde con brani Creative Commons / radio / podcast riproducibili nel player
+// ricerca, il bot risponde con radio / podcast riproducibili nel player
 // (riusa UnifiedResultSchema) e con lo stato della quota mensile (30 ricerche per gli account free).
 import { z } from 'zod';
 import { UnifiedResultSchema } from '@/lib/contracts/unified-search';

@@ -1,8 +1,8 @@
 // @polsia:user-owned — velocità di riproduzione "slowed / sped up", lato client, per dispositivo.
 //
 // La peculiarità del sito: rallentare o accelerare un brano cambiando ANCHE il tono (preservesPitch
-// = false), l'estetica "slowed + reverb" / "sped up / nightcore". Vale per gli stream HTML5 (Audius,
-// album Solco, radio, podcast, Jamendo, upload). Su YouTube l'iframe accetta solo velocità discrete
+// = false), l'estetica "slowed + reverb" / "sped up / nightcore". Vale per gli stream HTML5 (brani in evidenza,
+// radio, podcast, Jamendo, upload). Su YouTube l'iframe accetta solo velocità discrete
 // e mantiene il tono, quindi lì l'effetto è solo di tempo (vedi nearestYouTubeRate).
 //
 // Salvata in localStorage; ogni scheda/componente si aggiorna tramite un evento di finestra. Stessa

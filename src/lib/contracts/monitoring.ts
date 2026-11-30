@@ -10,7 +10,6 @@ export const MONITOR_CHECK_IDS = [
   'google_signin',
   'youtube_quota',
   'youtube_search',
-  'audius',
   'radio',
   'podcasts',
   'jamendo',

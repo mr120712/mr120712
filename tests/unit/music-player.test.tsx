@@ -14,37 +14,40 @@ import {
 } from '@/components/custom/music/music-player';
 
 const firstTrack: MusicPlayerTrack = {
-  qualifiedId: 'audius:track-1',
-  albumId: 'album-1',
+  qualifiedId: 'jamendo:101',
   title: 'Primo brano',
   artistName: 'Artista Uno',
-  artistUrl: 'https://audius.co/artist/one',
-  artworkUrl: 'https://audius.co/images/cover.jpg',
-  sourceLabel: 'Solco · Audius',
-  sourceUrl: 'https://audius.co/artist/one',
+  artworkUrl: 'https://covers.example/cover.jpg',
+  sourceLabel: 'Jamendo',
+  sourceUrl: 'https://www.jamendo.com/track/101',
   durationSeconds: 80,
-  playbackMode: 'solco',
+  playbackMode: 'jamendo',
 };
 const secondTrack: MusicPlayerTrack = {
-  qualifiedId: 'audius:track-2',
-  albumId: 'album-1',
+  qualifiedId: 'jamendo:102',
   title: 'Secondo brano',
   artistName: 'Artista Due',
-  artistUrl: 'https://audius.co/artist/two',
-  sourceLabel: 'Solco · Audius',
-  sourceUrl: 'https://audius.co/artist/two',
+  sourceLabel: 'Jamendo',
+  sourceUrl: 'https://www.jamendo.com/track/102',
   durationSeconds: 100,
-  playbackMode: 'solco',
+  playbackMode: 'jamendo',
 };
-const publicTrack: MusicPlayerTrack = {
+// Brani salvati in passato da una fonte che Solco non offre più (cronologia, code, raccolte):
+// un brano singolo e un brano d'album, con i link che avevano allora.
+const removedTrack: MusicPlayerTrack = {
   qualifiedId: 'audius:public-track',
   title: 'Brano pubblico',
   artistName: 'Artista pubblico',
-  artistUrl: 'https://audius.co/artista-pubblico',
   artworkUrl: 'https://audius.co/images/public-cover.jpg',
   sourceLabel: 'Solco · Audius',
   sourceUrl: 'https://audius.co/artista-pubblico/brano-pubblico',
   playbackMode: 'audius',
+};
+const removedAlbumTrack: MusicPlayerTrack = {
+  ...removedTrack,
+  qualifiedId: 'audius:track-1',
+  albumId: 'album-1',
+  playbackMode: 'solco',
 };
 const mountedRoots: Array<ReturnType<typeof createRoot>> = [];
 
@@ -55,7 +58,7 @@ function Probe() {
       <button
         type="button"
         onClick={() =>
-          void player.playTrack(firstTrack, '/api/music/albums/album-1/tracks/track-1/stream', [
+          void player.playTrack(firstTrack, '/api/music/jamendo/101/stream', [
             firstTrack,
             secondTrack,
           ])
@@ -65,25 +68,47 @@ function Probe() {
       </button>
       <button
         type="button"
-        onClick={() =>
-          void player.playTrack(
-            { ...firstTrack, albumId: null, playbackMode: undefined },
-            '/api/music/audius/tracks/track-1/stream',
-          )
-        }
+        onClick={() => void player.playTrack(firstTrack, '/api/music/jamendo/999/stream')}
       >
-        Prova brano senza album
+        Prova percorso diverso
       </button>
       <button
         type="button"
         onClick={() =>
-          void player.playTrack(publicTrack, '/api/music/audius/tracks/public-track/stream', [
-            publicTrack,
+          void player.playTrack(removedTrack, '/api/music/audius/tracks/public-track/stream', [
+            removedTrack,
           ])
         }
       >
-        Avvia brano pubblico
+        Avvia brano rimosso
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          void player.playTrack(
+            removedAlbumTrack,
+            '/api/music/albums/album-1/tracks/track-1/stream',
+            [removedAlbumTrack],
+          )
+        }
+      >
+        Avvia brano d’album rimosso
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          void player.playTrack(firstTrack, '/api/music/jamendo/101/stream', [
+            removedTrack,
+            firstTrack,
+            removedAlbumTrack,
+            secondTrack,
+          ])
+        }
+      >
+        Avvia coda mista
+      </button>
+      <output data-testid="error">{player.errorMessage}</output>
+      <output data-testid="queue">{player.queue.map((item) => item.qualifiedId).join(',')}</output>
     </>
   );
 }
@@ -103,8 +128,28 @@ async function mount() {
   return container;
 }
 
+function probeButton(container: HTMLElement, label: string) {
+  const found = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.textContent === label,
+  );
+  if (!found) throw new Error(`Pulsante «${label}» non trovato.`);
+  return found;
+}
+
+let fetchMock: ReturnType<typeof vi.fn>;
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** Le richieste fatte con fetch, senza la lettura dell'accesso che il player fa da solo. */
+const fetchedPaths = () =>
+  fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url !== '/api/music/access');
+
 beforeEach(() => {
   mocks.apiFetch.mockReset().mockResolvedValue({ allowed: true });
+  fetchMock = vi.fn(async (url: string) =>
+    String(url) === '/api/music/access'
+      ? Response.json({ premium: false, signedIn: true, playsUsed: 1, playsLimit: 40 })
+      : Response.json({ allowed: true, used: 1, limit: 40 }),
+  );
+  vi.stubGlobal('fetch', fetchMock);
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
@@ -116,49 +161,20 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-describe('player Solco Pro', () => {
-  it('riproduce un brano Audius confermato senza album o abbonamento Pro', async () => {
+describe('player condiviso', () => {
+  it('espone la coda, i controlli avanti/indietro e il seek, senza verifiche per brano', async () => {
     const container = await mount();
-    const start = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === 'Avvia brano pubblico',
-    );
-    if (!start) throw new Error('Pulsante del brano pubblico non trovato.');
-
     await act(async () => {
-      start.click();
-      await Promise.resolve();
+      probeButton(container, 'Avvia coda').click();
+      await flush();
     });
-
-    expect(mocks.apiFetch.mock.calls[0]?.[0]).toBe(
-      '/api/music/audius/tracks/public-track/playback',
-    );
-    expect(container.querySelector('audio')?.getAttribute('src')).toBe(
-      '/api/music/audius/tracks/public-track/stream',
-    );
-    expect(container.textContent).toContain('Brano pubblico');
-    expect(container.textContent).toContain('Artista pubblico');
-    expect(container.textContent).not.toContain('Solco Pro');
-  });
-
-  it('verifica ogni traccia, espone la coda, i controlli avanti/indietro e il seek', async () => {
-    const container = await mount();
-    const start = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === 'Avvia coda',
-    );
-    if (!start) throw new Error('Pulsante di prova non trovato.');
-    await act(async () => {
-      start.click();
-      await Promise.resolve();
-    });
-    expect(mocks.apiFetch.mock.calls[0]?.[0]).toBe(
-      '/api/music/albums/album-1/tracks/track-1/playback',
-    );
     expect(container.textContent).toContain('Primo brano');
-    expect(container.textContent).toContain('Solco · Audius');
+    expect(container.textContent).toContain('Jamendo');
     expect(container.textContent).toContain('Coda · 2 brani');
     const queue = container.querySelector('details ol');
     expect(queue?.textContent).toContain('Artista Uno');
-    expect(queue?.querySelector('a')?.getAttribute('href')).toBe(firstTrack.artistUrl);
+    // Nessun link a profili esterni nella coda.
+    expect(queue?.querySelector('a')).toBeNull();
     expect(queue?.querySelector('[class*="queueArtwork"] img')?.getAttribute('src')).toBe(
       firstTrack.artworkUrl,
     );
@@ -172,7 +188,7 @@ describe('player Solco Pro', () => {
       pause.click();
     });
     expect(container.querySelector('audio')?.getAttribute('src')).toContain(
-      '/api/music/albums/album-1/tracks/track-1/stream',
+      '/api/music/jamendo/101/stream',
     );
     const resume = container.querySelector<HTMLButtonElement>(
       'button[aria-label="Riproduci Primo brano"]',
@@ -180,11 +196,8 @@ describe('player Solco Pro', () => {
     if (!resume) throw new Error('Controllo riproduzione non trovato.');
     await act(async () => {
       resume.click();
-      await Promise.resolve();
+      await flush();
     });
-    expect(mocks.apiFetch.mock.calls[1]?.[0]).toBe(
-      '/api/music/albums/album-1/tracks/track-1/playback',
-    );
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2);
 
     const next = container.querySelector<HTMLButtonElement>(
@@ -193,12 +206,12 @@ describe('player Solco Pro', () => {
     if (!next) throw new Error('Controllo successivo non trovato.');
     await act(async () => {
       next.click();
-      await Promise.resolve();
+      await flush();
     });
-    expect(mocks.apiFetch.mock.calls[2]?.[0]).toBe(
-      '/api/music/albums/album-1/tracks/track-2/playback',
-    );
     expect(container.textContent).toContain('Secondo brano');
+    expect(container.querySelector('audio')?.getAttribute('src')).toContain(
+      '/api/music/jamendo/102/stream',
+    );
 
     const previous = container.querySelector<HTMLButtonElement>(
       'button[aria-label="Brano precedente"]',
@@ -206,10 +219,15 @@ describe('player Solco Pro', () => {
     if (!previous) throw new Error('Controllo precedente non trovato.');
     await act(async () => {
       previous.click();
-      await Promise.resolve();
+      await flush();
     });
-    expect(mocks.apiFetch.mock.calls[3]?.[0]).toBe(
-      '/api/music/albums/album-1/tracks/track-1/playback',
+    expect(container.querySelector('audio')?.getAttribute('src')).toContain(
+      '/api/music/jamendo/101/stream',
+    );
+    // Nessuna verifica dei diritti per brano (GET …/playback): non esiste più una fonte che la usa.
+    expect(mocks.apiFetch).not.toHaveBeenCalledWith(
+      expect.stringContaining('/playback'),
+      expect.anything(),
     );
 
     let currentTime = 0;
@@ -225,6 +243,7 @@ describe('player Solco Pro', () => {
     });
     const seek = container.querySelector<HTMLInputElement>('input[type="range"]');
     if (!seek) throw new Error('Controllo di avanzamento non trovato.');
+    expect(seek.getAttribute('aria-label')).toBe('Avanzamento brano');
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(seek, '31');
       seek.dispatchEvent(new Event('input', { bubbles: true }));
@@ -232,176 +251,64 @@ describe('player Solco Pro', () => {
     expect(audio.currentTime).toBe(31);
   });
 
-  it('non accetta un percorso di playback diverso dallo stream Audius', async () => {
+  it('non accetta un percorso diverso dallo stream del brano', async () => {
     const container = await mount();
-    const button = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
-      (item) => item.textContent === 'Prova brano senza album',
-    );
-    if (!button) throw new Error('Controllo di prova senza album non trovato.');
     await act(async () => {
-      button.click();
+      probeButton(container, 'Prova percorso diverso').click();
     });
     expect(mocks.apiFetch).not.toHaveBeenCalled();
+    expect(fetchedPaths()).toEqual([]);
     expect(container.querySelector('audio')?.getAttribute('src')).toBeNull();
   });
 
-  it('arresta l’audio e mostra il motivo esatto quando Audius nega lo stream', async () => {
-    mocks.apiFetch.mockRejectedValueOnce(
-      new Error('preflight rejected', {
-        cause: { allowed: false, reason: 'not_streamable' },
-      }),
-    );
+  it('un brano di una fonte rimossa non parte: messaggio in italiano, nessuna richiesta, nessun audio', async () => {
     const container = await mount();
-    const start = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === 'Avvia coda',
-    );
-    if (!start) throw new Error('Pulsante di prova non trovato.');
-    await act(async () => {
-      start.click();
-      await Promise.resolve();
-    });
-    expect(container.textContent).toContain('Audius non autorizza lo streaming di questo brano.');
+    for (const label of ['Avvia brano rimosso', 'Avvia brano d’album rimosso']) {
+      await act(async () => {
+        probeButton(container, label).click();
+        await Promise.resolve();
+      });
+      expect(container.querySelector('[data-testid="error"]')?.textContent, label).toBe(
+        'Questo brano non è più disponibile su Solco.',
+      );
+      for (const audio of container.querySelectorAll('audio')) {
+        expect(audio.getAttribute('src'), label).toBeNull();
+      }
+    }
+    // Né permesso, né verifica, né stream: la fonte rimossa non viene mai contattata.
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+    expect(fetchedPaths()).toEqual([]);
     expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
-    expect(container.querySelector('audio')?.getAttribute('src')).toBeNull();
+    expect(container.querySelector('aside[aria-label="Player musicale Solco"]')).toBeNull();
   });
 
-  it('non avvia audio se Audius non è configurata', async () => {
-    mocks.apiFetch.mockRejectedValueOnce(
-      new Error('source inactive', {
-        cause: { reason: 'source_inactive' },
-      }),
-    );
+  it('una coda con brani di una fonte rimossa li lascia fuori e suona gli altri', async () => {
     const container = await mount();
-    const start = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === 'Avvia brano pubblico',
-    );
-    if (!start) throw new Error('Pulsante del brano pubblico non trovato.');
-
     await act(async () => {
-      start.click();
+      probeButton(container, 'Avvia coda mista').click();
       await Promise.resolve();
     });
-
-    expect(container.textContent).toContain(
-      'Audius non è configurata o non è disponibile. Nessun audio è stato riprodotto.',
+    expect(container.querySelector('[data-testid="queue"]')?.textContent).toBe(
+      'jamendo:101,jamendo:102',
     );
-    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
-    expect(container.querySelector('audio')?.getAttribute('src')).toBeNull();
+    expect(container.textContent).toContain('Coda · 2 brani');
+    expect(container.querySelector('audio')?.getAttribute('src')).toContain(
+      '/api/music/jamendo/101/stream',
+    );
+    for (const [url] of [...fetchMock.mock.calls, ...mocks.apiFetch.mock.calls]) {
+      expect(String(url)).not.toMatch(/audius|albums/);
+    }
   });
 
-  it('mostra il tempo di attesa restituito da Audius senza avviare audio', async () => {
-    mocks.apiFetch.mockRejectedValueOnce(
-      new Error('rate limited', {
-        cause: { reason: 'rate_limited', retryAfterSeconds: 19 },
-      }),
-    );
+  it('il mini player non ha più il pulsante Autoplay continuo', async () => {
     const container = await mount();
-    const start = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === 'Avvia coda',
-    );
-    if (!start) throw new Error('Pulsante di prova non trovato.');
     await act(async () => {
-      start.click();
+      probeButton(container, 'Avvia coda').click();
       await Promise.resolve();
     });
-    expect(container.textContent).toContain(
-      'Audius ha limitato le richieste. Riprova tra 19 secondi.',
-    );
-    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
-    expect(container.querySelector('audio')?.getAttribute('src')).toBeNull();
-  });
-
-  it.each([
-    [
-      'account non Pro',
-      'pro_required',
-      'L’ascolto integrale richiede un abbonamento Solco Pro attivo.',
-    ],
-    [
-      'diritti non verificati',
-      'rights_unverified',
-      'Questo brano non è disponibile: fonte o diritti di streaming non sono verificati.',
-    ],
-  ])('blocca il player per %s senza avviare byte audio', async (_label, reason, message) => {
-    mocks.apiFetch.mockRejectedValueOnce(new Error('access denied', { cause: { reason } }));
-    const container = await mount();
-    const start = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === 'Avvia coda',
-    );
-    if (!start) throw new Error('Pulsante di prova non trovato.');
-    await act(async () => {
-      start.click();
-      await Promise.resolve();
-    });
-    expect(container.textContent).toContain(message);
-    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
-    expect(container.querySelector('audio')?.getAttribute('src')).toBeNull();
-  });
-
-  it('rivalida l’accesso quando si riprende un brano in pausa', async () => {
-    const container = await mount();
-    const start = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === 'Avvia coda',
-    );
-    if (!start) throw new Error('Pulsante di prova non trovato.');
-    await act(async () => {
-      start.click();
-      await Promise.resolve();
-    });
-    const pause = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Metti in pausa Primo brano"]',
-    );
-    if (!pause) throw new Error('Controllo pausa non trovato.');
-    await act(async () => {
-      pause.click();
-    });
-    mocks.apiFetch.mockRejectedValueOnce(
-      new Error('access denied', { cause: { reason: 'pro_required' } }),
-    );
-    const resume = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Riproduci Primo brano"]',
-    );
-    if (!resume) throw new Error('Controllo ripresa non trovato.');
-    const play = vi.mocked(HTMLMediaElement.prototype.play);
-    await act(async () => {
-      resume.click();
-      // play() runs inside the tap, before the access check answers (iOS drops a later play()).
-      expect(play).toHaveBeenCalledTimes(2);
-      await Promise.resolve();
-    });
-    expect(mocks.apiFetch).toHaveBeenCalledTimes(2);
-    expect(container.textContent).toContain(
-      'L’ascolto integrale richiede un abbonamento Solco Pro attivo.',
-    );
-    expect(container.querySelector('audio')?.getAttribute('src')).toBeNull();
-  });
-
-  it('il mini player ha il pulsante Autoplay continuo, che si accende e si salva', async () => {
-    window.localStorage.removeItem('solco:autoplay');
-    const container = await mount();
-    const start = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === 'Avvia brano pubblico',
-    );
-    if (!start) throw new Error('Pulsante del brano pubblico non trovato.');
-    await act(async () => {
-      start.click();
-      await Promise.resolve();
-    });
-
     const mini = container.querySelector('aside[aria-label="Player musicale Solco"]');
     if (!mini) throw new Error('Mini player non trovato.');
-    const autoplay = mini.querySelector<HTMLButtonElement>(
-      'button[aria-label^="Autoplay continuo"]',
-    );
-    if (!autoplay) throw new Error('Pulsante Autoplay nel mini player non trovato.');
-    expect(autoplay.getAttribute('aria-pressed')).toBe('false');
-
-    await act(async () => {
-      autoplay.click();
-      await Promise.resolve();
-    });
-    expect(window.localStorage.getItem('solco:autoplay')).toBe('1');
-    expect(autoplay.getAttribute('aria-pressed')).toBe('true');
-    window.localStorage.removeItem('solco:autoplay');
+    expect(mini.querySelector('button[aria-label^="Autoplay continuo"]')).toBeNull();
+    expect(container.textContent).not.toContain('Autoplay continuo');
   });
 });

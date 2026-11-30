@@ -2,7 +2,7 @@
 //
 // YouTube non consente di nascondere il suo player lasciando l'audio (niente "solo audio", niente
 // background). Quindi:
-// 1. si cerca lo stesso brano in una versione SOLO AUDIO lecita (Audius o Jamendo, lo stesso flusso
+// 1. si cerca lo stesso brano in una versione SOLO AUDIO lecita (catalogo Solco o Jamendo, lo stesso flusso
 //    di "Ascolta in background"): se c'è, prende il posto del video nella coda e il video sparisce;
 // 2. se non c'è, il video viene rimosso e la sua musica si ferma: si passa al brano successivo
 //    della coda, oppure il player si chiude.

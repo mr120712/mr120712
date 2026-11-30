@@ -112,24 +112,37 @@ const searchAll = {
   youtubeRequested: false,
   results: [{ kind: 'radio', key: 'radio:radio1', score: 70, station }],
   sources: {
-    audius: { status: 'empty', tracks: [], artists: [], playlists: [], albums: [] },
     youtube: { status: 'skipped', videos: [] },
     radio: { status: 'results', stations: [station] },
     podcasts: { status: 'empty', podcasts: [] },
   },
 };
 
-const covers = [1, 2, 3, 4].map((index) => `https://audius.co/images/cover-${index}.jpg`);
-const audiusItem = {
+const covers = [1, 2, 3, 4].map((index) => `https://covers.example/images/cover-${index}.jpg`);
+/** Brano importato (artista + titolo): si cerca su YouTube quando lo si ascolta. */
+const SONG_ID = 'a'.repeat(32);
+const songItem = {
   id: 'item-1',
-  source: 'audius' as const,
-  sourceId: 'trk-1',
+  source: 'song' as const,
+  sourceId: SONG_ID,
   title: 'Notte stellata',
-  creatorName: 'Artista Audius',
-  artworkUrl: 'https://audius.co/images/cover-1.jpg',
-  sourceUrl: 'https://audius.co/artista/notte-stellata',
-  artistUrl: 'https://audius.co/artista',
+  creatorName: 'Artista Importato',
+  artworkUrl: null,
+  sourceUrl: null,
+  artistUrl: null,
   durationSeconds: 180,
+};
+/** Salvato in passato da una fonte rimossa: come lo restituisce oggi il server (senza link). */
+const removedItem = {
+  id: 'item-3',
+  source: 'audius' as const,
+  sourceId: 'trk-old',
+  title: 'Notte antica',
+  creatorName: 'Artista di allora',
+  artworkUrl: null,
+  sourceUrl: null,
+  artistUrl: null,
+  durationSeconds: 200,
 };
 const youtubeItem = {
   id: 'item-2',
@@ -165,7 +178,7 @@ const library: LibrarySearchResponse = {
   ],
   tracks: [
     {
-      ...audiusItem,
+      ...songItem,
       collectionId: 'pl-2',
       collectionName: 'Notte in città',
       collectionKind: 'playlist',
@@ -205,7 +218,7 @@ const libraryCollections = {
       name: 'Notte in città',
       kind: 'playlist',
       createdAt: '2026-11-03T00:00:00.000Z',
-      items: [{ ...audiusItem, createdAt: '2026-11-04T00:00:00.000Z', expiresAt: null }],
+      items: [{ ...songItem, createdAt: '2026-11-04T00:00:00.000Z', expiresAt: null }],
     },
   ],
 };
@@ -483,7 +496,7 @@ describe('Cerca: contenuto della sezione «Le tue playlist»', () => {
 
     expect(rows[0]?.textContent).toContain('Notte stellata');
     expect(rows[0]?.textContent).toContain(
-      'Artista Audius · in Notte in città e in un’altra raccolta',
+      'Artista Importato · in Notte in città e in un’altra raccolta',
     );
     expect(rows[0]?.querySelector('[data-source="mine"]')?.textContent).toBe('La tua playlist');
     expect(rows[0]?.querySelector('a')?.getAttribute('href')).toBe('/library?playlist=pl-2');
@@ -493,32 +506,38 @@ describe('Cerca: contenuto della sezione «Le tue playlist»', () => {
     expect(rows[1]?.querySelector('a')?.getAttribute('href')).toBe('/library?playlist=fav-1');
   });
 
-  it('un brano Audius porta la nota di licenza OML come nella Libreria; un video YouTube no', async () => {
+  it('un elemento di una fonte rimossa resta in elenco, senza riproduzione né note di licenza', async () => {
+    serve((url) =>
+      url.startsWith('/api/music/library/search')
+        ? {
+            ...library,
+            tracks: [
+              ...library.tracks,
+              {
+                ...removedItem,
+                collectionId: 'pl-2',
+                collectionName: 'Notte in città',
+                collectionKind: 'playlist',
+                otherCollectionCount: 0,
+              },
+            ],
+          }
+        : defaultHandler(url),
+    );
     const { container } = await render(<UnifiedSearchResults initialQuery="notte" />);
-    const [audius, youtube] = [
+    const rows = [
       ...(librarySection(container)?.querySelectorAll<HTMLElement>('li[data-kind="library"]') ??
         []),
     ];
-    const notice = audius?.querySelector('small');
-    expect(notice?.textContent).toContain('© Artista Audius');
-    expect(notice?.textContent).toContain('Licenza: Audius Open Music License');
-    const links = [...(notice?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'));
-    expect(links).toContain('https://audius.co/artista/notte-stellata');
-    expect(notice?.textContent).toContain('Brano su Audius');
-    // Il primo link della riga resta «in <playlist>» verso la Libreria.
-    expect(audius?.querySelector('a')?.getAttribute('href')).toBe('/library?playlist=pl-2');
-
-    // Stessa nota della riga della Libreria per lo stesso elemento.
-    const libraryPage = await render(<MusicCollections />);
-    const libraryNotice = [...libraryPage.container.querySelectorAll('small')].find((small) =>
-      small.textContent?.includes('Licenza'),
-    );
-    expect(libraryNotice?.textContent).toContain(
-      '© Artista Audius · Licenza: Audius Open Music License',
-    );
-
-    expect(youtube?.textContent).not.toContain('Licenza');
-    expect(youtube?.querySelector('small')).toBeNull();
+    expect(rows).toHaveLength(3);
+    const removed = rows[2];
+    expect(removed?.textContent).toContain('Notte antica');
+    // Nessun pulsante di riproduzione, nessuna nota di licenza, nessun link esterno.
+    expect(removed?.querySelector('button')).toBeNull();
+    expect(removed?.querySelector('small')).toBeNull();
+    expect(removed?.querySelector('a')?.getAttribute('href')).toBe('/library?playlist=pl-2');
+    expect(container.innerHTML).not.toMatch(/audius\.co|Open Music License/i);
+    for (const row of rows) expect(row.textContent).not.toContain('Licenza');
   });
 
   it('su telefono il distintivo sale sopra il titolo e il sottotitolo può andare a capo', async () => {
@@ -586,9 +605,9 @@ describe('Cerca: un brano della Libreria suona come nella Libreria', () => {
     expect(mocks.playTrack).toHaveBeenCalledTimes(1);
     const [track, path, queue] = mocks.playTrack.mock.calls[0] ?? [];
     expect(track).toEqual(collectionItemToTrack(library.tracks[0] as never));
-    expect(path).toBe('/stream/audius:trk-1');
+    expect(path).toBe(`/stream/song:${SONG_ID}`);
     expect(queue).toEqual(collectionQueue(library.tracks));
-    expect(track).toMatchObject({ qualifiedId: 'audius:trk-1', sourceLabel: 'Solco · Audius' });
+    expect(track).toMatchObject({ qualifiedId: `song:${SONG_ID}`, playbackMode: 'song' });
 
     // Il video dei Preferiti: stesso avvio, nel player ufficiale YouTube (playbackMode youtube).
     await act(async () =>
@@ -605,7 +624,7 @@ describe('Cerca: un brano della Libreria suona come nella Libreria', () => {
   });
 
   it('sul brano in corso mette in pausa/riprende, come la Libreria', async () => {
-    mocks.currentTrack = { qualifiedId: 'audius:trk-1' };
+    mocks.currentTrack = { qualifiedId: `song:${SONG_ID}` };
     const { container } = await render(<UnifiedSearchResults initialQuery="notte" />);
     await act(async () =>
       container.querySelector<HTMLButtonElement>('li[data-kind="library"] button')?.click(),
@@ -616,9 +635,12 @@ describe('Cerca: un brano della Libreria suona come nella Libreria', () => {
 
   it('parità con la Libreria: stesso brano del player e stesso percorso per lo stesso elemento', async () => {
     const libraryPage = await render(<MusicCollections />);
+    const libraryArticle = [...libraryPage.container.querySelectorAll<HTMLElement>('article')].find(
+      (article) => article.textContent?.includes('Notte stellata'),
+    );
     const libraryPlay = [
-      ...libraryPage.container.querySelectorAll<HTMLButtonElement>('button'),
-    ].find((button) => button.textContent === 'Riproduci su Solco');
+      ...(libraryArticle?.querySelectorAll<HTMLButtonElement>('button') ?? []),
+    ].find((button) => button.textContent === 'Riproduci');
     expect(libraryPlay).toBeDefined();
     await act(async () => libraryPlay?.click());
 

@@ -59,19 +59,19 @@ describe('StatusView', () => {
   });
 
   it('un problema su integrazioni esterne NON intacca lo stato API né appare in lista', async () => {
-    // audius/youtube_quota sono non-core: lo stato API resta operativo e non vengono mostrati.
+    // jamendo/youtube_quota sono non-core: lo stato API resta operativo e non vengono mostrati.
     mocks.apiFetch.mockResolvedValue({
       status: 'degraded',
       checkedAt: new Date().toISOString(),
       stale: false,
-      failing: ['audius'],
+      failing: ['jamendo'],
       warnings: ['youtube_quota'],
       ok: ['database', 'signup_write', 'auth_config', 'google_signin'],
     });
     await mount();
     const text = container.textContent ?? '';
     expect(text).toContain('Tutto funziona'); // overall calcolato solo sui core → ok
-    expect(text).not.toContain('Audius');
+    expect(text).not.toContain('Jamendo');
     expect(text).not.toContain('YouTube');
   });
 

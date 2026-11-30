@@ -78,7 +78,7 @@ function relay(
 }
 
 /**
- * Registra l'ascolto ora che lo store ha risposto con l'audio (come le route Audius e podcast):
+ * Registra l'ascolto ora che lo store ha risposto con l'audio (come la route dei podcast):
  * il rifiuto da mandare al posto dell'audio (stream dello store chiuso), o null se l'audio può
  * partire. Un riascolto entro 30 minuti non si conta di nuovo; se il registro degli ascolti non
  * risponde si fallisce chiusi (503, nessun byte).

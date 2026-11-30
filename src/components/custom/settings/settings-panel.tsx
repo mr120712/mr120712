@@ -3,15 +3,10 @@
 // aggiorna da sola tramite gli store (useSyncExternalStore).
 'use client';
 
-import { Infinity as InfinityIcon, Sparkles, Wifi, Youtube } from 'lucide-react';
+import { Wifi, Youtube } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { Switch } from '@/components/ui/switch';
-import { setAutoplay, useAutoplay } from '@/lib/music/autoplay';
 import { setDataSaver, useDataSaver } from '@/lib/music/data-saver';
-import {
-  setPersonalRecommendations,
-  usePersonalRecommendations,
-} from '@/lib/music/recommendations-pref';
 import { setYouTubePremium, useYouTubePremium } from '@/lib/music/youtube-premium';
 
 function ToggleRow({
@@ -54,33 +49,17 @@ function ToggleRow({
 }
 
 export function SettingsPanel() {
-  const autoplay = useAutoplay();
   const dataSaver = useDataSaver();
-  const personalRecommendations = usePersonalRecommendations();
   const youtubePremium = useYouTubePremium();
 
   return (
     <div className="divide-y divide-border rounded-xl border border-border bg-card px-5 text-card-foreground">
-      <ToggleRow
-        icon={<InfinityIcon aria-hidden="true" className="size-5" />}
-        title="Autoplay continuo"
-        description="A coda finita, continua da solo con brani consigliati: la musica non si ferma, anche a schermo bloccato."
-        checked={autoplay}
-        onChange={setAutoplay}
-      />
       <ToggleRow
         icon={<Wifi aria-hidden="true" className="size-5" />}
         title="Risparmio dati"
         description="Non precarica il brano successivo: consumi meno rete, con una pausa minima al cambio brano."
         checked={dataSaver}
         onChange={setDataSaver}
-      />
-      <ToggleRow
-        icon={<Sparkles aria-hidden="true" className="size-5" />}
-        title="Consigli personalizzati"
-        description="«Potrebbe piacerti» nella Home usa i tuoi ascolti, i Preferiti e il diario, solo per te. Spenti, vedi solo i brani popolari su Solco. Vale per questo dispositivo."
-        checked={personalRecommendations}
-        onChange={setPersonalRecommendations}
       />
       <ToggleRow
         icon={<Youtube aria-hidden="true" className="size-5" />}

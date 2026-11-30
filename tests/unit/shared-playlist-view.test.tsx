@@ -28,23 +28,23 @@ const playlist = {
   updatedAt: '2026-11-10T12:00:00.000Z',
   items: [
     {
-      source: 'audius' as const,
-      sourceId: 'track-71',
+      source: 'youtube' as const,
+      sourceId: 'bbbbbbbbbbb',
       title: 'Luci basse',
-      creatorName: 'Artista Audius',
-      artworkUrl: 'https://audius.co/content/abc/480x480.jpg',
-      sourceUrl: 'https://audius.co/artista/luci-basse',
-      artistUrl: 'https://audius.co/artista',
+      creatorName: 'Canale Uno',
+      artworkUrl: 'https://i.ytimg.com/vi/bbbbbbbbbbb/mqdefault.jpg',
+      sourceUrl: 'https://www.youtube.com/watch?v=bbbbbbbbbbb',
+      artistUrl: null,
       durationSeconds: 201,
     },
     {
-      source: 'audius' as const,
-      sourceId: 'track-72',
+      source: 'youtube' as const,
+      sourceId: 'ccccccccccc',
       title: 'Alba',
-      creatorName: 'Artista Audius',
-      artworkUrl: 'https://audius.co/content/def/480x480.jpg',
-      sourceUrl: 'https://audius.co/artista/alba',
-      artistUrl: 'https://audius.co/artista',
+      creatorName: 'Canale Uno',
+      artworkUrl: 'https://i.ytimg.com/vi/ccccccccccc/mqdefault.jpg',
+      sourceUrl: 'https://www.youtube.com/watch?v=ccccccccccc',
+      artistUrl: null,
       durationSeconds: 180,
     },
     {
@@ -65,6 +65,8 @@ function apiError(status: number, cause: unknown) {
 }
 
 const roots: Array<ReturnType<typeof createRoot>> = [];
+/** Gli id dei video avviati nel player ufficiale di YouTube (finto). */
+const created: string[] = [];
 
 async function flush() {
   await act(async () => {
@@ -114,10 +116,25 @@ beforeEach(() => {
   mocks.toast.error.mockReset();
   mocks.apiFetch.mockReset().mockImplementation(async (path: string) => {
     if (path === SHARED_PATH) return playlist;
-    if (/^\/api\/music\/audius\/tracks\/[^/]+\/playback$/.test(path)) return { allowed: true };
     return null;
   });
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+  // Player ufficiale di YouTube finto: registra i video avviati, non emette eventi.
+  created.length = 0;
+  vi.stubGlobal('YT', {
+    Player: function Player(_element: HTMLElement, options: { videoId: string }) {
+      created.push(options.videoId);
+      return {
+        loadVideoById: vi.fn(),
+        playVideo: vi.fn(),
+        pauseVideo: vi.fn(),
+        seekTo: vi.fn(),
+        getCurrentTime: vi.fn(() => 0),
+        getDuration: vi.fn(() => 0),
+        destroy: vi.fn(),
+      };
+    },
+  });
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
@@ -172,15 +189,15 @@ describe('pagina pubblica di una playlist condivisa', () => {
     expect(document.activeElement).toBe(container.querySelector('h1'));
   });
 
-  it('mostra intestazione, brani, licenza Audius e invita ad accedere chi non ha un account', async () => {
+  it('mostra intestazione e brani e invita ad accedere chi non ha un account', async () => {
     const container = await mount();
     expect(container.querySelector('h1')?.textContent).toBe('Viaggio notturno');
     expect(container.textContent).toContain('di Giulia');
     expect(container.textContent).toContain('3 brani');
     expect(container.querySelectorAll('li')).toHaveLength(3);
-    expect(container.textContent).toContain('Open Music License');
+    expect(container.textContent).not.toMatch(/audius|Open Music License/i);
     expect(container.textContent).toContain('I dettagli di questo video non sono più disponibili.');
-    // The expired YouTube item has no play control; the two Audius tracks do.
+    // The expired YouTube item has no play control; the two fresh videos do.
     expect(container.querySelectorAll('li button')).toHaveLength(2);
     const login = [...container.querySelectorAll('a')].find((link) =>
       link.textContent?.includes('Accedi per ascoltare e salvare'),
@@ -189,17 +206,49 @@ describe('pagina pubblica di una playlist condivisa', () => {
     expect(container.textContent).not.toContain('Salva nella mia libreria');
     // Truncated titles and artists keep their full text in a tooltip.
     expect(container.querySelector('li strong')?.getAttribute('title')).toBe('Luci basse');
-    expect(container.querySelector('[title="Artista Audius"]')).not.toBeNull();
+    expect(container.querySelector('[title="Canale Uno"]')).not.toBeNull();
     // "l’" before 8 and 11, "il" otherwise.
     expect(container.textContent).toContain('Aggiornata il 10 novembre 2026.');
     // List semantics survive list-style: none (Safari); the "01" index is not read out.
     expect(container.querySelector('ol')?.getAttribute('role')).toBe('list');
     expect(container.querySelector('li span')?.getAttribute('aria-hidden')).toBe('true');
     // Links that open a new tab say so to screen readers.
-    const artist = container.querySelector('a[href="https://audius.co/artista"]');
-    expect(artist?.textContent).toContain('(si apre in una nuova scheda)');
+    const source = container.querySelector('a[href="https://www.youtube.com/watch?v=bbbbbbbbbbb"]');
+    expect(source?.textContent).toContain('(si apre in una nuova scheda)');
     // The sign-in CTA wraps on narrow phones instead of being clipped by the hero.
     expect(login?.className).toContain('whitespace-normal');
+  });
+
+  it('un brano salvato da una fonte rimossa resta in elenco ma non parte, con un messaggio chiaro', async () => {
+    mocks.session = { data: { user: { id: 'friend' } }, isPending: false };
+    const legacy = {
+      source: 'audius' as const,
+      sourceId: 'track-71',
+      title: 'Brano di prima',
+      creatorName: 'Artista di prima',
+      artworkUrl: null,
+      sourceUrl: null,
+      artistUrl: null,
+      durationSeconds: 150,
+    };
+    mocks.apiFetch.mockImplementation(async (path: string) =>
+      path === SHARED_PATH
+        ? { ...playlist, items: [legacy, ...playlist.items], itemCount: 4 }
+        : null,
+    );
+    const container = await mount();
+    const rows = [...container.querySelectorAll('li')];
+    expect(rows).toHaveLength(4);
+    expect(rows[0]?.textContent).toContain('Brano di prima');
+    expect(rows[0]?.textContent).toContain('Questo brano non è più disponibile su Solco.');
+    expect(rows[0]?.querySelector('button')).toBeNull();
+    expect(container.querySelector('a[href*="audius"]')).toBeNull();
+    // «Riproduci tutto» salta la voce rimossa e parte dal primo brano che può partire.
+    await click(button(container, 'Riproduci tutto'));
+    expect(created).toEqual(['bbbbbbbbbbb']);
+    expect(mocks.apiFetch.mock.calls.every(([path]) => !String(path).includes('audius'))).toBe(
+      true,
+    );
   });
 
   it('scrive "il 1º" per il primo del mese', async () => {
@@ -232,11 +281,9 @@ describe('pagina pubblica di una playlist condivisa', () => {
 
     for (const label of ['Riproduci tutto', 'Casuale', 'Riproduci Alba']) {
       await click(button(container, label));
-      expect(container.querySelector('audio')?.getAttribute('src') ?? null).toBeNull();
+      expect(created).toEqual([]);
     }
-    expect(
-      mocks.apiFetch.mock.calls.some(([path]) => String(path).startsWith('/api/music/audius/')),
-    ).toBe(false);
+    expect(mocks.apiFetch.mock.calls.map(([path]) => String(path))).toEqual([SHARED_PATH]);
 
     const prompt = container.querySelector<HTMLElement>(
       'section[aria-labelledby="shared-playlist-auth-title"]',
@@ -264,29 +311,22 @@ describe('pagina pubblica di una playlist condivisa', () => {
     for (const label of ['Riproduci tutto', 'Casuale', 'Riproduci Alba']) {
       await click(button(container, label));
     }
-    expect(container.querySelector('audio')?.getAttribute('src') ?? null).toBeNull();
+    expect(created).toEqual([]);
     expect(container.textContent).not.toContain('Per ascoltare serve un account gratuito.');
-    expect(
-      mocks.apiFetch.mock.calls.some(([path]) => String(path).startsWith('/api/music/audius/')),
-    ).toBe(false);
+    expect(mocks.apiFetch.mock.calls.map(([path]) => String(path))).toEqual([SHARED_PATH]);
   });
 
   it('riproduce un brano nel player condiviso con la coda della playlist', async () => {
     mocks.session = { data: { user: { id: 'friend' } }, isPending: false };
     const container = await mount();
     await click(button(container, 'Riproduci Alba'));
-    expect(mocks.apiFetch.mock.calls.map(([path]) => path)).toContain(
-      '/api/music/audius/tracks/track-72/playback',
-    );
-    expect(container.querySelector('audio')?.getAttribute('src')).toBe(
-      '/api/music/audius/tracks/track-72/stream',
-    );
+    expect(created).toEqual(['ccccccccccc']);
+    expect(container.querySelector('[data-youtube-official-frame]')).not.toBeNull();
   });
 
   it('durante il caricamento il pulsante del brano resta focalizzabile e ignora i clic', async () => {
     mocks.session = { data: { user: { id: 'friend' } }, isPending: false };
-    // play() never settles: the player stays in "loading".
-    vi.spyOn(HTMLMediaElement.prototype, 'play').mockReturnValue(new Promise(() => undefined));
+    // The (fake) YouTube player never reports "playing": the player stays in "loading".
     const container = await mount();
     const play = button(container, 'Riproduci Alba');
     play.focus();
@@ -297,12 +337,9 @@ describe('pagina pubblica di una playlist condivisa', () => {
     expect(loading.getAttribute('aria-disabled')).toBe('true');
     expect(document.activeElement).toBe(loading);
 
-    const checks = () =>
-      mocks.apiFetch.mock.calls.filter(([path]) => String(path).endsWith('/track-72/playback'))
-        .length;
-    const before = checks();
+    const before = created.length;
     await click(loading);
-    expect(checks()).toBe(before);
+    expect(created).toHaveLength(before);
     expect(document.activeElement).toBe(loading);
   });
 
@@ -310,9 +347,7 @@ describe('pagina pubblica di una playlist condivisa', () => {
     mocks.session = { data: { user: { id: 'friend' } }, isPending: false };
     const container = await mount();
     await click(button(container, 'Riproduci tutto'));
-    expect(container.querySelector('audio')?.getAttribute('src')).toBe(
-      '/api/music/audius/tracks/track-71/stream',
-    );
+    expect(created).toEqual(['bbbbbbbbbbb']);
   });
 
   it('"Casuale" mescola la coda prima di partire', async () => {
@@ -321,9 +356,7 @@ describe('pagina pubblica di una playlist condivisa', () => {
     const container = await mount();
     await click(button(container, 'Casuale'));
     // With Math.random() = 0 the Fisher-Yates shuffle moves the last playable track first.
-    expect(container.querySelector('audio')?.getAttribute('src')).toBe(
-      '/api/music/audius/tracks/track-72/stream',
-    );
+    expect(created).toEqual(['ccccccccccc']);
   });
 
   it('salva una copia nella Libreria per chi ha un account', async () => {
@@ -444,15 +477,15 @@ describe('copertina e descrizione nella pagina pubblica', () => {
     expect(mosaic?.dataset.layout).toBe('single');
     expect(mosaic?.getAttribute('aria-hidden')).toBe('true');
     const image = mosaic?.querySelector('img');
-    expect(image?.getAttribute('src')).toBe('https://audius.co/content/abc/480x480.jpg');
+    expect(image?.getAttribute('src')).toBe('https://i.ytimg.com/vi/bbbbbbbbbbb/mqdefault.jpg');
     expect(image?.getAttribute('alt')).toBe('');
     expect(image?.getAttribute('loading')).toBe('lazy');
 
     withPlaylist({
       items: ['a', 'b', 'c', 'd'].map((letter) => ({
         ...playlist.items[0],
-        sourceId: `track-${letter}`,
-        artworkUrl: `https://audius.co/content/${letter}/480x480.jpg`,
+        sourceId: letter.repeat(11),
+        artworkUrl: `https://i.ytimg.com/vi/${letter.repeat(11)}/mqdefault.jpg`,
       })),
       itemCount: 4,
     });

@@ -113,7 +113,7 @@ describe('player: radio e podcast', () => {
     expect(trackStreamPath({ ...episodeA, qualifiedId: 'podcast:abc~x' })).toBeNull();
   });
 
-  it('avvia una radio in diretta senza verifica Audius e senza avanzamento', async () => {
+  it('avvia una radio in diretta senza verifiche di riproduzione e senza avanzamento', async () => {
     const container = await mount();
     await act(async () => {
       button(container, 'Avvia radio').click();

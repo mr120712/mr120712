@@ -1,10 +1,9 @@
 // @polsia:user-owned — feed per mood della Home: sezioni, scheletri, stati di errore e vuoto,
-// annuncio aria-live e riproduzione identica alla lista Audius esistente.
+// annuncio aria-live. Nessuna sezione di brani: solo radio, podcast e playlist collegate.
 import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MoodFeedResponse, MoodTrack } from '@/lib/contracts/moods';
-import type { MusicTrendingResponse } from '@/lib/contracts/music';
+import type { MoodFeedResponse } from '@/lib/contracts/moods';
 
 const mocks = vi.hoisted(() => ({
   apiFetch: vi.fn(),
@@ -38,41 +37,15 @@ vi.mock('@/components/custom/music/library-context', async (importOriginal) => {
   };
 });
 
-import { AudiusSection } from '@/components/custom/music/audius-section';
-import {
-  MOOD_TRACKS_PREVIEW,
-  MoodFeed,
-  moodAnnouncement,
-} from '@/components/custom/music/mood-feed';
+import { MoodFeed, moodAnnouncement } from '@/components/custom/music/mood-feed';
 import { findMood } from '@/lib/music/moods';
 
 const relax = findMood('relax');
 if (!relax) throw new Error('relax missing');
 
-function track(id: string, overrides: Partial<MoodTrack> = {}): MoodTrack {
-  return {
-    id,
-    qualifiedId: `audius:${id}`,
-    title: `Brano ${id}`,
-    artistName: 'Artista calmo',
-    artistUrl: 'https://audius.co/artista',
-    trackUrl: `https://audius.co/artista/${id}`,
-    artworkUrl: 'https://audius.co/images/cover.jpg',
-    durationSeconds: 185,
-    license: null,
-    licensorName: 'Artista calmo',
-    copyrightNotice: null,
-    attributionRemovalRequested: false,
-    playbackEligible: true,
-    playbackReason: 'ready',
-    ...overrides,
-  };
-}
-
 function feed(overrides: Partial<MoodFeedResponse> = {}): MoodFeedResponse {
   return {
     mood: { id: 'relax', label: 'Relax', description: relax?.description ?? '' },
-    tracks: { status: 'results', items: [track('t1'), track('t2')] },
     stations: {
       status: 'results',
       items: [
@@ -167,36 +140,26 @@ describe('MoodFeed', () => {
 
     expect(container.querySelector('h2')?.textContent).toBe('Relax');
     expect(container.textContent).toContain(relax.description);
-    expect(container.querySelectorAll('[data-testid="mood-skeleton"]')).toHaveLength(3);
+    expect(container.querySelectorAll('[data-testid="mood-skeleton"]')).toHaveLength(2);
     expect(
       container.querySelector('[data-testid="mood-skeleton"]')?.getAttribute('aria-hidden'),
     ).toBe('true');
-    expect(sectionByHeading(container, 'Brani da Audius')?.getAttribute('aria-busy')).toBe('true');
-    expect(container.textContent).toContain('Caricamento dei brani…');
+    expect(sectionByHeading(container, 'Radio dal vivo')?.getAttribute('aria-busy')).toBe('true');
     expect(mocks.apiFetch).toHaveBeenCalledWith(
       '/api/music/moods/relax',
       expect.objectContaining({ schema: expect.anything() }),
     );
   });
 
-  it('mostra brani con nota di licenza OML, radio, podcast e playlist collegate', async () => {
+  it('mostra radio, podcast e playlist collegate, senza una sezione di brani', async () => {
     mocks.apiFetch.mockResolvedValue(feed());
     const onAnnounce = vi.fn();
     const container = await mount(
       <MoodFeed mood={relax} onBack={vi.fn()} onAnnounce={onAnnounce} />,
     );
 
-    const tracks = sectionByHeading(container, 'Brani da Audius');
-    expect(tracks?.getAttribute('aria-busy')).toBe('false');
-    expect([...(tracks?.querySelectorAll('li strong') ?? [])].map((n) => n.textContent)).toEqual([
-      'Brano t1',
-      'Brano t2',
-    ]);
-    expect(tracks?.textContent).toContain('Artista calmo · 3:05');
-    expect(
-      tracks?.querySelectorAll('a[href="https://openaudiofoundation.org/open-music-license.pdf"]'),
-    ).toHaveLength(2);
-    expect(tracks?.textContent).toContain('con Free contano nei 40');
+    expect(sectionByHeading(container, 'Brani da Audius')).toBeNull();
+    expect(container.textContent).not.toMatch(/audius/i);
 
     const radio = sectionByHeading(container, 'Radio dal vivo');
     expect(radio?.querySelectorAll('article')).toHaveLength(2);
@@ -211,71 +174,12 @@ describe('MoodFeed', () => {
       'Lo-fi per studiare',
     );
     expect(container.querySelector('[data-testid="mood-skeleton"]')).toBeNull();
-    expect(onAnnounce).toHaveBeenLastCalledWith('Mood Relax: 2 brani, 2 radio e 1 podcast.');
-  });
-
-  it('riproduce come la lista Audius esistente: stesso brano, stesso stream, stessa coda', async () => {
-    const tracks = [track('t1'), track('t2')];
-    const trending = {
-      outcome: 'results',
-      tracks: tracks.map((item) => ({ ...item, provider: 'audius' })),
-      albums: [],
-    } as unknown as MusicTrendingResponse;
-    mocks.apiFetch.mockImplementation(async (path: string) =>
-      path === '/api/music/trending'
-        ? trending
-        : feed({ tracks: { status: 'results', items: tracks } }),
-    );
-    const moodContainer = await mount(<MoodFeed mood={relax} onBack={vi.fn()} />);
-    const sectionContainer = await mount(<AudiusSection />);
-
-    await act(async () => button(moodContainer, 'Riproduci Brano t2').click());
-    await act(async () => button(sectionContainer, 'Riproduci Brano t2').click());
-
-    expect(mocks.player.playTrack).toHaveBeenCalledTimes(2);
-    const [fromMood, fromSection] = mocks.player.playTrack.mock.calls;
-    expect(fromMood).toEqual(fromSection);
-    expect(fromMood?.[0]).toMatchObject({
-      qualifiedId: 'audius:t2',
-      playbackMode: 'audius',
-      sourceLabel: 'Audius',
-    });
-    expect(fromMood?.[1]).toBe('/api/music/audius/tracks/t2/stream');
-    expect(fromMood?.[2]).toHaveLength(2);
-  });
-
-  it('mette in pausa il brano già in riproduzione invece di ripartire', async () => {
-    mocks.apiFetch.mockResolvedValue(feed());
-    mocks.player.currentTrack = { qualifiedId: 'audius:t1' };
-    mocks.player.status = 'playing';
-    const container = await mount(<MoodFeed mood={relax} onBack={vi.fn()} />);
-
-    await act(async () => button(container, 'Metti in pausa Brano t1').click());
-    expect(mocks.player.togglePlayback).toHaveBeenCalledTimes(1);
-    expect(mocks.player.playTrack).not.toHaveBeenCalled();
-  });
-
-  it('non mostra brani non riproducibili su Solco', async () => {
-    mocks.apiFetch.mockResolvedValue(
-      feed({
-        tracks: {
-          status: 'results',
-          items: [
-            track('cc', { playbackEligible: false, playbackReason: 'license_not_allowed' }),
-            track('ok'),
-          ],
-        },
-      }),
-    );
-    const container = await mount(<MoodFeed mood={relax} onBack={vi.fn()} />);
-    const titles = [...container.querySelectorAll('li strong')].map((node) => node.textContent);
-    expect(titles).toEqual(['Brano ok']);
+    expect(onAnnounce).toHaveBeenLastCalledWith('Mood Relax: 2 radio e 1 podcast.');
   });
 
   it('mostra errore o vuoto per sezione senza toccare le altre', async () => {
     mocks.apiFetch.mockResolvedValue(
       feed({
-        tracks: { status: 'unavailable', items: [] },
         stations: { status: 'results', items: [] },
         podcasts: { status: 'unavailable', items: [] },
         genres: { status: 'results', items: [] },
@@ -286,9 +190,6 @@ describe('MoodFeed', () => {
       <MoodFeed mood={relax} onBack={vi.fn()} onAnnounce={onAnnounce} />,
     );
 
-    expect(sectionByHeading(container, 'Brani da Audius')?.textContent).toContain(
-      'I brani Audius non sono raggiungibili in questo momento.',
-    );
     expect(sectionByHeading(container, 'Radio dal vivo')?.textContent).toContain(
       'Nessuna radio per questo mood, per ora.',
     );
@@ -297,20 +198,7 @@ describe('MoodFeed', () => {
     );
     expect(sectionByHeading(container, 'Playlist Solco a tema')).toBeNull();
     // An unreachable source is not "0": the announcement says so, like the section on screen.
-    expect(onAnnounce).toHaveBeenLastCalledWith(
-      'Mood Relax: brani non disponibili, 0 radio e podcast non disponibili.',
-    );
-  });
-
-  it('senza brani mostra il messaggio di vuoto e lascia le altre sezioni', async () => {
-    mocks.apiFetch.mockResolvedValue(feed({ tracks: { status: 'results', items: [] } }));
-    const container = await mount(<MoodFeed mood={relax} onBack={vi.fn()} />);
-    expect(sectionByHeading(container, 'Brani da Audius')?.textContent).toContain(
-      'Nessun brano Audius per questo mood, per ora.',
-    );
-    expect(sectionByHeading(container, 'Radio dal vivo')?.querySelectorAll('article')).toHaveLength(
-      2,
-    );
+    expect(onAnnounce).toHaveBeenLastCalledWith('Mood Relax: 0 radio e podcast non disponibili.');
   });
 
   it('se la richiesta fallisce offre "Riprova" e lo annuncia', async () => {
@@ -333,7 +221,9 @@ describe('MoodFeed', () => {
       await Promise.resolve();
     });
     expect(mocks.apiFetch).toHaveBeenCalledTimes(2);
-    expect(container.querySelectorAll('li strong')).toHaveLength(2);
+    expect(sectionByHeading(container, 'Radio dal vivo')?.querySelectorAll('article')).toHaveLength(
+      2,
+    );
     expect(document.activeElement).toBe(container.querySelector('h2'));
   });
 
@@ -386,55 +276,7 @@ describe('MoodFeed', () => {
     expect(sectionByHeading(container, 'Podcast')?.textContent).toContain(
       'Nessun podcast per questo mood, per ora.',
     );
-    expect(onAnnounce).toHaveBeenLastCalledWith('Mood Relax: 2 brani, 1 radio e 0 podcast.');
-  });
-
-  it(`mostra i primi ${MOOD_TRACKS_PREVIEW} brani con "Mostra altri brani", ma mette in coda tutti`, async () => {
-    const tracks = Array.from({ length: 12 }, (_, index) => track(`t${index + 1}`));
-    mocks.apiFetch.mockResolvedValue(feed({ tracks: { status: 'results', items: tracks } }));
-    const onAnnounce = vi.fn();
-    const container = await mount(
-      <MoodFeed mood={relax} onBack={vi.fn()} onAnnounce={onAnnounce} />,
-    );
-    const section = sectionByHeading(container, 'Brani da Audius');
-    const titles = () =>
-      [...(section?.querySelectorAll('li strong') ?? [])].map((node) => node.textContent);
-
-    expect(MOOD_TRACKS_PREVIEW).toBe(8);
-    expect(titles()).toEqual(tracks.slice(0, 8).map((item) => item.title));
-    // The announcement counts every track, not only the rows shown first.
-    expect(onAnnounce).toHaveBeenLastCalledWith('Mood Relax: 12 brani, 2 radio e 1 podcast.');
-    const more = button(container, 'Mostra altri brani');
-    expect(more.getAttribute('aria-expanded')).toBe('false');
-    const controlled = more.getAttribute('aria-controls');
-    expect(controlled).toBeTruthy();
-    expect(document.getElementById(controlled ?? '')?.querySelectorAll('li')).toHaveLength(8);
-
-    // Playing a shown track queues the whole mood, also the rows not shown yet.
-    await act(async () => button(container, 'Riproduci Brano t2').click());
-    expect(mocks.player.playTrack.mock.calls[0]?.[2]).toHaveLength(12);
-    expect(mocks.player.playTrack.mock.calls[0]?.[2]?.[11]).toMatchObject({
-      qualifiedId: 'audius:t12',
-    });
-
-    await act(async () => more.click());
-    expect(titles()).toHaveLength(12);
-    expect(more.textContent?.trim()).toBe('Mostra meno');
-    expect(more.getAttribute('aria-expanded')).toBe('true');
-
-    await act(async () => more.click());
-    expect(titles()).toHaveLength(8);
-    expect(more.textContent?.trim()).toBe('Mostra altri brani');
-    expect(more.getAttribute('aria-expanded')).toBe('false');
-  });
-
-  it(`con ${MOOD_TRACKS_PREVIEW} brani o meno non mostra "Mostra altri brani"`, async () => {
-    const tracks = Array.from({ length: 8 }, (_, index) => track(`t${index + 1}`));
-    mocks.apiFetch.mockResolvedValue(feed({ tracks: { status: 'results', items: tracks } }));
-    const container = await mount(<MoodFeed mood={relax} onBack={vi.fn()} />);
-
-    expect(container.querySelectorAll('li strong')).toHaveLength(8);
-    expect(container.textContent).not.toContain('Mostra altri brani');
+    expect(onAnnounce).toHaveBeenLastCalledWith('Mood Relax: 1 radio e 0 podcast.');
   });
 
   it('"Torna a Tutto" chiama onBack', async () => {
@@ -453,12 +295,11 @@ describe('moodAnnouncement', () => {
       moodAnnouncement(
         { label: 'Notte' },
         {
-          tracks: { status: 'results', count: 1 },
-          stations: { status: 'results', count: 0 },
+          stations: { status: 'results', count: 1 },
           podcasts: { status: 'results', count: 1 },
         },
       ),
-    ).toBe('Mood Notte: 1 brano, 0 radio e 1 podcast.');
+    ).toBe('Mood Notte: 1 radio e 1 podcast.');
   });
 
   it('dice "non disponibili" per le fonti che non hanno risposto', () => {
@@ -466,11 +307,10 @@ describe('moodAnnouncement', () => {
       moodAnnouncement(
         { label: 'Festa' },
         {
-          tracks: { status: 'results', count: 12 },
           stations: { status: 'unavailable', count: 0 },
           podcasts: { status: 'results', count: 3 },
         },
       ),
-    ).toBe('Mood Festa: 12 brani, radio non disponibili e 3 podcast.');
+    ).toBe('Mood Festa: radio non disponibili e 3 podcast.');
   });
 });

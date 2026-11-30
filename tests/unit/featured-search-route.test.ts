@@ -1,6 +1,6 @@
 // @polsia:user-owned — GET /api/music/search-all con la fonte `featured` (brani in evidenza) dal
 // vero indice featured-search + diritti.json (Vercel Blob simulato): solo i brani dichiarati
-// compaiono, primi a parità di rilevanza e senza doppioni con Audius/YouTube; la fonte ha il suo
+// compaiono, primi a parità di rilevanza e senza doppioni con YouTube; la fonte ha il suo
 // stato (Blob non configurato o lento) senza toccare le altre; i client che non chiedono
 // `featured=1` ricevono la risposta di sempre.
 // @vitest-environment node
@@ -55,32 +55,18 @@ const MANIFEST = JSON.stringify({
   brani: [{ file: DECLARED, licenza: 'licenza', titolare: 'Etichetta Srl' }],
 });
 
-function audiusTrack(id: string, title: string, artistName: string) {
+function station(id: string, name: string) {
   return {
-    provider: 'audius',
     id,
-    qualifiedId: `audius:${id}`,
-    title,
-    artistName,
-    artistHandle: 'artista',
-    artistId: `artist-${id}`,
-    artistQualifiedId: `audius:artist-${id}`,
-    artistUrl: 'https://audius.co/artista',
-    trackUrl: `https://audius.co/artista/${id}`,
-    artworkUrl: 'https://audius.co/images/cover.jpg',
-    durationSeconds: 200,
-    genre: null,
-    mood: null,
-    tags: null,
-    releaseDate: null,
-    license: null,
-    licensorName: null,
-    copyrightNotice: null,
-    producerCopyrightNotice: null,
-    attributionRemovalRequested: false,
-    attributionComplete: true,
-    playbackEligible: true,
-    playbackReason: 'ready',
+    name,
+    artworkUrl: null,
+    country: 'Italy',
+    countryCode: 'IT',
+    tags: [],
+    codec: 'MP3',
+    bitrate: 128,
+    homepage: null,
+    votes: 10,
   };
 }
 
@@ -97,16 +83,12 @@ function youtubeVideo(videoId: string, title: string, channelTitle: string) {
   };
 }
 
-function sourceResult(source: 'audius' | 'youtube', items: unknown[]) {
+function youtubeResult(videos: unknown[]) {
   return {
-    source,
-    outcome: items.length ? 'results' : 'no_results',
-    tracks: source === 'audius' ? items : [],
-    artists: [],
-    playlists: [],
-    albums: [],
-    videos: source === 'youtube' ? items : [],
-    sourceStatus: { id: source },
+    source: 'youtube',
+    outcome: videos.length ? 'results' : 'no_results',
+    videos,
+    sourceStatus: { id: 'youtube' },
   };
 }
 
@@ -135,14 +117,14 @@ beforeEach(() => {
   mocks.getSession.mockReset().mockResolvedValue(null);
   mocks.searchMusic
     .mockReset()
-    .mockImplementation(async (source: 'audius' | 'youtube') =>
-      source === 'audius'
-        ? sourceResult('audius', [audiusTrack('a1', 'Caruso', 'Lucio Dalla')])
-        : sourceResult('youtube', [
-            youtubeVideo('vvvvvvvvvvv', 'Lucio Dalla - Caruso (Official Video)', 'Lucio Dalla'),
-          ]),
+    .mockResolvedValue(
+      youtubeResult([
+        youtubeVideo('vvvvvvvvvvv', 'Lucio Dalla - Caruso (Official Video)', 'Lucio Dalla'),
+      ]),
     );
-  mocks.listStations.mockReset().mockResolvedValue({ outcome: 'no_results', stations: [] });
+  mocks.listStations
+    .mockReset()
+    .mockResolvedValue({ outcome: 'results', stations: [station('s1', 'Radio Caruso')] });
   mocks.searchPodcasts.mockReset().mockResolvedValue({ outcome: 'no_results', podcasts: [] });
 });
 
@@ -162,16 +144,14 @@ describe('GET /api/music/search-all: brani in evidenza', () => {
     expect(JSON.stringify(result)).not.toContain('Remastered');
   });
 
-  it('primo nell’elenco, e lo stesso brano su Audius/YouTube non si ripete', async () => {
+  it('primo nell’elenco, e lo stesso brano su YouTube non si ripete', async () => {
     const result = await body(await request('caruso', { youtube: true }));
 
     expect(result.results[0]?.key).toBe(`featured:${DECLARED}`);
     const first = result.results[0];
     expect(first?.kind === 'featured' && first.youtubeAlternative?.videoId).toBe('vvvvvvvvvvv');
-    expect(result.results.some((item) => item.kind === 'audius')).toBe(false);
     expect(result.results.some((item) => item.kind === 'youtube')).toBe(false);
     // Le sezioni per fonte restano complete.
-    expect(result.sources.audius.tracks.map((track) => track.id)).toEqual(['a1']);
     expect(result.sources.youtube.videos.map((video) => video.videoId)).toEqual(['vvvvvvvvvvv']);
   });
 
@@ -201,7 +181,7 @@ describe('GET /api/music/search-all: brani in evidenza', () => {
 
     expect(raw.sources.featured).toBeUndefined();
     expect(raw.results.some((item: { kind: string }) => item.kind === 'featured')).toBe(false);
-    expect(Object.keys(raw.sources).sort()).toEqual(['audius', 'podcasts', 'radio', 'youtube']);
+    expect(Object.keys(raw.sources).sort()).toEqual(['podcasts', 'radio', 'youtube']);
     expect(mocks.list).not.toHaveBeenCalled();
     expect(mocks.get).not.toHaveBeenCalled();
   });
@@ -213,8 +193,8 @@ describe('GET /api/music/search-all: brani in evidenza', () => {
 
     expect(response.status).toBe(200);
     expect(result.sources.featured).toEqual({ status: 'unavailable', tracks: [] });
-    expect(result.sources.audius.status).toBe('results');
-    expect(result.results.map((item) => item.key)).toEqual(['audius:a1']);
+    expect(result.sources.radio.status).toBe('results');
+    expect(result.results.map((item) => item.key)).toEqual(['radio:s1']);
     // Una fonte non disponibile non va in cache a lungo.
     expect(response.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60');
   });
@@ -227,7 +207,7 @@ describe('GET /api/music/search-all: brani in evidenza', () => {
     const result = await body(await pending);
 
     expect(result.sources.featured).toEqual({ status: 'unavailable', tracks: [] });
-    expect(result.sources.audius.status).toBe('results');
+    expect(result.sources.radio.status).toBe('results');
   });
 
   it('manifest assente: fonte vuota (nessun brano ricercabile), non un errore', async () => {
@@ -244,9 +224,10 @@ describe('GET /api/music/search-all: brani in evidenza', () => {
     expect(withFeatured.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60');
 
     // Senza brani in evidenza pertinenti valgono le regole di sempre.
-    mocks.searchMusic.mockImplementation(async (source: 'audius' | 'youtube') =>
-      sourceResult(source, source === 'audius' ? [audiusTrack('a2', 'Ambient', 'Altro')] : []),
-    );
+    mocks.listStations.mockResolvedValue({
+      outcome: 'results',
+      stations: [station('s2', 'Ambient Radio')],
+    });
     const without = await request('ambient');
     expect((await body(without)).sources.featured?.status).toBe('empty');
     expect(without.headers.get('cache-control')).toBe(

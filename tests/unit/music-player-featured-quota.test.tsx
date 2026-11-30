@@ -49,22 +49,23 @@ const upload = publicUploadToTrack({
   streamUrl: 'https://abc.public.blob.vercel-storage.com/public-uploads/mio.mp3',
   durationSeconds: 120,
 });
-const audius: MusicPlayerTrack = {
-  qualifiedId: 'audius:J7Xb000',
+// Un brano del conteggio del catalogo (40 al mese): un episodio di podcast.
+const episode: MusicPlayerTrack = {
+  qualifiedId: 'podcast:123~ep1',
   title: 'Luci basse',
-  artistName: 'Artista Audius',
+  artistName: 'Show',
   artworkUrl: null,
-  sourceLabel: 'Audius',
-  sourceUrl: 'https://audius.co/x/luci-basse',
+  sourceLabel: 'Podcast',
+  sourceUrl: null,
   durationSeconds: 180,
   streamUrl: null,
-  playbackMode: 'audius',
+  playbackMode: 'podcast',
 };
 
 const queues: Record<string, MusicPlayerTrack[]> = {
   'Avvia in evidenza': [featured],
   'Avvia upload': [upload],
-  'Avvia Audius': [audius],
+  'Avvia podcast': [episode],
 };
 
 function Probe() {
@@ -279,7 +280,8 @@ describe('brano in evidenza: il permesso prima dell’audio, con il suo conteggi
     expect(notice?.textContent).toContain(
       'Hai usato i 30 ascolti gratuiti dei brani in evidenza di questo mese',
     );
-    expect(notice?.textContent).toContain('Puoi continuare con brani Audius, podcast, radio');
+    expect(notice?.textContent).toContain('Puoi continuare con podcast, radio e video YouTube.');
+    expect(notice?.textContent).not.toMatch(/audius/i);
     expect(notice?.textContent).not.toContain('Premium');
     expect(notice?.querySelector('a')).toBeNull();
     // Il conteggio del catalogo resta quello di /api/music/access.
@@ -324,10 +326,10 @@ describe('brano in evidenza: il permesso prima dell’audio, con il suo conteggi
     expect(text(container, 'featured-plays')).toBe('8');
     expect(text(container, 'plays')).toBe('3');
 
-    await start(container, 'Avvia Audius');
+    await start(container, 'Avvia podcast');
     await settle();
-    expect(permits).toEqual([FEATURED_ID, 'audius:J7Xb000']);
-    expect(first.getAttribute('src')).toBe(trackStreamPath(audius));
+    expect(permits).toEqual([FEATURED_ID, 'podcast:123~ep1']);
+    expect(first.getAttribute('src')).toBe(trackStreamPath(episode));
     expect(text(container, 'plays')).toBe('12');
     expect(text(container, 'featured-plays')).toBe('8');
     expect(container.textContent).toContain('Ascolti gratuiti questo mese: 12 di 40.');

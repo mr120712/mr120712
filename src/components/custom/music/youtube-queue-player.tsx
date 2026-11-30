@@ -1,7 +1,7 @@
 // @polsia:user-owned — coda di riproduzione YouTube basata sulla IFrame Player API ufficiale.
 // Il player resta sempre visibile con controlli, marchio e annunci gestiti da YouTube:
 // Solco aggiunge solo la coda (precedente / successivo / avanzamento automatico), il pulsante
-// "Ascolta in background" (stesso brano su Audius, solo con un tocco) e l'avviso al ritorno.
+// "Ascolta in background" (stesso brano in una versione solo audio, solo con un tocco) e l'avviso al ritorno.
 // La coda viene passata al player ufficiale come playlist (cuePlaylist / loadPlaylist, al massimo
 // 50 video, vedi youtube-runs.ts): è YouTube a preparare e avviare il video successivo, e Solco
 // segue l'indice che YouTube riporta. Nessun video viene scaricato o messo in cache.
@@ -364,7 +364,7 @@ export function YouTubeQueuePlayer({
   }, [currentVideoId, index]);
 
   // Nessuna riproduzione in background: pausa quando Solco non è visibile. Un video che stava
-  // suonando riceve, al ritorno, l'avviso con l'alternativa Audius (mai un passaggio automatico).
+  // suonando riceve, al ritorno, l'avviso con l'alternativa solo audio (mai un passaggio automatico).
   useEffect(() => {
     const noteIfPlaying = () => {
       if (!playingRef.current) return;
