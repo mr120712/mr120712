@@ -3,8 +3,8 @@
 // PRIMA di far partire lo stream del proxy: oltre il limite compare il messaggio del conteggio dei
 // brani in evidenza (senza invito a Premium) e nessun audio parte; sotto il limite l'audio parte e
 // il contatore dice «Ascolti gratuiti dei brani in evidenza questo mese: X di 30». I due conteggi
-// non si mescolano. Senza rete verso il permesso l'audio parte lo stesso: decide la route di stream
-// (a differenza di audio.com). Gli upload pubblici (cuid) non chiedono nulla.
+// non si mescolano. Senza rete verso il permesso l'audio parte lo stesso: decide la route di stream.
+// Gli upload pubblici (cuid) non chiedono nulla.
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -376,5 +376,24 @@ describe('brano in evidenza: il permesso prima dell’audio, con il suo conteggi
     expect(first.getAttribute('src')).toBe(upload.streamUrl);
     expect(play()).toHaveBeenCalledTimes(1);
     expect(container.textContent).not.toContain('Ascolti gratuiti');
+  });
+});
+
+describe('id storici di audio.com (fonte rimossa)', () => {
+  it('una coda o una raccolta salvata con quei brani non li riproduce: nessun percorso', () => {
+    for (const qualifiedId of ['audiocom:111', 'upload:audiocom~111']) {
+      expect(
+        trackStreamPath({
+          qualifiedId,
+          title: 'Brano salvato',
+          artistName: 'Artista',
+          sourceLabel: 'audio.com',
+          sourceUrl: null,
+          playbackMode: 'upload',
+          streamUrl: 'https://cdn.example.com/brano.mp3',
+        }),
+        qualifiedId,
+      ).toBeNull();
+    }
   });
 });

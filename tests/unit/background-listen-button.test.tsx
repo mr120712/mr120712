@@ -60,29 +60,15 @@ const featuredTrack = {
   durationSeconds: 200,
   artworkUrl: null,
 };
-const audiocomTrack = {
-  id: '1234567890123456',
-  title: 'Notte Chiara',
-  authorName: 'Artista Uno',
-  pageUrl: 'https://audio.com/artista-uno/audio/notte-chiara',
-  imageUrl: null,
-  streamUrl: 'https://audio.com/stream/notte-chiara.mp3',
-  durationSeconds: 200,
-  category: 'music',
-  license: 'cc-by',
-};
-
-type SolcoSources = { featured?: unknown[]; audiocom?: unknown[] };
+type SolcoSources = { featured?: unknown[] };
 
 function respond(url: string, audiusTracks: unknown[], solco: SolcoSources = {}) {
   if (url.includes('source-status')) return { sources: [{ id: 'audius', active: true }] };
   if (url.includes('/api/music/jamendo')) return { outcome: 'not_configured', tracks: [] };
   if (url.includes('/api/music/background-sources')) {
     const featured = solco.featured ?? [];
-    const audiocom = solco.audiocom ?? [];
     return {
       featured: { status: featured.length ? 'results' : 'empty', tracks: featured },
-      audiocom: { status: audiocom.length ? 'results' : 'empty', tracks: audiocom },
     };
   }
   return {
@@ -173,28 +159,6 @@ describe('pulsante Ascolta in background', () => {
         playbackMode: 'upload',
       }),
       featuredTrack.streamUrl,
-    );
-  });
-
-  it('se Audius non ha il brano lo prende da audio.com, con la licenza nella fonte', async () => {
-    const container = await mount([], false, { audiocom: [audiocomTrack] });
-    await click(container);
-    expect(mocks.replaceCurrentTrack).toHaveBeenCalledWith(
-      expect.objectContaining({ qualifiedId: `audiocom:${audiocomTrack.id}` }),
-      audiocomTrack.streamUrl,
-    );
-    expect(mocks.success).toHaveBeenCalledWith(expect.stringContaining('audio.com'));
-  });
-
-  it('un brano di audio.com con licenza non riproducibile in Solco non viene usato', async () => {
-    const container = await mount([], false, {
-      audiocom: [{ ...audiocomTrack, license: 'cc-by-nc', streamUrl: null }],
-    });
-    await click(container);
-    expect(mocks.replaceCurrentTrack).not.toHaveBeenCalled();
-    expect(mocks.toast).toHaveBeenCalledWith(
-      'Questo brano non è disponibile per l’ascolto in background.',
-      expect.anything(),
     );
   });
 

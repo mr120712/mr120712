@@ -93,7 +93,6 @@ async function mount(
         return new Response(
           JSON.stringify({
             featured: { status: 'empty', tracks: [] },
-            audiocom: { status: 'disconnected', tracks: [] },
           }),
         );
       }

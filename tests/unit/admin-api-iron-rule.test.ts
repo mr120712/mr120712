@@ -82,8 +82,8 @@ const IDENTITIES = [
 
 const realFetch = globalThis.fetch;
 beforeAll(() => {
-  // Servizi configurati come in produzione (valori finti): così anche le route OAuth di audio.com
-  // e TikTok arrivano al controllo della sessione invece di fermarsi su «non configurato».
+  // Servizi configurati come in produzione (valori finti): così anche le route OAuth di
+  // TikTok arrivano al controllo della sessione invece di fermarsi su «non configurato».
   vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://www.solcomusic.online');
   vi.stubEnv('BETTER_AUTH_SECRET', 'segreto-di-prova-lungo-almeno-32-caratteri!!');
   vi.stubEnv('TIKTOK_CLIENT_KEY', 'clientkey123');

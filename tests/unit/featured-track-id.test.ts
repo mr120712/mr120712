@@ -1,6 +1,6 @@
 // @polsia:user-owned — l'id del player dei brani in evidenza (`upload:<pathname>`): si riconosce
 // dal pathname con le regole del server (cartelle sicure, estensione audio, mai public-uploads/),
-// mai un upload utente (cuid) né l'id storico di audio.com.
+// mai un upload utente (cuid) né un id storico di audio.com (fonte rimossa).
 import { describe, expect, it } from 'vitest';
 import {
   FEATURED_QUALIFIED_PREFIX,

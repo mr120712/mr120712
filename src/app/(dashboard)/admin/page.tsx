@@ -2,7 +2,6 @@
 import {
   ArrowRight,
   AudioLines,
-  AudioWaveform,
   BarChart3,
   Bot,
   Clapperboard,
