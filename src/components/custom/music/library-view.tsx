@@ -19,6 +19,7 @@ import { PodcastTile } from '@/components/custom/music/podcast-tile';
 import { StationTile } from '@/components/custom/music/radio-station-tile';
 import { useHistoryPlayback } from '@/components/custom/music/recently-played-row';
 import { SpotifyImport } from '@/components/custom/music/spotify-import';
+import { SpotifyWebPlayback } from '@/components/custom/music/spotify-web-playback';
 import { TrackListImport } from '@/components/custom/music/track-list-import';
 import { SolcoSelect, type SolcoSelectOption } from '@/components/custom/ui-premium/solco-select';
 import { Button } from '@/components/ui/button';
@@ -383,7 +384,7 @@ function HistoryTab() {
   );
 }
 
-export function LibraryView() {
+export function LibraryView({ spotifyPlayback = false }: { spotifyPlayback?: boolean } = {}) {
   const library = useLibrary();
   const router = useRouter();
   const pathname = usePathname();
@@ -408,6 +409,8 @@ export function LibraryView() {
 
       {/* First and account-free: the listener's own files work signed out and offline. */}
       <LocalMusicSection />
+
+      {spotifyPlayback && library.signedIn && online ? <SpotifyWebPlayback /> : null}
 
       {!library.signedIn && !online ? (
         // Offline the session cannot be checked, and /login and /signup are not cached: no links

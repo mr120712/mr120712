@@ -9,8 +9,11 @@ import { SpotifyError, spotifyFetch } from '@/lib/spotify/client.server';
 import {
   notConfiguredResponse,
   SPOTIFY_IMPORT_PAGE,
+  SPOTIFY_PLAYBACK_SCOPES,
+  SPOTIFY_SCOPES,
   type SpotifyConfig,
   spotifyConfig,
+  spotifyPlaybackEnabled,
   spotifyPrivateHeaders,
 } from '@/lib/spotify/config.server';
 import {
@@ -74,7 +77,11 @@ export async function GET(request: Request) {
   const deadline = Date.now() + CALLBACK_BUDGET_MS;
   try {
     const tokens = await exchangeCode(config, code, opened.cookie.verifier, { deadline });
-    if (!hasRequiredScopes(tokens.scope)) return fail(config, 'failed');
+    const scopes =
+      opened.cookie.playback && spotifyPlaybackEnabled()
+        ? [...SPOTIFY_SCOPES, ...SPOTIFY_PLAYBACK_SCOPES]
+        : SPOTIFY_SCOPES;
+    if (!hasRequiredScopes(tokens.scope, scopes)) return fail(config, 'failed');
     // Development-mode apps answer 403 to people missing from the allowlist: say so right away
     // instead of storing tokens that cannot read anything.
     try {
@@ -85,7 +92,7 @@ export async function GET(request: Request) {
       }
       // Anything else (a busy Spotify) is reported later by the playlist list.
     }
-    await saveConnection(user.id, tokens);
+    await saveConnection(user.id, tokens, scopes);
   } catch (exchangeError) {
     if (
       exchangeError instanceof SpotifyError &&
