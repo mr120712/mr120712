@@ -101,6 +101,7 @@ import {
   type FeaturedRightsTrack,
   type FeaturedRightsTranscription,
 } from '@/lib/contracts/admin-featured-rights';
+import { GeniusSearchQuery, GeniusSearchResponse } from '@/lib/contracts/genius';
 import { LrcLibCandidateQuery, LrcLibQuery, LrcLibResponse } from '@/lib/contracts/lrclib';
 import {
   ALIGN_LYRICS_MAX_CHARS,
@@ -368,10 +369,14 @@ function LrcLibLookup({
   const [pending, setPending] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [message, setMessage] = useState('');
+  const [geniusMatches, setGeniusMatches] = useState<
+    ReturnType<typeof GeniusSearchResponse.parse>['matches']
+  >([]);
   const selected = eligible.find((track) => track.pathname === pathname);
 
   function clearMatch() {
     setMatch(null);
+    setGeniusMatches([]);
     setConfirmed(false);
     setMessage('');
   }
@@ -401,6 +406,42 @@ function LrcLibLookup({
       if (!result.match) setMessage('Nessun testo sincronizzato per questa versione del brano.');
     } catch {
       setMessage('Ricerca LRCLIB non riuscita. Riprova tra poco.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function lookupGenius(form: HTMLFormElement) {
+    if (pending || !selected) return;
+    clearMatch();
+    const fields = new FormData(form);
+    const query = GeniusSearchQuery.safeParse({
+      title: fields.get('title'),
+      artist: fields.get('artist'),
+    });
+    if (!query.success) {
+      setMessage('Inserisci titolo e artista per cercare su Genius.');
+      return;
+    }
+    setPending(true);
+    try {
+      const result = await apiFetch('/api/admin/featured-rights/genius', {
+        method: 'POST',
+        body: JSON.stringify(query.data),
+        schema: GeniusSearchResponse,
+      });
+      setGeniusMatches(result.matches);
+      if (!result.matches.length) setMessage('Nessun brano corrispondente su Genius.');
+    } catch (error) {
+      const cause = error instanceof Error ? error.cause : null;
+      setMessage(
+        cause &&
+          typeof cause === 'object' &&
+          'error' in cause &&
+          cause.error === 'genius_not_configured'
+          ? 'Genius non è configurato. Imposta GENIUS_ACCESS_TOKEN sul server.'
+          : 'Ricerca Genius non riuscita. Riprova tra poco.',
+      );
     } finally {
       setPending(false);
     }
@@ -478,9 +519,7 @@ function LrcLibLookup({
 
   return (
     <details className="rounded-xl border p-4">
-      <summary className="cursor-pointer font-medium">
-        Cerca un testo sincronizzato su LRCLIB
-      </summary>
+      <summary className="cursor-pointer font-medium">Cerca con LRCLIB e Genius</summary>
       {eligible.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">
           Serve un brano con i diritti sul testo dichiarati.
@@ -591,7 +630,35 @@ function LrcLibLookup({
               <Button type="submit" variant="outline" size="sm" disabled={pending}>
                 Cerca su LRCLIB
               </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={pending}
+                onClick={(event) => {
+                  const form = event.currentTarget.form;
+                  if (form) void lookupGenius(form);
+                }}
+              >
+                Cerca brano su Genius
+              </Button>
             </>
+          ) : null}
+          {geniusMatches.length ? (
+            <ul className="space-y-1 text-sm">
+              {geniusMatches.map((song) => (
+                <li key={song.url}>
+                  <a
+                    className="underline underline-offset-4"
+                    href={song.url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {song.artist} — {song.title} su Genius
+                  </a>
+                </li>
+              ))}
+            </ul>
           ) : null}
           {match ? (
             <div className="space-y-3">
