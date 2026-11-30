@@ -215,9 +215,9 @@ class _TranscriptSheet extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-              child: const Row(
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 12, 20, 4),
+              child: Row(
                 children: [
                   Icon(Icons.notes, color: kSolcoLime, size: 18),
                   SizedBox(width: 8),

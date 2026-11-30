@@ -15,6 +15,8 @@ enum RepeatMode { none, all, one }
 /// (Audius, radio live, episodi podcast) con avanti/indietro, shuffle,
 /// ripetizione e avanzamento automatico a fine brano.
 class PlayerController extends ChangeNotifier {
+  // Il parametro resta pubblico (autoplayEnabled) e il campo privato: niente «this._autoplayEnabled».
+  // ignore: prefer_initializing_formals
   PlayerController(this._api, {bool Function()? autoplayEnabled})
       : _autoplayEnabled = autoplayEnabled {
     _stateSub = _player.playerStateStream.listen(_onPlayerState);

@@ -41,7 +41,7 @@ class SettingsScreen extends ConsumerWidget {
           const ListTile(
             leading: Icon(Icons.info_outline),
             title: Text('Versione'),
-            trailing: Text(_appVersion, style: const TextStyle(color: Colors.white54)),
+            trailing: Text(_appVersion, style: TextStyle(color: Colors.white54)),
           ),
           const _LinkTile(
             icon: Icons.public,
