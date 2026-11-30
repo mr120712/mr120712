@@ -182,7 +182,7 @@ export function AppTopBar() {
                     <ChevronDown className="ml-1 size-4 opacity-60" aria-hidden />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
+                <DropdownMenuContent align="start" className="mythic-dropdown">
                   {slot.items.map((item) => (
                     <DropdownMenuItem key={item.href} asChild>
                       <Link
@@ -211,7 +211,7 @@ export function AppTopBar() {
                   <ChevronDown className="ml-1 size-4 opacity-60" aria-hidden />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent align="end" className="mythic-dropdown">
                 {overflow.map((slot, index) => {
                   // Separate a menu group from its neighbours, but not plain links.
                   const fenced =

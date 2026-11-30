@@ -22,6 +22,9 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { GuideHomeCard } from '@/components/custom/guide/guide-home-card';
 import { InstallAppBanner } from '@/components/custom/install-app-banner';
+import { AiNeuralField } from '@/components/custom/landing/ai-neural-field';
+import { AiTypewriter } from '@/components/custom/landing/ai-typewriter';
+import { ExploreMegaMenu } from '@/components/custom/landing/explore-mega-menu';
 import { AiSearchShortcut } from '@/components/custom/music/ai-search-shortcut';
 import { AudioComFeaturedSections } from '@/components/custom/music/audiocom-featured-sections';
 import { AudiusSection } from '@/components/custom/music/audius-section';
@@ -145,8 +148,37 @@ export default function HomePage() {
       <AppTopBar />
       <main className={styles.home}>
         <section className={styles.hero} aria-labelledby="home-title">
+          {/* Effetti solo decorativi: rete «neurale» animata, onde sonore attorno al vinile e
+              forma d'onda in basso. Nascosti ai lettori di schermo, fermi con «riduci movimento». */}
+          <div className={styles.heroFx} aria-hidden="true">
+            <AiNeuralField className={styles.neural} />
+            <div className={styles.halo}>
+              <span />
+              <span />
+              <span />
+            </div>
+            <svg
+              className={styles.wave}
+              viewBox="0 0 1200 120"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path d="M0 60 Q 75 10 150 60 T 300 60 T 450 60 T 600 60 T 750 60 T 900 60 T 1050 60 T 1200 60 T 1350 60 T 1500 60 T 1650 60 T 1800 60 T 1950 60 T 2100 60 T 2250 60 T 2400 60" />
+              <path d="M0 60 Q 75 95 150 60 T 300 60 T 450 60 T 600 60 T 750 60 T 900 60 T 1050 60 T 1200 60 T 1350 60 T 1500 60 T 1650 60 T 1800 60 T 1950 60 T 2100 60 T 2250 60 T 2400 60" />
+            </svg>
+          </div>
           <div className={styles.heroContent}>
-            <p className={styles.heroLabel}>Musica, radio e podcast</p>
+            <p className={styles.heroLabel}>
+              <span className={styles.liveDot} aria-hidden="true" />
+              Musica, radio e podcast
+              <span className={styles.eq} aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+            </p>
             <h1 id="home-title">
               Segui il <em>suono.</em>
             </h1>
@@ -154,6 +186,10 @@ export default function HomePage() {
               Dai brani che ami a quelli che scoprirai oggi. Tutto in un unico player.
             </p>
             <LiveMusicSearch />
+            <div className={styles.heroActions}>
+              <ExploreMegaMenu />
+              <AiTypewriter className={styles.typewriter} />
+            </div>
           </div>
         </section>
 
