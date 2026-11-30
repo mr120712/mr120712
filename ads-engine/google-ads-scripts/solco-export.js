@@ -36,6 +36,8 @@ function main() {
   var ss = SpreadsheetApp.openByUrl(SHEET_URL);
   var out = { accounts: [], ad_groups: [], keywords: [], search_terms: [] };
   var errors = [];
+  // Da leggere PRIMA del ciclo: dopo select() l'account corrente è un cliente.
+  var managerId = AdsApp.currentAccount().getCustomerId();
 
   var it = AdsManagerApp.accounts().get();
   while (it.hasNext()) {
@@ -52,7 +54,7 @@ function main() {
   writeTab(ss, 'meta', TABS.meta, [
     ['aggiornato', new Date().toISOString()],
     ['periodo', PERIOD],
-    ['manager_id', AdsApp.currentAccount().getCustomerId()],
+    ['manager_id', managerId],
     ['account_letti', out.accounts.length],
     ['errori', errors.join(' | ')],
   ]);
