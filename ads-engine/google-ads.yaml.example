@@ -1,0 +1,13 @@
+# Credenziali Google Ads API — esempio.
+# Copia in `google-ads.yaml` (ignorato da git) e riempi con i tuoi valori.
+# Guida: https://developers.google.com/google-ads/api/docs/client-libs/python/configuration
+#
+# NON committare mai il file compilato: contiene segreti.
+
+developer_token: INSERISCI_DEVELOPER_TOKEN
+client_id: INSERISCI_OAUTH_CLIENT_ID.apps.googleusercontent.com
+client_secret: INSERISCI_OAUTH_CLIENT_SECRET
+refresh_token: INSERISCI_REFRESH_TOKEN
+# Solo se usi un account manager (MCC):
+# login_customer_id: 1234567890
+use_proto_plus: true

@@ -1,0 +1,66 @@
+"""Configurazione: tutto da variabili d'ambiente, nessun segreto nel codice.
+
+I valori sensibili (chiave Gemini, ID account, credenziali OAuth) NON vivono
+qui: si leggono dall'ambiente o da file ignorati da git. Un `.env` locale viene
+caricato se presente (python-dotenv), ma non è obbligatorio.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+try:  # dotenv è comodo ma non indispensabile
+    from dotenv import load_dotenv
+
+    load_dotenv()
+except Exception:  # pragma: no cover - percorso raro
+    pass
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _bool(name: str, default: bool = False) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+@dataclass(frozen=True)
+class Settings:
+    target_domain: str
+    gemini_api_key: str | None
+    gemini_model: str
+    google_ads_customer_id: str | None
+    google_ads_yaml: str
+    # Doppia guardia: anche con credenziali valide, l'apply resta un dry-run
+    # finché questo flag non è esplicitamente True.
+    apply_enabled: bool
+    data_dir: Path
+
+    @property
+    def target_url(self) -> str:
+        return f"https://{self.target_domain}"
+
+    @property
+    def llm_configured(self) -> bool:
+        return bool(self.gemini_api_key)
+
+
+def load_settings() -> Settings:
+    data_dir = Path(os.getenv("ADS_ENGINE_DATA_DIR", BASE_DIR / "data"))
+    data_dir.mkdir(parents=True, exist_ok=True)
+    return Settings(
+        target_domain=os.getenv("TARGET_DOMAIN", "solcomusic.online").strip(),
+        gemini_api_key=(os.getenv("GEMINI_API_KEY") or "").strip() or None,
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip(),
+        google_ads_customer_id=(os.getenv("GOOGLE_ADS_CUSTOMER_ID") or "").strip() or None,
+        google_ads_yaml=os.getenv("GOOGLE_ADS_YAML", "google-ads.yaml").strip(),
+        apply_enabled=_bool("GOOGLE_ADS_APPLY_ENABLED", False),
+        data_dir=data_dir,
+    )
+
+
+settings = load_settings()
