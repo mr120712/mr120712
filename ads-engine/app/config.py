@@ -55,7 +55,7 @@ def load_settings() -> Settings:
     return Settings(
         target_domain=os.getenv("TARGET_DOMAIN", "solcomusic.online").strip(),
         gemini_api_key=(os.getenv("GEMINI_API_KEY") or "").strip() or None,
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip(),
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip(),
         google_ads_customer_id=(os.getenv("GOOGLE_ADS_CUSTOMER_ID") or "").strip() or None,
         google_ads_yaml=os.getenv("GOOGLE_ADS_YAML", "google-ads.yaml").strip(),
         apply_enabled=_bool("GOOGLE_ADS_APPLY_ENABLED", False),
