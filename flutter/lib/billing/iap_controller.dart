@@ -4,7 +4,6 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
-import '../api/models.dart';
 import '../api/solco_api.dart';
 
 /// Fase della paywall.

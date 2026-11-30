@@ -1,5 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/models.dart';
@@ -215,13 +215,13 @@ class _TranscriptSheet extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 12, 20, 4),
               child: Row(
                 children: [
-                  const Icon(Icons.notes, color: kSolcoLime, size: 18),
-                  const SizedBox(width: 8),
-                  const Expanded(
+                  Icon(Icons.notes, color: kSolcoLime, size: 18),
+                  SizedBox(width: 8),
+                  Expanded(
                     child: Text('Trascrizione',
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   ),
@@ -345,7 +345,7 @@ class _TimedCues extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
                 decoration: BoxDecoration(
-                  color: isActive ? kSolcoLime.withOpacity(0.14) : null,
+                  color: isActive ? kSolcoLime.withValues(alpha: 0.14) : null,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(

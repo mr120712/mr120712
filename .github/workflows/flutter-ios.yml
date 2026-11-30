@@ -72,6 +72,8 @@ jobs:
         run: |
           if [ ! -d ios ]; then
             flutter create --platforms=ios,android --org online.solcomusic --project-name solco .
+            # Il test d'esempio del modello («MyApp», contatore) non riguarda Solco e non compila.
+            rm -f test/widget_test.dart
           else
             echo "ios/ già presente: salto."
           fi

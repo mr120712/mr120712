@@ -3,7 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:cached_network_image/cached_network_image.dart';
 // Flutter 3.47+ definisce un enum `RepeatMode` in Material che collide con il nostro
 // (player_controller.dart): nascondiamo quello di Material, qui non serve.
-import 'package:flutter/material.dart' hide RepeatMode;
+import 'package:material_ui/material_ui.dart' hide RepeatMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -306,7 +306,7 @@ class _LiveBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: kSolcoChristmasRed.withOpacity(0.18),
+        color: kSolcoChristmasRed.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -427,7 +427,7 @@ class _FavoriteAction extends ConsumerWidget {
         final messenger = ScaffoldMessenger.of(context);
         try {
           final api = await ref.read(apiProvider.future);
-          if (isFavorite && favId != null && existingId != null) {
+          if (isFavorite && favId != null) {
             await api.removeCollectionItem(favId, existingId);
             messenger.showSnackBar(const SnackBar(content: Text('Rimosso dai Preferiti.')));
           } else {
@@ -482,8 +482,8 @@ class _BlurredBackdrop extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  kSolcoNavy.withOpacity(0.55),
-                  kSolcoNavy.withOpacity(0.92),
+                  kSolcoNavy.withValues(alpha: 0.55),
+                  kSolcoNavy.withValues(alpha: 0.92),
                 ],
               ),
             ),
