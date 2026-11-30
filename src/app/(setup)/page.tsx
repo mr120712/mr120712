@@ -109,7 +109,9 @@ export default function HomePage() {
       <RecommendationsRow />
 
       {/* "La tua musica" offline, versione compatta: ascolto rapido; gestione completa in Libreria. */}
-      <LocalMusicHomeCard />
+      <div className={styles.feed}>
+        <LocalMusicHomeCard />
+      </div>
 
       {/* Anteprima della libreria pubblica dei brani caricati dagli utenti (solo se è attiva,
           src/lib/features.ts). */}
