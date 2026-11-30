@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
@@ -89,9 +89,9 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: kSolcoLime.withOpacity(0.12),
+        color: kSolcoLime.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: kSolcoLime.withOpacity(0.5)),
+        border: Border.all(color: kSolcoLime.withValues(alpha: 0.5)),
       ),
       child: Row(
         children: [

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Palette Solco: vinile scuro, superfici calde e accenti rame.
 const Color kSolcoNavy = Color(0xFF161310);
@@ -69,7 +69,7 @@ ThemeData solcoTheme() {
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: kSolcoNavyCard,
       elevation: 0,
-      indicatorColor: kSolcoLime.withOpacity(0.20),
+      indicatorColor: kSolcoLime.withValues(alpha: 0.20),
       labelTextStyle: WidgetStateProperty.all(
         const TextStyle(fontSize: 12, color: _muted),
       ),

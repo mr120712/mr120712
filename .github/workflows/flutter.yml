@@ -74,6 +74,8 @@ jobs:
           # quindi ios/ deve esistere pure in questa build Android, altrimenti il passo delle icone fallisce.
           if [ ! -d android ] || [ ! -d ios ]; then
             flutter create --platforms=android,ios --org online.solcomusic --project-name solco .
+            # Il test d'esempio del modello («MyApp», contatore) non riguarda Solco e non compila.
+            rm -f test/widget_test.dart
           else
             echo "android/ e ios/ già presenti: salto."
           fi
@@ -133,10 +135,10 @@ jobs:
       - name: Test Flutter, se presenti (non blocca la build)
         continue-on-error: true
         run: |
-          if [ -d test ]; then
+          if ls test/*_test.dart >/dev/null 2>&1; then
             flutter test
           else
-            echo "Nessuna cartella test/: niente test Flutter da eseguire."
+            echo "Nessun test Flutter da eseguire."
           fi
 
       - name: Compila il bundle Android (AAB)
