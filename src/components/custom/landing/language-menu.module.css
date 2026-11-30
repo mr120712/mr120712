@@ -1,0 +1,268 @@
+/* @polsia:user-owned — tendina «Lingua» della landing: palette della landing (crema, bruno, #8f3518). */
+@property --lang-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.root {
+  position: relative;
+  display: inline-flex;
+}
+
+.trigger {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  max-width: 11rem;
+  padding: 0 12px 0 11px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  /* 16 px: sotto questa misura Safari su iPhone ingrandisce la pagina. */
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    background-color 200ms ease;
+}
+
+/* Riflesso che attraversa il pulsante ogni tanto. */
+.trigger::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 35%,
+    color-mix(in srgb, var(--primary) 16%, transparent) 50%,
+    transparent 65%
+  );
+  transform: translateX(-120%);
+  animation: lang-sweep 5s ease-in-out infinite;
+  content: "";
+}
+
+.trigger:hover,
+.root[data-open] .trigger {
+  border-color: var(--primary);
+  background-color: var(--muted);
+  box-shadow: 0 8px 26px -14px color-mix(in srgb, var(--primary) 80%, transparent);
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.globe {
+  width: 16px;
+  flex: none;
+  color: var(--primary);
+  transition: transform 600ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.trigger:hover .globe,
+.root[data-open] .globe {
+  transform: rotate(200deg);
+}
+
+.current {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  width: 15px;
+  flex: none;
+  opacity: 0.7;
+  transition: transform 280ms cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+
+.root[data-open] .chevron {
+  transform: rotate(180deg);
+}
+
+.panel {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 10px);
+  right: 0;
+  min-width: 220px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  outline: none;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    conic-gradient(
+      from var(--lang-angle),
+      var(--border),
+      var(--primary),
+      var(--border),
+      #d98a5a,
+      var(--border)
+    )
+    border-box;
+  box-shadow:
+    0 26px 60px -24px rgb(60 30 10 / 45%),
+    0 0 40px -26px var(--primary);
+  transform-origin: top right;
+  animation:
+    lang-unfold 380ms cubic-bezier(0.2, 0.9, 0.25, 1) both,
+    lang-spin 7s linear infinite;
+}
+
+.panel:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--ring),
+    0 26px 60px -24px rgb(60 30 10 / 45%);
+}
+
+.option {
+  display: grid;
+  outline: none;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  color: var(--foreground);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  animation: lang-item 420ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  animation-delay: calc(var(--i, 0) * 35ms + 70ms);
+  transition:
+    background-color 150ms ease,
+    transform 150ms ease;
+}
+
+.option[data-active] {
+  background: color-mix(in srgb, var(--primary) 11%, transparent);
+  transform: translateX(3px);
+}
+
+.option[aria-selected="true"] {
+  color: var(--primary);
+}
+
+.code {
+  display: grid;
+  width: 30px;
+  height: 24px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease,
+    transform 300ms cubic-bezier(0.2, 0.9, 0.3, 1.5);
+}
+
+.option[data-active] .code,
+.option[aria-selected="true"] .code {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.option[data-active] .code {
+  transform: rotate(-6deg) scale(1.06);
+}
+
+.optionLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.check {
+  width: 16px;
+  color: var(--primary);
+  animation: lang-pop 420ms cubic-bezier(0.2, 0.9, 0.3, 1.6) both;
+}
+
+@keyframes lang-unfold {
+  from {
+    clip-path: inset(0 0 100% 0 round 18px);
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 18px);
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes lang-item {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes lang-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3) rotate(-30deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes lang-spin {
+  to {
+    --lang-angle: 360deg;
+  }
+}
+
+@keyframes lang-sweep {
+  0%,
+  70% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger::before,
+  .panel,
+  .option,
+  .check {
+    animation: none;
+  }
+
+  .globe,
+  .chevron,
+  .option {
+    transition: none;
+  }
+}
