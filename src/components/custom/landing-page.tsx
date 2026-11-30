@@ -22,7 +22,8 @@ import styles from './landing-page.module.css';
 
 const listeningLinks = [
   { href: '/search', key: 'music', icon: Disc3 },
-  { href: '/radio', key: 'radio', icon: Radio },
+  // Radio: la vetrina pubblica (elenco leggibile senza account), non la pagina dietro il login.
+  { href: '/ascolta/radio', key: 'radio', icon: Radio },
   { href: '/podcasts', key: 'podcasts', icon: Mic },
 ] as const;
 

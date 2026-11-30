@@ -16,5 +16,6 @@ export async function seoRoutes(): Promise<SeoRoute[]> {
   // Le pagine dei generi (/generi/<slug>) stanno dietro il muro di login (require-login.tsx): per
   // Google sono solo un invito ad accedere (noindex), quindi non vanno nella sitemap. Se un giorno
   // diventano pubbliche, basta restituirle di nuovo (genreCatalog → /generi/<slug>).
-  return [];
+  // Pagine pubbliche senza voce di menu: la vetrina delle radio italiane (/ascolta/radio).
+  return [{ path: '/ascolta/radio', priority: 0.8, changeFrequency: 'daily' }];
 }
