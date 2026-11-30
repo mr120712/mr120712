@@ -18,7 +18,12 @@ export function romeMonth(now: Date) {
 
 export type PlayDecision =
   | { allowed: true; counted: boolean; used: number; limit: number | null }
-  | { allowed: false; reason: 'login_required' | 'monthly_limit'; used: number; limit: number };
+  | {
+      allowed: false;
+      reason: 'login_required' | 'monthly_limit' | 'premium_required';
+      used: number;
+      limit: number;
+    };
 
 /**
  * Le stesse regole per ogni conteggio Free; `limit` è il tetto del conteggio in cui entra il brano

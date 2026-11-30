@@ -10,6 +10,7 @@ import 'server-only';
 import { NextResponse } from 'next/server';
 import type { ZodType } from 'zod';
 import { auth } from '@/lib/auth';
+import { hasPremiumAccess } from '@/lib/business/premium-access.server';
 import { enforceRateLimit, getRateLimitIdentity } from '@/lib/business/rate-limit.server';
 import { type HomeTrack, HomeTrackResultSchema } from '@/lib/contracts/home-tracks';
 import {
@@ -176,6 +177,14 @@ export async function GET(request: Request) {
     }
   }
 
+  // I brani in evidenza sono riservati al Premium: un Free (o un ospite) non li riceve nemmeno nella
+  // ricerca. La decisione dipende dall'utente, quindi una risposta che li contiene non entra mai
+  // nella cache condivisa (sotto).
+  const premium = session?.user
+    ? await hasPremiumAccess(session.user.id).catch(() => false)
+    : false;
+  const includeFeatured = featuredRequested && premium;
+
   const [youtube, radio, podcasts, featured] = await Promise.all([
     youtubeRequested
       ? withDeadline(
@@ -186,7 +195,7 @@ export async function GET(request: Request) {
       : Promise.resolve(YOUTUBE_SKIPPED),
     withDeadline(() => radioSection(query), SOURCE_TIMEOUT_MS.radio, RADIO_UNAVAILABLE),
     withDeadline(() => podcastSection(query), SOURCE_TIMEOUT_MS.podcasts, PODCAST_UNAVAILABLE),
-    featuredRequested
+    includeFeatured
       ? withDeadline(() => featuredSection(query), SOURCE_TIMEOUT_MS.featured, FEATURED_UNAVAILABLE)
       : Promise.resolve(null),
   ]);
@@ -212,12 +221,11 @@ export async function GET(request: Request) {
     ...(youtube.notice ? { youtube: youtube.notice } : {}),
   });
 
-  // Nelle regole di cache contano solo le fonti pubbliche (i brani in evidenza sono uguali per
-  // tutti, come la Home); YouTube (per identità) forza no-store.
-  const cacheControl = unifiedCacheControl(
-    youtubeRequested,
-    [radio.status, podcasts.status, ...(featured ? [featured.status] : [])],
-    featured?.status === 'results',
-  );
+  // I brani in evidenza ora dipendono dall'utente (solo Premium): una risposta che li contiene non
+  // va mai nella cache condivisa, altrimenti un Free potrebbe riceverla. Per gli altri la regola non
+  // cambia (fonti pubbliche; YouTube per identità forza no-store).
+  const cacheControl = featured
+    ? 'private, no-store'
+    : unifiedCacheControl(youtubeRequested, [radio.status, podcasts.status], false);
   return NextResponse.json(body, { headers: { 'Cache-Control': cacheControl } });
 }

@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   enforceRateLimit: vi.fn(),
   getRateLimitIdentity: vi.fn(),
   getSession: vi.fn(),
+  premium: vi.fn(),
   searchFeaturedTracks: vi.fn(),
 }));
 
@@ -23,6 +24,7 @@ vi.mock('@/lib/music/featured-search.server', () => ({
   searchFeaturedTracks: mocks.searchFeaturedTracks,
 }));
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: mocks.getSession } } }));
+vi.mock('@/lib/business/premium-access.server', () => ({ hasPremiumAccess: mocks.premium }));
 vi.mock('@/lib/business/rate-limit.server', () => ({
   enforceRateLimit: mocks.enforceRateLimit,
   getRateLimitIdentity: mocks.getRateLimitIdentity,
@@ -113,7 +115,9 @@ function youtubeResult(
 }
 
 beforeEach(() => {
-  mocks.getSession.mockReset().mockResolvedValue(null);
+  // I brani in evidenza sono riservati al Premium; i test della fonte `featured` usano un Premium.
+  mocks.getSession.mockReset().mockResolvedValue({ user: { id: 'premium-user' } });
+  mocks.premium.mockReset().mockResolvedValue(true);
   mocks.getRateLimitIdentity.mockReset().mockReturnValue(`ip:${ip}`);
   mocks.enforceRateLimit.mockReset().mockResolvedValue(null);
   mocks.searchMusic.mockReset().mockResolvedValue(youtubeResult([youtubeVideo('vvvvvvvvvvv')]));
@@ -211,6 +215,23 @@ describe('GET /api/music/search-all', () => {
     expect(body.sources.youtube.status).toBe('results');
     expect(body.sources.youtube.videos.map((video) => video.videoId)).toEqual(['sssssssssss']);
     expect(body.youtube).toEqual(savedNotice);
+  });
+
+  it('un Free (o un ospite) non riceve i brani in evidenza nemmeno con featured=1', async () => {
+    mocks.premium.mockResolvedValue(false);
+    mocks.searchFeaturedTracks.mockResolvedValue({
+      outcome: 'results',
+      tracks: [featuredTrack('Khruangbin - August 10.mp3', 'August 10', 'Khruangbin')],
+    });
+    mocks.listStations.mockResolvedValue({ outcome: 'no_results', stations: [] });
+    mocks.searchPodcasts.mockResolvedValue({ outcome: 'no_results', podcasts: [] });
+    mocks.searchMusic.mockResolvedValue(youtubeResult([]));
+    const body = UnifiedSearchResponseSchema.parse(
+      await (await request('august 10', true, true)).json(),
+    );
+    expect(body.sources.featured).toBeUndefined();
+    expect(body.results.some((entry) => entry.kind === 'featured')).toBe(false);
+    expect(mocks.searchFeaturedTracks).not.toHaveBeenCalled();
   });
 
   it('deduplica lo stesso brano fra catalogo Solco e YouTube', async () => {

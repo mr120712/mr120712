@@ -240,7 +240,7 @@ describe('id storici di audio.com (fonte rimossa)', () => {
   });
 });
 
-describe('brani in evidenza (upload:<pathname>): conteggio Free a parte, 30 avvii al mese', () => {
+describe('brani in evidenza (upload:<pathname>): riservati al Premium', () => {
   const featured = 'upload:Pop/Autrice - Canzone.mp3';
   const permit = (qualifiedId: string) =>
     playsRoute(
@@ -309,10 +309,18 @@ describe('brani in evidenza (upload:<pathname>): conteggio Free a parte, 30 avvi
     });
   });
 
-  it('il 31° brano in evidenza del mese è bloccato; i 40 ascolti del catalogo non c’entrano', async () => {
+  it('un Free non ascolta i brani in evidenza: premium_required subito; il catalogo resta indipendente', async () => {
     const user = { id: 'featured-user' };
     const now = new Date('2026-11-20T10:00:00Z');
-    // Il catalogo è già esaurito: non tocca i brani in evidenza.
+    // Primo tentativo di un brano in evidenza: bloccato subito, nessuna riga scritta.
+    expect(await consumePlay(user, featured, now)).toEqual({
+      allowed: false,
+      reason: 'premium_required',
+      used: 0,
+      limit: 0,
+    });
+    expect(featuredRows()).toHaveLength(0);
+    // Il catalogo (podcast) ha il suo conteggio, indipendente dai brani in evidenza.
     for (let i = 0; i < FREE_MONTHLY_PLAYS; i += 1) {
       expect((await consumePlay(user, `podcast:1~track${7000 + i}`, now)).allowed).toBe(true);
     }
@@ -321,38 +329,20 @@ describe('brani in evidenza (upload:<pathname>): conteggio Free a parte, 30 avvi
       reason: 'monthly_limit',
       limit: FREE_MONTHLY_PLAYS,
     });
-    for (let i = 0; i < FEATURED_FREE_MONTHLY_PLAYS; i += 1) {
-      expect(await consumePlay(user, `upload:Pop/brano-${i}.mp3`, now)).toMatchObject({
-        allowed: true,
-        counted: true,
-        used: i + 1,
-        limit: FEATURED_FREE_MONTHLY_PLAYS,
-      });
-    }
-    expect(await consumePlay(user, featured, now)).toEqual({
+    // Un brano in evidenza resta comunque bloccato (il catalogo esaurito non c'entra).
+    expect(await consumePlay(user, featured, now)).toMatchObject({
       allowed: false,
-      reason: 'monthly_limit',
-      used: FEATURED_FREE_MONTHLY_PLAYS,
-      limit: FEATURED_FREE_MONTHLY_PLAYS,
+      reason: 'premium_required',
     });
-    // Riprendere uno dei 30 entro la finestra di riascolto: ammesso, non contato.
-    expect(await consumePlay(user, 'upload:Pop/brano-3.mp3', now)).toMatchObject({
+    // Premium: ascolta i brani in evidenza senza limite e senza righe.
+    mocks.premium.mockResolvedValue(true);
+    expect(await consumePlay(user, featured, now)).toEqual({
       allowed: true,
       counted: false,
-      used: FEATURED_FREE_MONTHLY_PLAYS,
+      used: 0,
+      limit: null,
     });
-    expect(featuredRows()).toHaveLength(FEATURED_FREE_MONTHLY_PLAYS);
-    // Il conteggio del catalogo non è cambiato per i 30 avvii in evidenza.
-    expect(await consumePlay(user, 'podcast:1~track-extra', now)).toMatchObject({
-      allowed: false,
-      used: FREE_MONTHLY_PLAYS,
-    });
-    // Nuovo mese: si riparte.
-    expect(await consumePlay(user, featured, new Date('2026-12-01T10:00:00Z'))).toMatchObject({
-      allowed: true,
-      used: 1,
-      limit: FEATURED_FREE_MONTHLY_PLAYS,
-    });
+    expect(featuredRows()).toHaveLength(0);
   });
 
   it('ospite: accesso richiesto con il tetto dei brani in evidenza; Premium senza limite e senza righe', async () => {
@@ -372,30 +362,17 @@ describe('brani in evidenza (upload:<pathname>): conteggio Free a parte, 30 avvi
     expect(mocks.plays).toHaveLength(0);
   });
 
-  it('il permesso del player verifica soltanto (200 senza righe) e rifiuta con 402 oltre i 30', async () => {
+  it('il permesso del player rifiuta un Free con 402 premium_required; Premium riceve 200', async () => {
     mocks.user.mockResolvedValue({ id: 'featured-user' });
-    const ok = await permit(featured);
-    expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual({ allowed: true, used: 1, limit: FEATURED_FREE_MONTHLY_PLAYS });
-    expect(featuredRows()).toHaveLength(0);
-
-    const month = romeMonth(new Date());
-    for (let i = 0; i < FEATURED_FREE_MONTHLY_PLAYS; i += 1) {
-      mocks.plays.push({
-        userId: 'featured-user',
-        qualifiedId: `upload:Pop/brano-${i}.mp3`,
-        month,
-        createdAt: new Date(Date.now() - 3_600_000),
-      });
-    }
     const blocked = await permit(featured);
     expect(blocked.status).toBe(402);
     expect(await blocked.json()).toEqual({
       allowed: false,
-      reason: 'monthly_limit',
-      used: FEATURED_FREE_MONTHLY_PLAYS,
-      limit: FEATURED_FREE_MONTHLY_PLAYS,
+      reason: 'premium_required',
+      used: 0,
+      limit: 0,
     });
+    expect(featuredRows()).toHaveLength(0);
     // Un episodio di podcast segue il suo conteggio: libero.
     expect(await (await permit('podcast:1~still-free')).json()).toEqual({
       allowed: true,
@@ -404,5 +381,12 @@ describe('brani in evidenza (upload:<pathname>): conteggio Free a parte, 30 avvi
     });
     // Un upload pubblico non è un id del permesso.
     expect((await permit(`upload:${'c'.repeat(25)}`)).status).toBe(400);
+
+    // Premium: il permesso passa senza limite e senza righe.
+    mocks.premium.mockResolvedValue(true);
+    const ok = await permit(featured);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ allowed: true, used: 0, limit: null });
+    expect(featuredRows()).toHaveLength(0);
   });
 });

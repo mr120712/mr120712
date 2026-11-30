@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   searchFeaturedTracks: vi.fn(),
   enforceRateLimit: vi.fn(),
+  getSession: vi.fn(),
+  premium: vi.fn(),
   env: { BLOB_READ_WRITE_TOKEN: 'tok_test' as string | undefined },
 }));
 
@@ -15,7 +17,8 @@ vi.mock('@/lib/env', () => ({ env: mocks.env }));
 vi.mock('@/lib/music/featured-search.server', () => ({
   searchFeaturedTracks: mocks.searchFeaturedTracks,
 }));
-vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: vi.fn(async () => null) } } }));
+vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: mocks.getSession } } }));
+vi.mock('@/lib/business/premium-access.server', () => ({ hasPremiumAccess: mocks.premium }));
 vi.mock('@/lib/business/rate-limit.server', () => ({
   enforceRateLimit: mocks.enforceRateLimit,
   getRateLimitIdentity: vi.fn(() => 'ip:192.0.2.9'),
@@ -41,6 +44,9 @@ function get(query: string) {
 beforeEach(() => {
   mocks.env.BLOB_READ_WRITE_TOKEN = 'tok_test';
   mocks.enforceRateLimit.mockReset().mockResolvedValue(null);
+  // I brani in evidenza sono riservati al Premium: per gli altri test l'utente è Premium.
+  mocks.getSession.mockReset().mockResolvedValue({ user: { id: 'premium-user' } });
+  mocks.premium.mockReset().mockResolvedValue(true);
   mocks.searchFeaturedTracks
     .mockReset()
     .mockResolvedValue({ outcome: 'results', tracks: [featured] });
@@ -67,6 +73,18 @@ describe('GET /api/music/background-sources', () => {
     mocks.searchFeaturedTracks.mockResolvedValue({ outcome: 'unavailable', tracks: [] });
     const body = BackgroundSourcesResponseSchema.parse(await (await get('notte')).json());
     expect(body.featured).toEqual({ status: 'unavailable', tracks: [], configured: false });
+  });
+
+  it('un Free (o un ospite) non riceve brani in evidenza: riservati al Premium', async () => {
+    mocks.premium.mockResolvedValue(false);
+    const free = BackgroundSourcesResponseSchema.parse(await (await get('notte')).json());
+    expect(free.featured).toEqual({ status: 'empty', tracks: [], configured: true });
+    expect(mocks.searchFeaturedTracks).not.toHaveBeenCalled();
+
+    mocks.getSession.mockResolvedValue(null); // ospite
+    const guest = BackgroundSourcesResponseSchema.parse(await (await get('notte')).json());
+    expect(guest.featured).toEqual({ status: 'empty', tracks: [], configured: true });
+    expect(mocks.searchFeaturedTracks).not.toHaveBeenCalled();
   });
 
   it('senza ricerca o oltre 80 caratteri risponde 400 e non interroga le fonti', async () => {

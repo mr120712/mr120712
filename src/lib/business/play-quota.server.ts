@@ -151,6 +151,12 @@ async function resolvePlay(
       limit: premium ? null : FREE_MONTHLY_PLAYS,
     };
   }
+  // I brani in evidenza sono riservati al Premium: un account Free non li ascolta (prima di qualsiasi
+  // conteggio o byte audio). Gli ospiti ricevono `login_required` più sopra; dopo l'accesso, un
+  // account Free arriva qui e riceve `premium_required`.
+  if (quotaClass === 'featured' && !premium) {
+    return { allowed: false, reason: 'premium_required', used: 0, limit: 0 };
+  }
   if (premium) {
     return decidePlay({
       signedIn: true,

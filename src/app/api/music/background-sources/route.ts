@@ -6,6 +6,7 @@
 import 'server-only';
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
+import { hasPremiumAccess } from '@/lib/business/premium-access.server';
 import { enforceRateLimit, getRateLimitIdentity } from '@/lib/business/rate-limit.server';
 import { BackgroundSourcesResponseSchema } from '@/lib/contracts/background-sources';
 import { type HomeTrack, HomeTrackResultSchema } from '@/lib/contracts/home-tracks';
@@ -64,11 +65,17 @@ export async function GET(request: Request) {
       return limited;
     }
   }
-  const featured = await withDeadline<FeaturedSection>(
-    () => featuredSection(query),
-    FEATURED_TIMEOUT_MS,
-    { status: 'unavailable', tracks: [] },
-  );
+  // «Ascolta in background» riproduce brani in evidenza: è una funzione del Premium. Un Free (o un
+  // ospite) non riceve nessun brano da questa fonte.
+  const premium = session?.user
+    ? await hasPremiumAccess(session.user.id).catch(() => false)
+    : false;
+  const featured: FeaturedSection = premium
+    ? await withDeadline<FeaturedSection>(() => featuredSection(query), FEATURED_TIMEOUT_MS, {
+        status: 'unavailable',
+        tracks: [],
+      })
+    : { status: 'empty', tracks: [] };
   const configured = Boolean(env.BLOB_READ_WRITE_TOKEN);
   return NextResponse.json(
     BackgroundSourcesResponseSchema.parse({ featured: { ...featured, configured } }),
