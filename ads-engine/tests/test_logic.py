@@ -167,3 +167,29 @@ def test_yaml_with_empty_fields_is_not_connected(tmp_path, monkeypatch):
     conn = google_ads.GoogleAdsConnector()
     assert conn.connected is False
     assert "client_id" in (conn.connect_error or "")
+
+
+def test_agent_retries_once_on_malformed_json(monkeypatch):
+    import asyncio
+    import json as _json
+
+    from app import agents
+
+    calls = {"n": 0}
+
+    async def flaky(system, prompt):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise _json.JSONDecodeError("Expecting ',' delimiter", "{", 1)
+        return {"notes": ["ok"]}
+
+    monkeypatch.setattr(agents, "generate_json", flaky)
+    report = asyncio.run(agents.Agent("site_analyst", "x").run("ctx"))
+    assert report.ok and calls["n"] == 2
+
+    async def always_bad(system, prompt):
+        raise _json.JSONDecodeError("bad", "{", 1)
+
+    monkeypatch.setattr(agents, "generate_json", always_bad)
+    report = asyncio.run(agents.Agent("site_analyst", "x").run("ctx"))
+    assert report.ok is False and "bad" in report.error

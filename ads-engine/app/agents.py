@@ -135,16 +135,24 @@ class Agent:
         self.name = name
         self.system_instruction = system_instruction
 
+    # Un JSON malformato dall'LLM capita di rado: si riprova una volta sola.
+    max_attempts = 2
+
     async def run(self, context: str) -> AgentReport:
-        try:
-            raw = await generate_json(self.system_instruction, context)
-            return AgentReport(agent=self.name, ok=True, raw=raw, summary=raw.get("summary"))
-        except LlmNotConfigured as exc:
-            return AgentReport(agent=self.name, ok=False, error=str(exc))
-        except (LlmError, json.JSONDecodeError) as exc:
-            return AgentReport(agent=self.name, ok=False, error=str(exc))
-        except Exception as exc:  # pragma: no cover - difensivo
-            return AgentReport(agent=self.name, ok=False, error=f"Errore imprevisto: {exc}")
+        last_error = ""
+        for _ in range(self.max_attempts):
+            try:
+                raw = await generate_json(self.system_instruction, context)
+                if not isinstance(raw, dict):
+                    raise LlmError("La risposta dell'LLM non è un oggetto JSON.")
+                return AgentReport(agent=self.name, ok=True, raw=raw, summary=raw.get("summary"))
+            except LlmNotConfigured as exc:
+                return AgentReport(agent=self.name, ok=False, error=str(exc))
+            except (LlmError, json.JSONDecodeError) as exc:
+                last_error = str(exc)
+            except Exception as exc:  # pragma: no cover - difensivo
+                return AgentReport(agent=self.name, ok=False, error=f"Errore imprevisto: {exc}")
+        return AgentReport(agent=self.name, ok=False, error=last_error)
 
 
 def validate_rsa(ad: RsaAd) -> RsaAd:
