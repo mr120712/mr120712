@@ -24,9 +24,37 @@ class LlmError(RuntimeError):
 _client = None
 
 
+def _vertex_credentials():
+    """Credenziali OAuth (google-ads.yaml) per Vertex AI: servono lo scope cloud-platform."""
+    import yaml  # type: ignore
+    from google.oauth2.credentials import Credentials  # type: ignore
+
+    try:
+        with open(settings.google_ads_yaml, encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+    except FileNotFoundError as exc:
+        raise LlmNotConfigured(
+            f"Vertex AI: file credenziali '{settings.google_ads_yaml}' assente."
+        ) from exc
+    fields = ("client_id", "client_secret", "refresh_token")
+    missing = [k for k in fields if not str(data.get(k) or "").strip()]
+    if missing:
+        raise LlmNotConfigured(f"Vertex AI: credenziali OAuth incomplete, manca {', '.join(missing)}.")
+    return Credentials(
+        token=None,
+        refresh_token=str(data["refresh_token"]).strip(),
+        client_id=str(data["client_id"]).strip(),
+        client_secret=str(data["client_secret"]).strip(),
+        token_uri="https://oauth2.googleapis.com/token",
+        scopes=["https://www.googleapis.com/auth/cloud-platform"],
+    )
+
+
 def _get_client():
     global _client
     if not settings.llm_configured:
+        if settings.llm_provider == "vertex":
+            raise LlmNotConfigured("LLM_PROVIDER=vertex ma VERTEX_PROJECT non è impostato.")
         raise LlmNotConfigured(
             "GEMINI_API_KEY non impostata. Mettila nel file .env (non in chat, mai committata)."
         )
@@ -35,7 +63,16 @@ def _get_client():
         # finché non si chiama davvero l'LLM.
         from google import genai  # type: ignore
 
-        _client = genai.Client(api_key=settings.gemini_api_key)
+        if settings.llm_provider == "vertex":
+            # Gemini su Vertex AI: fatturato al progetto Google Cloud (crediti Cloud).
+            _client = genai.Client(
+                vertexai=True,
+                project=settings.vertex_project,
+                location=settings.vertex_location,
+                credentials=_vertex_credentials(),
+            )
+        else:
+            _client = genai.Client(api_key=settings.gemini_api_key)
     return _client
 
 

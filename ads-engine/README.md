@@ -125,6 +125,15 @@ Se Google non approva l'accesso Basic/Explorer al progetto Cloud, imposta
 script che gira dentro Google Ads, e le modifiche approvate le applica un
 secondo script (prima in Anteprima). Istruzioni: [google-ads-scripts/README.md](google-ads-scripts/README.md).
 
+## Gemini con i crediti Google Cloud (Vertex AI)
+
+Con `LLM_PROVIDER=vertex` gli agenti usano Gemini tramite **Vertex AI** nel
+progetto `VERTEX_PROJECT`: il costo viene scalato dai crediti/fatturazione di
+Google Cloud invece che dal credito prepagato di AI Studio. Serve:
+- l'**API Vertex AI** abilitata e la **fatturazione** collegata al progetto;
+- un refresh token con lo scope `cloud-platform` (lo chiede già
+  `scripts/generate_refresh_token.py`), in `google-ads.yaml`.
+
 ## Test
 
 ```bash

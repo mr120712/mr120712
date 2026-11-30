@@ -45,6 +45,11 @@ class Settings:
     # scritto dallo script Google Ads, nessuna approvazione necessaria).
     ads_data_source: str
     google_ads_sheet_id: str | None
+    # Gemini: "aistudio" (chiave API, credito prepagato AI Studio) oppure
+    # "vertex" (Vertex AI nel progetto Google Cloud, scalato dai crediti Cloud).
+    llm_provider: str
+    vertex_project: str | None
+    vertex_location: str
 
     @property
     def target_url(self) -> str:
@@ -52,6 +57,9 @@ class Settings:
 
     @property
     def llm_configured(self) -> bool:
+        if self.llm_provider == "vertex":
+            # Le credenziali OAuth stanno in google-ads.yaml: qui basta il progetto.
+            return bool(self.vertex_project)
         return bool(self.gemini_api_key)
 
 
@@ -69,6 +77,9 @@ def load_settings() -> Settings:
         google_ads_api_version=os.getenv("GOOGLE_ADS_API_VERSION", "v26").strip(),
         ads_data_source=os.getenv("ADS_DATA_SOURCE", "api").strip().lower(),
         google_ads_sheet_id=(os.getenv("GOOGLE_ADS_SHEET_ID") or "").strip() or None,
+        llm_provider=os.getenv("LLM_PROVIDER", "aistudio").strip().lower(),
+        vertex_project=(os.getenv("VERTEX_PROJECT") or "").strip() or None,
+        vertex_location=os.getenv("VERTEX_LOCATION", "global").strip(),
     )
 
 

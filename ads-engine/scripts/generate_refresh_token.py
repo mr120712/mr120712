@@ -42,6 +42,8 @@ import sys
 SCOPES = [
     "https://www.googleapis.com/auth/adwords",
     "https://www.googleapis.com/auth/spreadsheets",
+    # Gemini su Vertex AI (LLM_PROVIDER=vertex), fatturato al progetto Cloud.
+    "https://www.googleapis.com/auth/cloud-platform",
 ]
 
 
