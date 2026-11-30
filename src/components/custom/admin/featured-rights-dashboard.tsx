@@ -101,6 +101,7 @@ import {
   type FeaturedRightsTrack,
   type FeaturedRightsTranscription,
 } from '@/lib/contracts/admin-featured-rights';
+import { LrcLibCandidateQuery, LrcLibQuery, LrcLibResponse } from '@/lib/contracts/lrclib';
 import {
   ALIGN_LYRICS_MAX_CHARS,
   type RefineLyricsResponse,
@@ -340,13 +341,299 @@ export function FeaturedRightsDashboard() {
           <ErrorState message={error} stale={data !== null} onRetry={refresh} retrying={loading} />
         ) : null}
         {loading && !data && !error ? <LoadingState /> : null}
-        {data ? <Report data={data} /> : null}
+        {data ? <Report data={data} onLyricsSaved={reloadAfterRefresh} /> : null}
       </AppSurface>
     </TranscriptionSessionsContext.Provider>
   );
 }
 
-function Report({ data }: { data: AdminFeaturedRights }) {
+type LrcLibMatch = NonNullable<ReturnType<typeof LrcLibResponse.parse>['match']>;
+
+function LrcLibLookup({
+  tracks,
+  onSaved,
+}: {
+  tracks: readonly FeaturedRightsTrack[];
+  onSaved: () => void;
+}) {
+  const inputId = useId();
+  const eligible = tracks.filter((track) => track.declared && track.testo);
+  const [pathname, setPathname] = useState('');
+  const [match, setMatch] = useState<LrcLibMatch | null>(null);
+  const [candidates, setCandidates] = useState<Record<string, LrcLibMatch>>({});
+  const [searched, setSearched] = useState<ReadonlySet<string>>(() => new Set());
+  const missing = eligible.filter((track) => track.lyrics.status === 'none' && track.artist);
+  const remaining = missing.filter((track) => !searched.has(track.pathname));
+  const suggestions = missing.filter((track) => candidates[track.pathname]);
+  const [pending, setPending] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [message, setMessage] = useState('');
+  const selected = eligible.find((track) => track.pathname === pathname);
+
+  function clearMatch() {
+    setMatch(null);
+    setConfirmed(false);
+    setMessage('');
+  }
+
+  async function lookup(form: HTMLFormElement) {
+    if (pending || !selected) return;
+    clearMatch();
+    const fields = new FormData(form);
+    const query = LrcLibQuery.safeParse({
+      title: fields.get('title'),
+      artist: fields.get('artist'),
+      album: fields.get('album'),
+      duration: Number(fields.get('duration')),
+    });
+    if (!query.success) {
+      setMessage('Inserisci titolo, artista, album e durata in secondi.');
+      return;
+    }
+    setPending(true);
+    try {
+      const result = await apiFetch('/api/admin/featured-rights/lrclib', {
+        method: 'POST',
+        body: JSON.stringify(query.data),
+        schema: LrcLibResponse,
+      });
+      setMatch(result.match);
+      if (!result.match) setMessage('Nessun testo sincronizzato per questa versione del brano.');
+    } catch {
+      setMessage('Ricerca LRCLIB non riuscita. Riprova tra poco.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function scanMissing() {
+    if (pending || remaining.length === 0) return;
+    clearMatch();
+    setPending(true);
+    let found = 0;
+    let checked = 0;
+    try {
+      for (const track of remaining.slice(0, 10)) {
+        const query = LrcLibCandidateQuery.safeParse({ title: track.title, artist: track.artist });
+        if (query.success) {
+          const result = await apiFetch('/api/admin/featured-rights/lrclib', {
+            method: 'POST',
+            body: JSON.stringify(query.data),
+            schema: LrcLibResponse,
+          });
+          const candidate = result.match;
+          if (candidate) {
+            found++;
+            setCandidates((previous) => ({ ...previous, [track.pathname]: candidate }));
+          }
+        }
+        checked++;
+        setSearched((previous) => new Set(previous).add(track.pathname));
+      }
+      setMessage(`Brani controllati: ${checked}. Proposte trovate: ${found}.`);
+    } catch {
+      setMessage(`Ricerca interrotta dopo ${checked} brani. Puoi riprovare con quelli rimasti.`);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function openCandidate(track: FeaturedRightsTrack) {
+    clearMatch();
+    setPathname(track.pathname);
+    setMatch(candidates[track.pathname] ?? null);
+  }
+
+  async function save() {
+    if (pending || !selected || !confirmed || !match) return;
+    setPending(true);
+    setMessage('');
+    try {
+      const result = await apiFetch(SAVE_LYRICS_ENDPOINT, {
+        method: 'POST',
+        body: JSON.stringify({ pathname: selected.pathname, lrc: match.lrc, overwrite: false }),
+        schema: SaveLyricsResponseSchema,
+      });
+      clearMatch();
+      setMessage(
+        `Testo salvato. Comparirà nel player entro circa ${result.visibleWithinMinutes} minuti.`,
+      );
+      setCandidates((previous) => {
+        const next = { ...previous };
+        delete next[selected.pathname];
+        return next;
+      });
+      onSaved();
+    } catch (error) {
+      setMessage(
+        actionErrorMessage(
+          error,
+          'Salvataggio non riuscito. Il testo esistente non viene sostituito.',
+        ),
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <details className="rounded-xl border p-4">
+      <summary className="cursor-pointer font-medium">
+        Cerca un testo sincronizzato su LRCLIB
+      </summary>
+      {eligible.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Serve un brano con i diritti sul testo dichiarati.
+        </p>
+      ) : (
+        <form
+          className="mt-3 space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void lookup(event.currentTarget);
+          }}
+        >
+          <div className="space-y-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending || remaining.length === 0}
+              onClick={() => void scanMissing()}
+            >
+              Cerca automaticamente i testi mancanti
+            </Button>
+            <p className="text-sm text-muted-foreground">
+              {remaining.length} brani autorizzati con artista da controllare, fino a 10 per
+              ricerca.
+            </p>
+            {suggestions.length ? (
+              <ul className="space-y-1">
+                {suggestions.map((track) => (
+                  <li key={track.pathname}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={pending}
+                      onClick={() => openCandidate(track)}
+                    >
+                      Verifica {track.artist} — {track.title}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+          <label className="grid gap-1 text-sm">
+            Brano in evidenza
+            <select
+              className={styles.select}
+              disabled={pending}
+              value={pathname}
+              onChange={(event) => {
+                setPathname(event.target.value);
+                clearMatch();
+              }}
+            >
+              <option value="">Seleziona un brano</option>
+              {eligible.map((track) => (
+                <option key={track.pathname} value={track.pathname}>
+                  {track.artist ? `${track.artist} — ` : ''}
+                  {track.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          {selected ? (
+            <>
+              <fieldset
+                key={pathname}
+                disabled={pending}
+                className="grid gap-3 sm:grid-cols-2"
+                onChange={clearMatch}
+              >
+                <label htmlFor={`${inputId}-title`} className="grid gap-1 text-sm">
+                  Titolo
+                  <Input
+                    id={`${inputId}-title`}
+                    name="title"
+                    defaultValue={selected.title}
+                    required
+                    maxLength={400}
+                  />
+                </label>
+                <label htmlFor={`${inputId}-artist`} className="grid gap-1 text-sm">
+                  Artista
+                  <Input
+                    id={`${inputId}-artist`}
+                    name="artist"
+                    defaultValue={selected.artist ?? ''}
+                    required
+                    maxLength={400}
+                  />
+                </label>
+                <label htmlFor={`${inputId}-album`} className="grid gap-1 text-sm">
+                  Album
+                  <Input id={`${inputId}-album`} name="album" required maxLength={400} />
+                </label>
+                <label htmlFor={`${inputId}-duration`} className="grid gap-1 text-sm">
+                  Durata in secondi
+                  <Input
+                    id={`${inputId}-duration`}
+                    name="duration"
+                    type="number"
+                    required
+                    min={1}
+                    max={86400}
+                    step={1}
+                  />
+                </label>
+              </fieldset>
+              <Button type="submit" variant="outline" size="sm" disabled={pending}>
+                Cerca su LRCLIB
+              </Button>
+            </>
+          ) : null}
+          {match ? (
+            <div className="space-y-3">
+              <p className="text-sm">
+                {match.artist} — {match.title} · {match.album} · {match.duration} s
+              </p>
+              <Textarea
+                aria-label="Anteprima del testo sincronizzato"
+                readOnly
+                value={match.lrc}
+                rows={6}
+              />
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={confirmed}
+                  disabled={pending}
+                  onChange={(event) => setConfirmed(event.target.checked)}
+                />
+                Confermo che è la stessa versione del brano e che posso pubblicare questo testo nel
+                player.
+              </label>
+              <Button
+                type="button"
+                size="sm"
+                disabled={pending || !confirmed}
+                onClick={() => void save()}
+              >
+                Salva testo nel player
+              </Button>
+            </div>
+          ) : null}
+          <output aria-live="polite" className="block text-sm">
+            {pending ? 'Operazione in corso…' : message}
+          </output>
+        </form>
+      )}
+    </details>
+  );
+}
+
+function Report({ data, onLyricsSaved }: { data: AdminFeaturedRights; onLyricsSaved: () => void }) {
   return (
     <>
       {data.store.status === 'partial' && data.store.reason ? (
@@ -358,6 +645,7 @@ function Report({ data }: { data: AdminFeaturedRights }) {
       <SummaryTiles data={data} />
       <ManifestPanel manifest={data.manifest} />
       <GuidePanel defaultOpen={data.manifest.status !== 'valid'} />
+      <LrcLibLookup tracks={data.tracks} onSaved={onLyricsSaved} />
       <TracksPanel data={data} />
       {data.tracks.some((track) => track.transcription) ? (
         <p className={styles.footnote}>

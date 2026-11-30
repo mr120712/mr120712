@@ -359,6 +359,7 @@ export const ACTION_RATE_LIMITS = {
     { requests: 8, windowMs: 60_000 },
     { requests: 40, windowMs: 86_400_000 },
   ],
+  'lyrics.lrclib': [{ requests: 20, windowMs: 60_000 }],
   // Trascrizione dei testi con Solco AI (Whisper su Groq, a consumo) dalla pagina admin «Diritti e
   // testi», solo brani dichiarati con "testo": true. Contata solo quando la chiamata al motore parte
   // davvero: per admin, più un tetto giornaliero per l'intera app.
@@ -719,6 +720,7 @@ const actionLabels: Record<RateLimitAction, string> = {
   'iap.verify': 'le verifiche degli acquisti in-app',
   'music.resolve_download': 'le ricerche di versioni scaricabili',
   'recordings.write': 'le registrazioni dei brani',
+  'lyrics.lrclib': 'le ricerche dei testi su LRCLIB',
   'lyrics.transcribe': 'le trascrizioni dei testi con l’IA',
   'lyrics.transcribe.global': 'le trascrizioni dei testi con l’IA di oggi',
   'lyrics.transcribe.check': 'le verifiche di Solco AI',

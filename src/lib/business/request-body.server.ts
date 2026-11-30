@@ -6,7 +6,7 @@ export type LimitedJsonResult =
   | { ok: false; status: 400 | 413; error: 'invalid_json' | 'payload_too_large' };
 
 export async function readJsonLimited(
-  request: Request,
+  request: Pick<Request, 'body' | 'headers'>,
   maxBytes: number,
 ): Promise<LimitedJsonResult> {
   const declaredLength = Number(request.headers.get('content-length'));
