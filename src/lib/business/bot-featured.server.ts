@@ -51,7 +51,8 @@ export const EVIDENZA_COMMAND = /^\/evidenza(?:@\w+)?(?:\s+([\s\S]*))?$/i;
 export const EVIDENZA_USAGE = [
   '<b>/evidenza</b> link o descrizione <b>licenza=</b>… <b>titolare=</b>"…"',
   `Licenza: ${RIGHTS_LICENSES.join(', ')}`,
-  'Facoltativi: titolo="…" artista="…" cartella="…" genere="…" offline=si|no prova="…"',
+  'Facoltativi: titolo="…" artista="…" cartella="…" genere="…" offline=si|no testo=si|no prova="…"',
+  'Il testo del brano (testo: true) è acceso di default: testo=no lo spegne.',
   'Es. <i>/evidenza https://youtu.be/… licenza=propria titolare="Mario Rossi" genere="Pop"</i>',
 ].join('\n');
 
@@ -65,6 +66,8 @@ export type EvidenzaRequest = {
   cartella?: string;
   genere?: string;
   offline?: boolean;
+  /** testo: true in diritti.json (il player mostra il testo). Acceso di default; testo=no lo spegne. */
+  testo: boolean;
   prova?: string;
 };
 
@@ -79,6 +82,7 @@ const KNOWN = new Set([
   'cartella',
   'genere',
   'offline',
+  'testo',
   'prova',
 ]);
 
@@ -125,6 +129,7 @@ export function parseEvidenzaArgs(raw: string): EvidenzaParse {
     query,
     licenza: licenza as FeaturedRightsLicence,
     titolare,
+    testo: true,
   };
   const titolo = options.get('titolo');
   if (titolo) request.titolo = titolo.slice(0, TITLE_MAX_LENGTH);
@@ -148,6 +153,12 @@ export function parseEvidenzaArgs(raw: string): EvidenzaParse {
     if (['si', 'sì', 'true', '1', 'yes'].includes(offline)) request.offline = true;
     else if (['no', 'false', '0'].includes(offline)) request.offline = false;
     else return { ok: false, error: 'offline=si oppure offline=no' };
+  }
+  const testo = options.get('testo')?.toLowerCase();
+  if (testo) {
+    if (['si', 'sì', 'true', '1', 'yes'].includes(testo)) request.testo = true;
+    else if (['no', 'false', '0'].includes(testo)) request.testo = false;
+    else return { ok: false, error: 'testo=si oppure testo=no' };
   }
   const prova = options.get('prova');
   if (prova) request.prova = prova.slice(0, PROVA_MAX);
@@ -211,6 +222,7 @@ export type RightsEntryInput = {
   licenza: FeaturedRightsLicence;
   titolare: string;
   prova?: string;
+  testo?: boolean;
   offline?: boolean;
   genere?: string;
 };
@@ -269,6 +281,8 @@ export function appendRightsEntry(text: string | null, entry: RightsEntryInput):
     titolare: entry.titolare,
   };
   if (entry.prova) clean.prova = entry.prova;
+  // Solo true: il player mostra il testo (file .lrc/.txt accanto al brano o tag incorporati).
+  if (entry.testo) clean.testo = true;
   if (entry.offline !== undefined) clean.offline = entry.offline;
   if (entry.genere) clean.genere = entry.genere;
   return serialize(
@@ -557,6 +571,7 @@ export async function publishBotVideoAsFeatured(
         licenza: request.licenza,
         titolare: request.titolare,
         ...(request.prova ? { prova: request.prova } : {}),
+        ...(request.testo ? { testo: true } : {}),
         ...(request.offline !== undefined ? { offline: request.offline } : {}),
         ...(request.genere ? { genere: request.genere } : {}),
       }),

@@ -999,7 +999,7 @@ async function handleEvidenza(chatId: string, raw: string): Promise<void> {
   const lines = [
     `⭐ <b>${escapeTelegramHtml(name)}</b> è nei brani in evidenza (${(published.byteLength / (1024 * 1024)).toFixed(1)} MB).`,
     `File: <code>${escapeTelegramHtml(published.pathname)}</code>`,
-    `diritti.json ✅ (${escapeTelegramHtml(request.licenza)} · ${escapeTelegramHtml(request.titolare)})${published.warnings.some((w) => w.startsWith('titoli.json')) ? '' : ' · titoli.json ✅'}`,
+    `diritti.json ✅ (${escapeTelegramHtml(request.licenza)} · ${escapeTelegramHtml(request.titolare)}${request.testo ? ' · testo' : ''})${published.warnings.some((w) => w.startsWith('titoli.json')) ? '' : ' · titoli.json ✅'}`,
     ...published.warnings.map((w) => `⚠️ ${escapeTelegramHtml(w)}`),
     telegramMenuUrl(),
   ];

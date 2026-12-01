@@ -53,7 +53,19 @@ describe('comando /evidenza', () => {
         offline: false,
         cartella: 'Novità',
         prova: 'contratto 2026',
+        testo: true,
       },
+    });
+  });
+
+  it('testo acceso di default, testo=no lo spegne', () => {
+    const on = parseEvidenzaArgs('https://x licenza=cc0 titolare=A');
+    expect(on.ok && on.request.testo).toBe(true);
+    const off = parseEvidenzaArgs('https://x licenza=cc0 titolare=A testo=no');
+    expect(off.ok && off.request.testo).toBe(false);
+    expect(parseEvidenzaArgs('https://x licenza=cc0 titolare=A testo=forse')).toMatchObject({
+      ok: false,
+      error: 'testo=si oppure testo=no',
     });
   });
 
@@ -112,6 +124,7 @@ describe('diritti.json e titoli.json', () => {
       titolare: 'Io',
       genere: 'Pop',
       offline: true,
+      testo: true,
     });
     expect(r.ok).toBe(true);
     const parsed = parseRightsManifest(r.ok ? r.json : '');
@@ -122,6 +135,7 @@ describe('diritti.json e titoli.json', () => {
       titolare: 'Io',
       genere: 'Pop',
       offline: true,
+      testo: true,
     });
   });
 
@@ -227,6 +241,7 @@ const request = {
   licenza: 'propria' as const,
   titolare: 'Mario Rossi',
   genere: 'Pop',
+  testo: true,
 };
 
 describe('publishBotVideoAsFeatured', () => {
@@ -268,6 +283,7 @@ describe('publishBotVideoAsFeatured', () => {
         file: 'Queen - Bohemian Rhapsody.mp3',
         licenza: 'propria',
         titolare: 'Mario Rossi',
+        testo: true,
         genere: 'Pop',
       },
     ]);
@@ -286,6 +302,16 @@ describe('publishBotVideoAsFeatured', () => {
       access: 'private',
     });
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it('testo=no: nessun campo testo nella voce', async () => {
+    const store = fakeStore();
+    await publishBotVideoAsFeatured(
+      { ...input, request: { ...request, testo: false } },
+      { env: ENV, fetchImpl: workerFetch(), blob: store.blob, refresh: async () => undefined },
+    );
+    const rights = JSON.parse(String(store.objects.get('diritti.json')?.body));
+    expect(rights.brani[0]).not.toHaveProperty('testo');
   });
 
   it('nome già preso → «(2)»', async () => {
