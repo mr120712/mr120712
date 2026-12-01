@@ -230,6 +230,7 @@ function workerFetch() {
         file: `${FILE}.mp3`,
         durationSeconds: 200,
         filesize: 3,
+        cover: true,
       });
     }
     return new Response(new Uint8Array([0x49, 0x44, 0x33]));
@@ -272,6 +273,7 @@ describe('publishBotVideoAsFeatured', () => {
       title: 'Bohemian Rhapsody',
       artist: 'Queen',
       byteLength: 3,
+      cover: true,
       warnings: [],
     });
     expect(store.objects.get('Queen - Bohemian Rhapsody.mp3')?.access).toBe('private');

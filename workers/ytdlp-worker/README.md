@@ -43,6 +43,13 @@ Errori:    400 nome non valido · 404 file scaduto · 409 worker in modalità ex
 
 Su Solco `BOT_VIDEO_MP3=0` spegne la conversione (accesa di default).
 
+**Copertina incorporata:** `/download` salva anche la miniatura del video (`<id>.jpg`, es. quella di
+YouTube); `/audio` la ritaglia quadrata (600×600) e la incorpora nell'MP3 (ID3 «front cover»), poi
+cancella miniatura e ritaglio. Senza miniatura usa un fotogramma del video; da un file solo audio
+nessuna copertina. La risposta di `/audio` dice `"cover": true|false`. La Home di Solco legge la
+copertina incorporata degli MP3, quindi i brani messi in evidenza da `/evidenza` hanno la copertina
+senza file a parte.
+
 ### Pulizia immediata (`DELETE /file/<nome>`)
 
 Per non riempire il disco del piano gratuito, Solco cancella i file appena non servono più, senza

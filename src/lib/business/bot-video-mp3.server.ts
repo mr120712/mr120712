@@ -34,12 +34,14 @@ const AudioResponseSchema = z.object({
   file: z.string().max(64).nullish(),
   durationSeconds: z.number().int().nonnegative().max(86_400).nullish(),
   filesize: z.number().int().nonnegative().max(10_000_000_000).nullish(),
+  /** Copertina incorporata nell'MP3 (miniatura del video o un suo fotogramma). */
+  cover: z.boolean().nullish(),
 });
 
 export { workerFileName };
 
 export type BotMp3Outcome =
-  | { status: 'ok'; uploadId: string; title: string; byteLength: number }
+  | { status: 'ok'; uploadId: string; title: string; byteLength: number; cover: boolean }
   | { status: 'skipped'; detail: string }
   | { status: 'failed'; detail: string };
 
@@ -201,7 +203,13 @@ export async function importBotVideoAsMp3(
       },
       select: { id: true },
     });
-    return { status: 'ok', uploadId: row.id, title, byteLength: bytes.byteLength };
+    return {
+      status: 'ok',
+      uploadId: row.id,
+      title,
+      byteLength: bytes.byteLength,
+      cover: mp3.cover,
+    };
   } catch {
     // Niente file orfani su Blob se la riga non si scrive.
     await delImpl(blob.url, { token }).catch(() => undefined);
@@ -211,7 +219,7 @@ export async function importBotVideoAsMp3(
 
 /** L'MP3 pronto in memoria, con la durata misurata dal worker (se nota). */
 export type BotMp3Bytes =
-  | { status: 'ok'; bytes: ArrayBuffer; durationSeconds: number | null }
+  | { status: 'ok'; bytes: ArrayBuffer; durationSeconds: number | null; cover: boolean }
   | { status: 'skipped' | 'failed'; detail: string };
 
 /**
@@ -288,5 +296,10 @@ export async function convertAndFetchBotMp3(
   if (bytes.byteLength === 0) return { status: 'failed', detail: 'MP3 vuoto' };
   if (bytes.byteLength > BOT_MP3_MAX_BYTES)
     return { status: 'failed', detail: 'l’MP3 supera 40 MB' };
-  return { status: 'ok', bytes, durationSeconds: audio.durationSeconds ?? null };
+  return {
+    status: 'ok',
+    bytes,
+    durationSeconds: audio.durationSeconds ?? null,
+    cover: audio.cover === true,
+  };
 }

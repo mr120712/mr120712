@@ -906,7 +906,7 @@ async function saveBotVideoAsMp3(
   await finishProgress(
     chatId,
     messageId,
-    `✅ <b>${escapeTelegramHtml(saved.title)}</b> è su Solco in MP3 (${mb} MB).\nLo trovi fra i tuoi brani (privati): ${telegramMenuUrl()}/scarica`,
+    `✅ <b>${escapeTelegramHtml(saved.title)}</b> è su Solco in MP3 (${mb} MB${saved.cover ? ', con copertina' : ''}).\nLo trovi fra i tuoi brani (privati): ${telegramMenuUrl()}/scarica`,
     { parseMode: 'HTML', disableWebPagePreview: true },
   );
 }
@@ -998,6 +998,9 @@ async function handleEvidenza(chatId: string, raw: string): Promise<void> {
   const name = published.artist ? `${published.artist} – ${published.title}` : published.title;
   const lines = [
     `⭐ <b>${escapeTelegramHtml(name)}</b> è nei brani in evidenza (${(published.byteLength / (1024 * 1024)).toFixed(1)} MB).`,
+    published.cover
+      ? 'Copertina ✅ (dalla miniatura del video)'
+      : 'Copertina: nessuna (il video non ne aveva una)',
     `File: <code>${escapeTelegramHtml(published.pathname)}</code>`,
     `diritti.json ✅ (${escapeTelegramHtml(request.licenza)} · ${escapeTelegramHtml(request.titolare)}${request.testo ? ' · testo' : ''})${published.warnings.some((w) => w.startsWith('titoli.json')) ? '' : ' · titoli.json ✅'}`,
     ...published.warnings.map((w) => `⚠️ ${escapeTelegramHtml(w)}`),
