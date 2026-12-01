@@ -54,6 +54,7 @@ export const EVIDENZA_USAGE = [
   'Facoltativi: titolo="…" artista="…" cartella="…" genere="…" offline=si|no testo=si|no prova="…"',
   'Il testo del brano (testo: true) è acceso di default: testo=no lo spegne.',
   'Es. <i>/evidenza https://youtu.be/… licenza=propria titolare="Mario Rossi" genere="Pop"</i>',
+  'Pulizia: <b>/evidenza ripara</b> (anteprima) e <b>/evidenza ripara conferma</b>.',
 ].join('\n');
 
 export type EvidenzaRequest = {
@@ -227,7 +228,7 @@ export type RightsEntryInput = {
   genere?: string;
 };
 
-type ManifestEdit = { ok: true; json: string } | { ok: false; error: string };
+export type ManifestEdit = { ok: true; json: string } | { ok: false; error: string };
 
 /** Il manifest esistente come oggetto { versione: 1, brani: [...] }, o perché non si può toccare. */
 function parseManifestObject(
@@ -286,7 +287,8 @@ export function appendRightsEntry(text: string | null, entry: RightsEntryInput):
   if (entry.offline !== undefined) clean.offline = entry.offline;
   if (entry.genere) clean.genere = entry.genere;
   return serialize(
-    { ...manifest, brani: [...manifest.brani, clean] },
+    // Solo versione e brani: un campo in più in cima (strict) invaliderebbe TUTTO il file.
+    { versione: 1, brani: [...manifest.brani, clean] },
     RIGHTS_MANIFEST_MAX_BYTES,
     'diritti.json',
   );
@@ -331,7 +333,7 @@ export type BlobDeps = {
   del: typeof del;
 };
 
-const realBlob: BlobDeps = { head, get, put, del };
+export const realBlob: BlobDeps = { head, get, put, del };
 
 function accessOf(url: string): BlobAccess {
   try {
@@ -416,7 +418,7 @@ async function writeManifest(
 }
 
 /** Legge, aggiorna e riscrive un manifest; se intanto qualcuno l'ha cambiato riprova una volta. */
-async function updateManifest(
+export async function updateManifest(
   blob: BlobDeps,
   token: string,
   pathname: string,

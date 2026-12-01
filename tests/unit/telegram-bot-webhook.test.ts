@@ -37,6 +37,8 @@ const mocks = vi.hoisted(() => ({
   deleteWorkerFile: vi.fn(async (_name: string | null) => true),
   publishFeatured: vi.fn(),
   checkManifests: vi.fn(async () => null as string | null),
+  previewRepair: vi.fn(),
+  applyRepair: vi.fn(),
 }));
 
 vi.mock('@/lib/env', () => ({ env: mocks.env }));
@@ -65,6 +67,10 @@ vi.mock('@/lib/business/bot-featured.server', async (importOriginal) => {
     publishBotVideoAsFeatured: mocks.publishFeatured,
   };
 });
+vi.mock('@/lib/business/featured-repair.server', () => ({
+  previewFeaturedRepair: mocks.previewRepair,
+  applyFeaturedRepair: mocks.applyRepair,
+}));
 vi.mock('@/lib/admin/featured-catalog-refresh.server', () => ({
   refreshFeaturedCatalogNow: vi.fn(),
 }));
@@ -971,5 +977,65 @@ describe('POST /api/telegram/webhook — /ig, trova creator Instagram', () => {
     expect(last).toContain('creator suggeriti dall’AI</b> (non verificati)');
     expect(last).toContain('@lofi.girl');
     expect(last).not.toContain('follower ·');
+  });
+});
+
+describe('POST /api/telegram/webhook — /evidenza ripara', () => {
+  const texts = () => mocks.send.mock.calls.map((call) => String(call[1]));
+  const plan = {
+    tracks: 24,
+    rightsStatus: 'invalid',
+    rightsReasons: ['campo in più: aggiornato'],
+    declaredBefore: 0,
+    declaredAfter: 18,
+    rights: {
+      status: 'ok',
+      json: '{}',
+      changes: ['tolti i campi in cima: aggiornato'],
+      incomplete: [],
+    },
+    duplicates: [{ pathname: 'A (2).mp3', url: 'u', size: 1, uploadedAt: new Date() }],
+    titles: [{ file: 'B.mp3', from: 'B (Official Video)', to: 'B' }],
+    undeclared: ['C.mp3'],
+  };
+  beforeEach(() => {
+    process.env.BOT_VIDEO_EXPERIMENTAL = '1';
+    process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
+    mocks.previewRepair.mockReset().mockResolvedValue(plan);
+    mocks.applyRepair.mockReset().mockResolvedValue({
+      plan,
+      done: ['diritti.json riparato', '1 doppioni cancellati'],
+      failed: [],
+    });
+  });
+  afterEach(() => {
+    delete process.env.BOT_VIDEO_EXPERIMENTAL;
+    delete process.env.SKYNET_TELEGRAM_CHAT_IDS;
+  });
+
+  it('anteprima: elenca cosa cambierebbe e non applica niente', async () => {
+    await POST(req(msg('/evidenza ripara')));
+    expect(mocks.applyRepair).not.toHaveBeenCalled();
+    const text = texts()[0] ?? '';
+    expect(text).toContain('Anteprima della pulizia');
+    expect(text).toContain('dichiarati 0 → 18');
+    expect(text).toContain('A (2).mp3');
+    expect(text).toContain('B (Official Video) → B');
+    expect(text).toContain('/evidenza ripara conferma');
+  });
+
+  it('conferma: applica e riepiloga', async () => {
+    await POST(req(msg('/evidenza ripara conferma')));
+    expect(mocks.applyRepair).toHaveBeenCalled();
+    expect(texts()[0]).toContain('✅ diritti.json riparato');
+    expect(texts()[0]).toContain('1 brani restano senza diritti');
+  });
+
+  it('silenzio per chi non è owner', async () => {
+    delete process.env.SKYNET_TELEGRAM_CHAT_IDS;
+    mocks.findUnique.mockResolvedValue(null);
+    await POST(req(msg('/evidenza ripara conferma')));
+    expect(mocks.applyRepair).not.toHaveBeenCalled();
+    expect(mocks.send).not.toHaveBeenCalled();
   });
 });
