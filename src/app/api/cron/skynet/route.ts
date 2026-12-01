@@ -1,4 +1,5 @@
-// @polsia:user-owned — «Skynet», la sentinella: ogni minuto (Vercel Cron, vedi vercel.json) legge
+// @polsia:user-owned — «Skynet», la sentinella: ogni 5 minuti (GitHub Actions, vedi
+// .github/workflows/cron-frequenti.yml; Vercel Cron una volta al giorno come riserva) legge
 // anomalie di traffico e firewall su Vercel, /health da fuori e l'ultimo giro dei controlli
 // interni, e avvisa gli amministratori su Telegram (src/lib/skynet/sentinel.server.ts). Sul
 // firewall fa solo due cose: la verifica del browser per i recidivi e il ripristino delle
