@@ -735,10 +735,32 @@ describe('vercel.json — /sw.js headers', () => {
     expect(vercel.crons).toEqual([
       { path: '/api/cron/cleanup', schedule: '17 3 * * *' },
       { path: '/api/cron/health', schedule: '41 5 * * *' },
-      // «Skynet»: la sentinella guarda il sito ogni minuto (src/lib/skynet/).
-      { path: '/api/cron/skynet', schedule: '* * * * *' },
+      // «Skynet» e il risveglio del worker: qui una volta al giorno (riserva); il giro frequente
+      // è in .github/workflows/cron-frequenti.yml (il piano Hobby di Vercel vuole cron giornalieri).
+      { path: '/api/cron/skynet', schedule: '11 6 * * *' },
       // Auto-riparazione del webhook del bot Telegram una volta al giorno.
       { path: '/api/cron/telegram-webhook', schedule: '37 4 * * *' },
+      { path: '/api/cron/ytdlp-keepwarm', schedule: '29 7 * * *' },
     ]);
+  });
+
+  it('ogni cron di Vercel gira al massimo una volta al giorno (piano Hobby: altrimenti il deploy fallisce)', () => {
+    for (const cron of vercel.crons as { path: string; schedule: string }[]) {
+      const [minute, hour, ...rest] = cron.schedule.split(/\s+/);
+      expect(rest).toHaveLength(3);
+      expect(minute, cron.path).toMatch(/^\d{1,2}$/);
+      expect(hour, cron.path).toMatch(/^\d{1,2}$/);
+    }
+  });
+
+  it('i giri frequenti di Skynet e del worker sono su GitHub Actions', () => {
+    const workflow = readFileSync(
+      new URL('../../.github/workflows/cron-frequenti.yml', import.meta.url),
+      'utf-8',
+    );
+    expect(workflow).toContain("cron: '*/5 * * * *'");
+    expect(workflow).toContain('/api/cron/skynet');
+    expect(workflow).toContain('/api/cron/ytdlp-keepwarm');
+    expect(workflow).toContain('secrets.CRON_SECRET');
   });
 });
