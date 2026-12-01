@@ -84,6 +84,21 @@ class AudioTest(unittest.TestCase):
         self.assertEqual(r.status_code, 422)
         self.assertEqual(list(worker.DOWNLOAD_DIR.glob("*.part.mp3")), [])
 
+    def test_delete_removes_file_now_and_is_idempotent(self):
+        name = self._clip()
+        mp3 = self.client.post("/audio", json={"file": name}, headers=AUTH).json()["file"]
+        self.assertEqual(self.client.delete(f"/file/{mp3}").status_code, 401)
+        r = self.client.delete(f"/file/{mp3}", headers=AUTH)
+        self.assertEqual(r.json(), {"deleted": 1})
+        self.assertFalse((worker.DOWNLOAD_DIR / mp3).exists())
+        # Il video di origine resta finché non lo si cancella a sua volta.
+        self.assertTrue((worker.DOWNLOAD_DIR / name).exists())
+        self.assertEqual(self.client.delete(f"/file/{name}", headers=AUTH).json(), {"deleted": 1})
+        self.assertEqual(self.client.delete(f"/file/{name}", headers=AUTH).json(), {"deleted": 0})
+        # Solo nomi generati dal worker: niente file dell'app né percorsi fuori dalla cartella.
+        self.assertEqual(self.client.delete("/file/app.py", headers=AUTH).status_code, 400)
+        self.assertIn(self.client.delete("/file/..%2Fapp.py", headers=AUTH).status_code, (400, 404))
+
     def test_extract_mode_refuses(self):
         old = worker.MODE
         worker.MODE = "extract"
