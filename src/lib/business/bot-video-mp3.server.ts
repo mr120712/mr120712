@@ -141,55 +141,16 @@ export async function importBotVideoAsMp3(
     return { status: 'failed', detail: 'database non raggiungibile' };
   }
 
-  // 1) Conversione sul worker.
-  // Si lasciano ~15 s per prelevare l'MP3 e copiarlo su Blob.
-  const convertMs = Math.min(BOT_MP3_CONVERT_TIMEOUT_MS, deadline - now() - 15_000);
-  if (convertMs < MIN_STEP_MS) return { status: 'failed', detail: OUT_OF_TIME };
-  const key = ytdlpServiceKey(env);
-  let audio: z.infer<typeof AudioResponseSchema>;
-  try {
-    const res = await fetchImpl(`${base}/audio`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json',
-        ...(key ? { authorization: `Bearer ${key}` } : {}),
-      },
-      body: JSON.stringify({ file }),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(convertMs),
-    });
-    if (!res.ok) return { status: 'failed', detail: convertFailure(res.status) };
-    const parsed = AudioResponseSchema.safeParse(await res.json().catch(() => null));
-    if (!parsed.success) return { status: 'failed', detail: 'risposta del worker non valida' };
-    audio = parsed.data;
-  } catch {
-    return { status: 'failed', detail: 'la conversione non ha risposto in tempo' };
-  }
-  if (audio.filesize && audio.filesize > BOT_MP3_MAX_BYTES) {
-    return { status: 'failed', detail: 'l’MP3 supera 40 MB' };
-  }
-
-  // 2) Prelievo dell'MP3 dal worker (link firmato, a scadenza).
-  const fetchMs = stepTimeout(FETCH_TIMEOUT_MS);
-  if (fetchMs < MIN_STEP_MS) return { status: 'failed', detail: OUT_OF_TIME };
-  let bytes: ArrayBuffer;
-  try {
-    const res = await fetchImpl(audio.url, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(fetchMs),
-    });
-    if (!res.ok) return { status: 'failed', detail: `download dell’MP3: HTTP ${res.status}` };
-    bytes = await res.arrayBuffer();
-  } catch {
-    return { status: 'failed', detail: 'download dell’MP3 non riuscito' };
-  } finally {
-    // L'MP3 sul worker non serve più (preso, o comunque non recuperabile): via subito dal disco.
-    await deleteWorkerFile(audio.file ?? workerFileName(audio.url), env, fetchImpl);
-  }
-  if (bytes.byteLength === 0) return { status: 'failed', detail: 'MP3 vuoto' };
-  if (bytes.byteLength > BOT_MP3_MAX_BYTES)
-    return { status: 'failed', detail: 'l’MP3 supera 40 MB' };
+  // 1-2) Conversione sul worker e prelievo dell'MP3 (poi cancellato dal worker).
+  const mp3 = await convertAndFetchBotMp3(input.mediaUrl, {
+    env,
+    fetchImpl,
+    deadline,
+    now,
+    reserveMs: 15_000,
+  });
+  if (mp3.status !== 'ok') return mp3;
+  const { bytes } = mp3;
 
   // 3) Copia su Vercel Blob e registrazione privata. Lo store di Solco è PRIVATO (come tutto ciò che il
   // server vi scrive): l'MP3 si legge solo col token, e l'owner lo ascolta/scarica dalla rotta
@@ -223,7 +184,7 @@ export async function importBotVideoAsMp3(
     };
   }
 
-  const duration = audio.durationSeconds ?? input.durationSeconds ?? 1;
+  const duration = mp3.durationSeconds ?? input.durationSeconds ?? 1;
   try {
     const row = await db.publicUpload.create({
       data: {
@@ -246,4 +207,86 @@ export async function importBotVideoAsMp3(
     await delImpl(blob.url, { token }).catch(() => undefined);
     return { status: 'failed', detail: 'registrazione nel database non riuscita' };
   }
+}
+
+/** L'MP3 pronto in memoria, con la durata misurata dal worker (se nota). */
+export type BotMp3Bytes =
+  | { status: 'ok'; bytes: ArrayBuffer; durationSeconds: number | null }
+  | { status: 'skipped' | 'failed'; detail: string };
+
+/**
+ * Chiede al worker l'MP3 del video appena scaricato (POST /audio) e lo preleva in memoria; poi lo
+ * cancella dal worker. Ogni passo sta dentro `deadline`, lasciando `reserveMs` a chi chiama (per la
+ * copia su Blob). Mai throw. Lo usano /video (MP3 privato) e /evidenza (brani in evidenza).
+ */
+export async function convertAndFetchBotMp3(
+  mediaUrl: string,
+  opts: {
+    env: Env;
+    fetchImpl: FetchLike;
+    deadline: number;
+    now: () => number;
+    reserveMs: number;
+    outOfTime?: string;
+  },
+): Promise<BotMp3Bytes> {
+  const { env, fetchImpl, deadline, now } = opts;
+  const outOfTime = opts.outOfTime ?? OUT_OF_TIME;
+  const stepTimeout = (max: number) => Math.min(max, deadline - now());
+  const base = ytdlpServiceUrl(env);
+  const file = workerFileName(mediaUrl);
+  if (!base || !file) {
+    return { status: 'skipped', detail: 'serve il worker in modalità "serve" per avere l’MP3' };
+  }
+
+  // 1) Conversione sul worker.
+  const convertMs = Math.min(BOT_MP3_CONVERT_TIMEOUT_MS, deadline - now() - opts.reserveMs);
+  if (convertMs < MIN_STEP_MS) return { status: 'failed', detail: outOfTime };
+  const key = ytdlpServiceKey(env);
+  let audio: z.infer<typeof AudioResponseSchema>;
+  try {
+    const res = await fetchImpl(`${base}/audio`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json',
+        ...(key ? { authorization: `Bearer ${key}` } : {}),
+      },
+      body: JSON.stringify({ file }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(convertMs),
+    });
+    if (!res.ok) return { status: 'failed', detail: convertFailure(res.status) };
+    const parsed = AudioResponseSchema.safeParse(await res.json().catch(() => null));
+    if (!parsed.success) return { status: 'failed', detail: 'risposta del worker non valida' };
+    audio = parsed.data;
+  } catch {
+    return { status: 'failed', detail: 'la conversione non ha risposto in tempo' };
+  }
+  if (audio.filesize && audio.filesize > BOT_MP3_MAX_BYTES) {
+    await deleteWorkerFile(audio.file ?? workerFileName(audio.url), env, fetchImpl);
+    return { status: 'failed', detail: 'l’MP3 supera 40 MB' };
+  }
+
+  // 2) Prelievo dell'MP3 dal worker (link firmato, a scadenza).
+  const fetchMs = stepTimeout(FETCH_TIMEOUT_MS);
+  if (fetchMs < MIN_STEP_MS) return { status: 'failed', detail: outOfTime };
+  let bytes: ArrayBuffer;
+  try {
+    const res = await fetchImpl(audio.url, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(fetchMs),
+    });
+    if (!res.ok) return { status: 'failed', detail: `download dell’MP3: HTTP ${res.status}` };
+    bytes = await res.arrayBuffer();
+  } catch {
+    return { status: 'failed', detail: 'download dell’MP3 non riuscito' };
+  } finally {
+    // L'MP3 sul worker non serve più (preso, o comunque non recuperabile): via subito dal disco.
+    await deleteWorkerFile(audio.file ?? workerFileName(audio.url), env, fetchImpl);
+  }
+  if (bytes.byteLength === 0) return { status: 'failed', detail: 'MP3 vuoto' };
+  if (bytes.byteLength > BOT_MP3_MAX_BYTES)
+    return { status: 'failed', detail: 'l’MP3 supera 40 MB' };
+  return { status: 'ok', bytes, durationSeconds: audio.durationSeconds ?? null };
 }
