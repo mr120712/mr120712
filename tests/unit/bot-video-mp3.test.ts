@@ -90,7 +90,13 @@ describe('importBotVideoAsMp3', () => {
   it('converte sul worker, copia su Blob e registra il brano PRIVATO dell’owner', async () => {
     const t = setup();
     const out = await importBotVideoAsMp3(input, t.deps);
-    expect(out).toEqual({ status: 'ok', uploadId: 'up-1', title: 'Canzone Bella', byteLength: 4 });
+    expect(out).toEqual({
+      status: 'ok',
+      uploadId: 'up-1',
+      title: 'Canzone Bella',
+      byteLength: 4,
+      cover: false,
+    });
 
     expect(t.calls[0]?.url).toBe('https://worker.test/audio');
     expect(JSON.parse(String(t.calls[0]?.init?.body))).toEqual({ file: `${FILE}.mp4` });

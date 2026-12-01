@@ -667,6 +667,7 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
         title: 'Bohemian Rhapsody',
         artist: 'Queen',
         byteLength: 5 * 1024 * 1024,
+        cover: true,
         warnings: [],
       });
       await POST(req(msg(CMD)));
@@ -679,6 +680,7 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
       const done = texts().find((t) => t.includes('nei brani in evidenza ('));
       expect(done).toContain('Queen – Bohemian Rhapsody');
       expect(done).toContain('diritti.json ✅ (propria · Mario Rossi · testo) · titoli.json ✅');
+      expect(done).toContain('Copertina ✅');
       expect(mocks.deleteWorkerFile).toHaveBeenCalledWith(`${'b'.repeat(32)}.mp4`);
     });
 

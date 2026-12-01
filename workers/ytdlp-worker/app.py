@@ -1158,6 +1158,10 @@ def _serve_download(target: str, request: Request, fmt: str | None) -> dict:
         "format": fmt or FORMAT,
         "outtmpl": str(DOWNLOAD_DIR / f"{token}.%(ext)s"),
         "max_filesize": limit,
+        # La miniatura del video (es. quella di YouTube) accanto al file, come <token>.jpg: /audio la
+        # usa come copertina dell'MP3. Se manca o non si scarica, yt-dlp prosegue senza.
+        "writethumbnail": True,
+        "postprocessors": [{"key": "FFmpegThumbnailsConvertor", "format": "jpg", "when": "before_dl"}],
     }
 
     def work(ydl: Any) -> tuple[dict, Path]:
@@ -1244,8 +1248,38 @@ def _probe_duration(path: Path) -> int | None:
         return None
 
 
+COVER_SIZE = 600
+
+
+def _make_cover(token: str, source: Path) -> Path | None:
+    """Copertina quadrata (600×600 JPEG) per l'MP3: dalla miniatura scaricata con il video
+    (<token>.jpg) o, se manca, da un fotogramma del video. None se non si riesce (es. solo audio)."""
+    thumb = DOWNLOAD_DIR / f"{token}.jpg"
+    cover = DOWNLOAD_DIR / f"{token}.cover.jpg"
+    square = f"crop='min(iw,ih)':'min(iw,ih)',scale={COVER_SIZE}:{COVER_SIZE}"
+    attempts = []
+    if thumb.is_file():
+        attempts.append(["-i", str(thumb)])
+    # Un fotogramma a 3 s (dopo eventuali schermate nere iniziali), poi dall'inizio per i video corti.
+    attempts += [["-ss", "3", "-i", str(source)], ["-i", str(source)]]
+    for inputs in attempts:
+        cmd = [
+            "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+            *inputs, "-map", "0:v:0", "-frames:v", "1", "-vf", square, "-q:v", "3", str(cover),
+        ]
+        try:
+            subprocess.run(cmd, capture_output=True, timeout=30, check=True)
+            if cover.is_file() and cover.stat().st_size > 0:
+                return cover
+        except (OSError, subprocess.SubprocessError):
+            pass
+        cover.unlink(missing_ok=True)
+    return None
+
+
 def _to_mp3(name: str) -> Path:
-    """Converte DOWNLOAD_DIR/<name> in DOWNLOAD_DIR/<token>.mp3 (solo la traccia audio). Idempotente."""
+    """Converte DOWNLOAD_DIR/<name> in DOWNLOAD_DIR/<token>.mp3 (solo la traccia audio), con la
+    copertina incorporata quando si può (vedi _make_cover). Idempotente."""
     if not _SAFE_NAME.fullmatch(name):
         raise HTTPException(status_code=400, detail="bad name")
     source = DOWNLOAD_DIR / name
@@ -1256,13 +1290,21 @@ def _to_mp3(name: str) -> Path:
     if target.is_file() and target.stat().st_size > 0:
         return target
     partial = target.with_suffix(".part.mp3")
-    cmd = [
-        "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-        "-i", str(source),
-        "-vn", "-map", "0:a:0", "-map_metadata", "-1",
-        "-c:a", "libmp3lame", "-b:a", AUDIO_BITRATE,
-        str(partial),
-    ]
+    token = name.split(".", 1)[0]
+    cover = _make_cover(token, source)
+    cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(source)]
+    if cover:
+        cmd += ["-i", str(cover), "-map", "0:a:0", "-map", "1:v:0"]
+    else:
+        cmd += ["-vn", "-map", "0:a:0"]
+    cmd += ["-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", AUDIO_BITRATE]
+    if cover:
+        # Copertina incorporata (ID3v2 APIC «front cover»): la leggono la Home di Solco e i lettori.
+        cmd += [
+            "-c:v", "mjpeg", "-id3v2_version", "3", "-disposition:v:0", "attached_pic",
+            "-metadata:s:v", "title=Album cover", "-metadata:s:v", "comment=Cover (front)",
+        ]
+    cmd.append(str(partial))
     try:
         subprocess.run(cmd, capture_output=True, timeout=AUDIO_TIMEOUT_SECONDS, check=True)
     except subprocess.TimeoutExpired:
@@ -1274,8 +1316,25 @@ def _to_mp3(name: str) -> Path:
         log.warning("conversione mp3 fallita per %s: %s", name, _redact(err.decode(errors="replace")[-300:]))
         # Nessuna traccia audio (es. un video muto) o file illeggibile.
         raise HTTPException(status_code=422, detail="no audio track") from None
+    finally:
+        # La copertina ora è dentro l'MP3: miniatura e ritaglio non servono più.
+        for leftover in (DOWNLOAD_DIR / f"{token}.jpg", DOWNLOAD_DIR / f"{token}.cover.jpg"):
+            leftover.unlink(missing_ok=True)
     partial.replace(target)
     return target
+
+
+def _has_cover(path: Path) -> bool:
+    """True se l'MP3 ha una copertina incorporata (uno stream video «attached_pic»)."""
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries",
+             "stream_disposition=attached_pic", "-of", "csv=p=0", str(path)],
+            capture_output=True, text=True, timeout=20, check=True,
+        ).stdout
+        return "1" in out
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 @app.post("/audio")
@@ -1302,6 +1361,7 @@ def audio(
         "ext": "mp3",
         "durationSeconds": _probe_duration(path),
         "filesize": path.stat().st_size,
+        "cover": _has_cover(path),
     }
 
 
