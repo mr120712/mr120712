@@ -20,6 +20,12 @@ import { gcpConfig } from './gcp-auth.server';
 import * as gcs from './gcs.server';
 
 const PAGE_SIZE = 25;
+/** Tempo massimo per leggere un file da Vercel Blob e per scriverlo su Google (ciascuno). */
+const STEP_TIMEOUT_MS = 15_000;
+/** Un file nuovo si inizia solo se restano almeno questi ms prima della scadenza del lotto. */
+const MIN_TIME_FOR_ITEM_MS = 2 * STEP_TIMEOUT_MS + 2_000;
+// Con la scadenza a 50 s un file iniziato all'ultimo momento finisce entro ~50 s: sotto i 60 s
+// della funzione, così un lotto non viene mai interrotto da Vercel a metà.
 /** Oltre questa dimensione un oggetto non si copia in un colpo solo (segnalato, non copiato). */
 const MAX_OBJECT_BYTES = 250 * 1024 * 1024;
 
@@ -61,13 +67,13 @@ async function existingSize(key: string): Promise<number | null> {
   }
 }
 
-function reasonOf(error: unknown): string {
+export function reasonOf(error: unknown): string {
   const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   // Mai token o URL firmati nei messaggi restituiti all'admin.
   return text
     .replace(/vercel_blob_rw_\w+/g, '[token]')
     .replace(/X-Goog-Signature=\w+/g, '[firma]')
-    .slice(0, 200);
+    .slice(0, 300);
 }
 
 /** Ogni cartella codificata, come fanno le route del sito che leggono gli stessi file. */
@@ -82,7 +88,12 @@ async function viaGet(
   access: 'public' | 'private',
   token: string,
 ): Promise<ReadResult> {
-  const result = await vercelBlob.get(target, { access, token, useCache: false });
+  const result = await vercelBlob.get(target, {
+    access,
+    token,
+    useCache: false,
+    abortSignal: AbortSignal.timeout(STEP_TIMEOUT_MS),
+  });
   if (!result || result.statusCode !== 200 || !result.stream) {
     throw new Error('lettura da Vercel Blob non riuscita');
   }
@@ -93,7 +104,11 @@ async function viaGet(
 }
 
 async function viaCdn(url: string): Promise<ReadResult> {
-  const response = await fetch(url, { cache: 'no-store', redirect: 'error' });
+  const response = await fetch(url, {
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(STEP_TIMEOUT_MS),
+  });
   if (!response.ok) {
     await response.body?.cancel().catch(() => undefined);
     throw new Error(`CDN di Vercel Blob: HTTP ${response.status}`);
@@ -136,14 +151,26 @@ async function copyOne(
   token: string,
   item: { url: string; pathname: string; size: number },
 ): Promise<void> {
-  const { bytes, contentType } = await readFromBlob(token, item);
+  let read: ReadResult;
+  try {
+    read = await readFromBlob(token, item);
+  } catch (error) {
+    throw new Error(`lettura da Vercel Blob non riuscita (${reasonOf(error)})`);
+  }
+  const { bytes, contentType } = read;
   if (bytes.length !== item.size) {
     throw new Error(`dimensione letta ${bytes.length} ≠ ${item.size}`);
   }
-  const saved = await gcs.put(item.pathname, bytes, {
-    contentType: contentType || 'application/octet-stream',
-    allowOverwrite: true,
-  });
+  let saved: Awaited<ReturnType<typeof gcs.put>>;
+  try {
+    saved = await gcs.put(item.pathname, bytes, {
+      contentType: contentType || 'application/octet-stream',
+      allowOverwrite: true,
+      abortSignal: AbortSignal.timeout(STEP_TIMEOUT_MS),
+    });
+  } catch (error) {
+    throw new Error(`scrittura su Google non riuscita (${reasonOf(error)})`);
+  }
   const size = await existingSize(saved.pathname);
   if (size !== item.size) throw new Error('verifica della copia non riuscita');
 }
@@ -157,7 +184,7 @@ export async function copyBlobBatch(options: {
 }): Promise<CopyBatchResult> {
   const token = blobToken();
   const now = options.now ?? Date.now;
-  const stopAt = now() + (options.deadlineMs ?? 45_000);
+  const stopAt = now() + (options.deadlineMs ?? 50_000);
   const dryRun = options.dryRun !== false;
   const result: CopyBatchResult = {
     dryRun,
@@ -175,7 +202,7 @@ export async function copyBlobBatch(options: {
     const page = await vercelBlob.list({ token, cursor, limit: PAGE_SIZE });
     let finishedPage = true;
     for (const item of page.blobs) {
-      if (now() >= stopAt) {
+      if (stopAt - now() < MIN_TIME_FOR_ITEM_MS && result.scanned > 0) {
         finishedPage = false;
         break;
       }
