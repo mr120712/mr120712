@@ -3,7 +3,8 @@
 # più frequente), quindi qui girano:
 #   - Skynet, la sentinella (/api/cron/skynet)               ogni 5 minuti (il minimo di GitHub)
 #   - il risveglio del worker yt-dlp (/api/cron/ytdlp-keepwarm) ogni 10 minuti
-# In vercel.json le stesse rotte restano una volta al giorno, come riserva.
+# Nessun cron gira più su Vercel (vercel.json senza "crons"): i giornalieri sono in
+# cron-giornalieri.yml. Così il lavoro pianificato non pesa sui cron di Vercel.
 #
 # PASSO OBBLIGATORIO (una volta): GitHub → Settings → Secrets and variables → Actions →
 # New repository secret «CRON_SECRET» con lo STESSO valore di CRON_SECRET su Vercel. Senza, i giri
