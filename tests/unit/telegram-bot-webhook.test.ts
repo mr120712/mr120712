@@ -35,6 +35,8 @@ const mocks = vi.hoisted(() => ({
   importMp3: vi.fn(),
   sendVideo: vi.fn(async (_chatId?: string, _url?: string, _opts?: unknown) => true),
   deleteWorkerFile: vi.fn(async (_name: string | null) => true),
+  publishFeatured: vi.fn(),
+  checkManifests: vi.fn(async () => null as string | null),
 }));
 
 vi.mock('@/lib/env', () => ({ env: mocks.env }));
@@ -55,6 +57,17 @@ vi.mock('@/lib/business/bot-video.server', async (importOriginal) => {
   };
 });
 vi.mock('@/lib/business/bot-video-mp3.server', () => ({ importBotVideoAsMp3: mocks.importMp3 }));
+vi.mock('@/lib/business/bot-featured.server', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/business/bot-featured.server')>();
+  return {
+    ...actual,
+    checkFeaturedManifests: mocks.checkManifests,
+    publishBotVideoAsFeatured: mocks.publishFeatured,
+  };
+});
+vi.mock('@/lib/admin/featured-catalog-refresh.server', () => ({
+  refreshFeaturedCatalogNow: vi.fn(),
+}));
 vi.mock('@/lib/business/telegram-bot.server', () => ({
   telegramMenuUrl: () => 'https://solco.test',
   sendTelegramVideo: mocks.sendVideo,
@@ -603,6 +616,78 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
       expect(
         texts().some((text) => text.includes('MP3 non salvato') && text.includes('traccia audio')),
       ).toBe(true);
+    });
+  });
+
+  describe('/evidenza (segreto) → brano in evidenza con diritti.json e titoli.json', () => {
+    const texts = () => mocks.send.mock.calls.map((call) => String(call[1]));
+    const CMD = '/evidenza https://youtu.be/abc licenza=propria titolare="Mario Rossi"';
+    beforeEach(() => {
+      process.env.BOT_VIDEO_EXPERIMENTAL = '1';
+      mocks.publishFeatured.mockReset();
+      mocks.checkManifests.mockResolvedValue(null);
+      mocks.deleteWorkerFile.mockClear();
+      mocks.requestBotVideo = async () => ({
+        status: 'ok',
+        result: {
+          mediaUrl: `https://worker.test/file/${'b'.repeat(32)}.mp4?exp=1&sig=x`,
+          title: 'Queen - Bohemian Rhapsody',
+          ext: 'mp4',
+          durationSeconds: 300,
+          filesize: null,
+        },
+      });
+    });
+    afterEach(() => {
+      delete process.env.BOT_VIDEO_EXPERIMENTAL;
+      mocks.requestBotVideo = null;
+    });
+
+    it('silenzio totale per chi non è owner e nei gruppi', async () => {
+      await POST(req(msg(CMD)));
+      process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
+      await POST(req(groupMsg(CMD)));
+      expect(mocks.send).not.toHaveBeenCalled();
+      expect(mocks.publishFeatured).not.toHaveBeenCalled();
+    });
+
+    it('senza licenza o titolare: spiega l’uso e non scarica niente', async () => {
+      process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
+      await POST(req(msg('/evidenza https://youtu.be/abc')));
+      expect(texts()[0]).toContain('manca licenza');
+      expect(texts()[0]).toContain('/evidenza');
+      expect(mocks.publishFeatured).not.toHaveBeenCalled();
+    });
+
+    it('owner: scarica, mette in evidenza e conferma; il video sparisce dal worker', async () => {
+      process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
+      mocks.publishFeatured.mockResolvedValue({
+        status: 'ok',
+        pathname: 'Queen - Bohemian Rhapsody.mp3',
+        title: 'Bohemian Rhapsody',
+        artist: 'Queen',
+        byteLength: 5 * 1024 * 1024,
+        warnings: [],
+      });
+      await POST(req(msg(CMD)));
+      expect(mocks.publishFeatured).toHaveBeenCalledWith(
+        expect.objectContaining({
+          request: expect.objectContaining({ licenza: 'propria', titolare: 'Mario Rossi' }),
+          videoTitle: 'Queen - Bohemian Rhapsody',
+        }),
+      );
+      const done = texts().find((t) => t.includes('nei brani in evidenza ('));
+      expect(done).toContain('Queen – Bohemian Rhapsody');
+      expect(done).toContain('diritti.json ✅ (propria · Mario Rossi) · titoli.json ✅');
+      expect(mocks.deleteWorkerFile).toHaveBeenCalledWith(`${'b'.repeat(32)}.mp4`);
+    });
+
+    it('diritti.json non aggiornabile: si ferma prima di scaricare', async () => {
+      process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
+      mocks.checkManifests.mockResolvedValue('diritti.json non è un JSON valido: correggilo prima');
+      await POST(req(msg(CMD)));
+      expect(texts().some((t) => t.includes('diritti.json non è un JSON valido'))).toBe(true);
+      expect(mocks.publishFeatured).not.toHaveBeenCalled();
     });
   });
 
