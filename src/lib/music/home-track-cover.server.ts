@@ -10,7 +10,6 @@
 // "../"). La miniatura è ridotta (al massimo 512 px), con un limite di pixel prima della decodifica,
 // e ricodificata in JPEG: niente originali da molti MB, niente dati estranei nascosti nel file.
 import 'server-only';
-import { BlobNotFoundError, get } from '@vercel/blob';
 import sharp from 'sharp';
 import { HOME_TRACK_COVER_PREFIX } from '@/lib/contracts/home-tracks';
 import {
@@ -23,6 +22,7 @@ import {
   isHomeImageBlob,
   supportsEmbeddedArtwork,
 } from '@/lib/music/home-tracks.server';
+import { BlobNotFoundError, get } from '@/lib/storage/blob.server';
 
 /** Un'immagine di copertina più grande di così non viene letta. */
 export const MAX_HOME_COVER_IMAGE_BYTES = 10 * 1024 * 1024;

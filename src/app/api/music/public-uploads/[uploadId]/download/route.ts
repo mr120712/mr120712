@@ -3,11 +3,11 @@
 // qui si scarica solo ciò che hai caricato tu, nessuna estrazione da fonti di terzi (YouTube ecc.).
 // Resta attivo anche con la libreria pubblica spenta (src/lib/features.ts): i tuoi file restano tuoi.
 import 'server-only';
-import { get } from '@vercel/blob';
 import { NextResponse } from 'next/server';
 import { env } from '@/lib/env';
 import { getOwnUploadForDownload } from '@/lib/music/public-uploads.server';
 import { requireAuth } from '@/lib/require-auth';
+import { get } from '@/lib/storage/blob.server';
 
 export const dynamic = 'force-dynamic';
 /** Un brano pubblico è al massimo 40 MB: lo streaming sta ben sotto il limite della funzione. */

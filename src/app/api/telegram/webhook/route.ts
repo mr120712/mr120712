@@ -109,6 +109,8 @@ import {
   telegramChatUsage,
 } from '@/lib/skynet/chat';
 import { askSkynet } from '@/lib/skynet/chat.server';
+import { storageMode } from '@/lib/storage/blob.server';
+import { copyBatch, migrationStatus } from '@/lib/storage/migrate.server';
 
 export const dynamic = 'force-dynamic';
 /** /cerca, /scarica, /video, /skynet fanno lavoro di rete (ricerca, file, worker, AI): margine ampio. */
@@ -354,6 +356,16 @@ async function handleUpdate(
         { disableWebPagePreview: true },
       );
     }
+    return;
+  }
+
+  // /archivio [copia] → SEGRETO, owner-only in privato: stato e copia dei file da Vercel Blob a
+  // Google Cloud Storage. Per chiunque altro (o in un gruppo): silenzio totale.
+  const archive = /^\/archivio(?:@\w+)?(?:\s+(copia))?\s*$/i.exec(text);
+  if (archive) {
+    if (chatType !== 'private') return;
+    if (!(await checkTelegramOwner(chatId, username)).owner) return;
+    await handleArchive(chatId, Boolean(archive[1]));
     return;
   }
 
@@ -1010,4 +1022,53 @@ async function handleEvidenza(chatId: string, raw: string): Promise<void> {
     parseMode: 'HTML',
     disableWebPagePreview: true,
   });
+}
+
+function megabytes(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** /archivio: quanto è già su Google Cloud; /archivio copia: un lotto entro il tempo della richiesta. */
+async function handleArchive(chatId: string, copy: boolean): Promise<void> {
+  const format = { parseMode: 'HTML' as const, disableWebPagePreview: true };
+  const mode = storageMode();
+  if (!copy) {
+    const status = await migrationStatus();
+    if ('error' in status) {
+      await sendTelegramMessage(chatId, `❌ ${escapeTelegramHtml(status.error)}.`, format);
+      return;
+    }
+    const lines = [
+      `🗄 <b>Archivio</b> → Google Cloud (<code>${escapeTelegramHtml(status.bucket)}</code>)`,
+      `Modalità del sito: <b>${mode}</b>`,
+      `Su Vercel Blob: ${status.vercelFiles} file (${megabytes(status.vercelBytes)})`,
+      `Già su Google: ${status.copied} (${megabytes(status.copiedBytes)})`,
+      `Da copiare: ${status.pending.length} (${megabytes(status.pendingBytes)})`,
+      '',
+      status.pending.length > 0
+        ? 'Per copiare scrivi <b>/archivio copia</b> (un lotto per volta, ripetilo finché non resta niente).'
+        : '✅ Tutto copiato. Prossimo passo: STORAGE_BACKEND=hybrid su Vercel, poi controlla il sito.',
+    ];
+    await sendTelegramMessage(chatId, lines.join('\n'), format);
+    return;
+  }
+  const { value: result, messageId } = await withLiveStatus(chatId, () => copyBatch(90_000), {
+    frame: (ms) => `🗄 Copio su Google Cloud… ${Math.floor(ms / 1000)} s`,
+    waitingText: '🗄 Copio su Google Cloud…',
+    action: 'typing',
+  });
+  if ('error' in result) {
+    await finishProgress(chatId, messageId, `❌ ${escapeTelegramHtml(result.error)}.`, format);
+    return;
+  }
+  const lines = [
+    `🗄 Copiati ${result.copied.length} file (${megabytes(result.copied.reduce((n, f) => n + f.size, 0))}).`,
+    ...result.failed
+      .slice(0, 8)
+      .map((f) => `❌ ${escapeTelegramHtml(f.pathname)}: ${escapeTelegramHtml(f.reason)}`),
+    result.remaining > 0
+      ? `Restano ${result.remaining} file (${megabytes(result.remainingBytes)}): scrivi di nuovo <b>/archivio copia</b>.`
+      : '✅ Tutto copiato. Prossimo passo: STORAGE_BACKEND=hybrid su Vercel, poi controlla il sito.',
+  ];
+  await finishProgress(chatId, messageId, lines.join('\n'), format);
 }

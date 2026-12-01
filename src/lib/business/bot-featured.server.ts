@@ -14,7 +14,6 @@
 //   4. aggiunge la voce a titoli.json (solo nomi: se non riesce il brano resta, col nome del file);
 //   5. «Aggiorna ora» del catalogo: compare in Home/ricerca entro circa un minuto.
 import 'server-only';
-import { BlobNotFoundError, del, get, head, put } from '@vercel/blob';
 import { refreshFeaturedCatalogNow } from '@/lib/admin/featured-catalog-refresh.server';
 import { blobErrorSummary, convertAndFetchBotMp3 } from '@/lib/business/bot-video-mp3.server';
 import { FEATURED_GENRE_NAME_MAX, isFeaturedGenreName } from '@/lib/music/featured-genres';
@@ -32,6 +31,7 @@ import {
 } from '@/lib/music/home-track-names';
 import { isHomeAudioBlob } from '@/lib/music/home-tracks.server';
 import type { FeaturedRightsLicence } from '@/lib/music/offline-eligibility';
+import { BlobNotFoundError, del, get, head, put } from '@/lib/storage/blob.server';
 
 type Env = Record<string, string | undefined>;
 type FetchLike = typeof fetch;

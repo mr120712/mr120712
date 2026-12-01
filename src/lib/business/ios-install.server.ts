@@ -5,7 +5,6 @@
 // col token (GET /api/ios/manifest, /api/ios/ipa); per l'amministratore: attivazione dopo ispezione
 // dell'IPA (identificativo, versione e firma giusti) e rimozione.
 import 'server-only';
-import { del, get, list, put } from '@vercel/blob';
 import { signIosInstallToken } from '@/lib/business/ios-install-token.server';
 import { inspectIpa } from '@/lib/business/ipa-archive';
 import {
@@ -28,6 +27,7 @@ import {
   itmsServicesUrl,
 } from '@/lib/ios-app';
 import { siteUrl } from '@/lib/site';
+import { del, get, list, put } from '@/lib/storage/blob.server';
 
 const UPSTREAM_TIMEOUT_MS = 20_000;
 const INSPECT_TIMEOUT_MS = 90_000;

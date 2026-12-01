@@ -20,7 +20,6 @@
 // route alla fine (deleteAudioComStagingBlob), comunque vada.
 import 'server-only';
 import { isIP } from 'node:net';
-import { BlobNotFoundError, del, head } from '@vercel/blob';
 import { z } from 'zod';
 import {
   AUDIOCOM_UPLOAD_MAX_BYTES,
@@ -47,6 +46,7 @@ import {
   audioComPageUrl,
   normalizeAudioComLicense,
 } from '@/lib/music/audiocom-license';
+import { BlobNotFoundError, del, head } from '@/lib/storage/blob.server';
 
 export const AUDIOCOM_AUDIO_CREATE_URL = `${AUDIOCOM_API_ORIGIN}/v1/audio/create`;
 export const AUDIOCOM_AUDIO_DELETE_URL = `${AUDIOCOM_API_ORIGIN}/v1/audio/delete`;

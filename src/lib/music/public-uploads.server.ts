@@ -10,7 +10,6 @@
 import 'server-only';
 import { createHmac } from 'node:crypto';
 import { isIP } from 'node:net';
-import { del, head } from '@vercel/blob';
 import { romeDay } from '@/lib/business/rewards';
 import { LYRICS_CREDIT_UPLOAD, type Lyrics } from '@/lib/contracts/lyrics';
 import {
@@ -22,6 +21,7 @@ import {
 import { prisma } from '@/lib/db';
 import { env } from '@/lib/env';
 import { parseLyrics } from '@/lib/music/lyrics';
+import { del, head } from '@/lib/storage/blob.server';
 
 /** Oltre questo numero di segnalatori DISTINTI il brano si auto-ritira dalla libreria pubblica. */
 export const AUTO_UNPUBLISH_REPORTS = 5;

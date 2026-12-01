@@ -6,7 +6,6 @@
 // scaricarlo o rimuoverlo. Non entra mai da solo nella libreria pubblica: un file preso dal web non
 // porta con sé l'attestazione dei diritti che la pubblicazione richiede.
 import 'server-only';
-import { del, put } from '@vercel/blob';
 import { z } from 'zod';
 import {
   deleteWorkerFile,
@@ -16,6 +15,7 @@ import {
 } from '@/lib/business/bot-video.server';
 import { prisma } from '@/lib/db';
 import { BOT_MP3_PREFIX } from '@/lib/music/public-uploads.server';
+import { del, put } from '@/lib/storage/blob.server';
 
 type Env = Record<string, string | undefined>;
 type FetchLike = typeof fetch;

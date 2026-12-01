@@ -11,7 +11,6 @@
 // - Il tipo deve poter essere audio (audio/*, oppure un tipo generico per un file con estensione
 //   audio, unico caso ammesso perché isHomeAudioBlob ha già controllato l'estensione).
 import 'server-only';
-import { get } from '@vercel/blob';
 import type { OfflineAttribution } from '@/lib/contracts/offline';
 import type { RightsEntry } from '@/lib/music/featured-rights.server';
 import { encodeBlobPathname, isHomeAudioBlob } from '@/lib/music/home-tracks.server';
@@ -20,6 +19,7 @@ import {
   MAX_DOWNLOAD_BYTES,
   readBoundedBody,
 } from '@/lib/music/offline-download.server';
+import { get } from '@/lib/storage/blob.server';
 
 /** Tempo massimo per leggere il file dallo store (50 MiB su una rete lenta). */
 const READ_TIMEOUT_MS = 30_000;

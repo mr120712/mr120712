@@ -123,7 +123,6 @@
 // La pagina admin «Diritti e testi» (/admin/diritti-testi) spiega voce per voce che cosa vale e
 // perché, con diagnoseRightsManifest: stessi schemi e stesse regole di questo parser (in fondo).
 import 'server-only';
-import { get } from '@vercel/blob';
 import { z } from 'zod';
 import {
   FEATURED_GENRE_NAME_MAX,
@@ -142,6 +141,7 @@ import {
   type FeaturedOfflineBasis,
   featuredOfflinePermission,
 } from '@/lib/music/offline-eligibility';
+import { get } from '@/lib/storage/blob.server';
 
 /** Nome del manifest, nella radice dello store Blob. */
 export const RIGHTS_MANIFEST_PATHNAME = 'diritti.json';

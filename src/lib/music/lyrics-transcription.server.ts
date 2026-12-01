@@ -39,16 +39,6 @@
 // richiesta, cioè è una trascrizione nuova).
 import 'server-only';
 import {
-  BlobAccessError,
-  BlobError,
-  BlobNotFoundError,
-  BlobPreconditionFailedError,
-  get,
-  type HeadBlobResult,
-  head,
-  put,
-} from '@vercel/blob';
-import {
   consumeRateLimit,
   type RateLimitAction,
   type RateLimitDecision,
@@ -111,6 +101,16 @@ import {
   type WhisperWord,
   whisperExtension,
 } from '@/lib/music/whisper.server';
+import {
+  BlobAccessError,
+  BlobError,
+  BlobNotFoundError,
+  BlobPreconditionFailedError,
+  get,
+  type HeadBlobResult,
+  head,
+  put,
+} from '@/lib/storage/blob.server';
 
 /** Tempo massimo per chiedere allo store un singolo file (head). */
 const HEAD_DEADLINE_MS = 5000;

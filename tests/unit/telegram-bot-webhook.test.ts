@@ -37,6 +37,8 @@ const mocks = vi.hoisted(() => ({
   deleteWorkerFile: vi.fn(async (_name: string | null) => true),
   publishFeatured: vi.fn(),
   checkManifests: vi.fn(async () => null as string | null),
+  archiveStatus: vi.fn(),
+  archiveCopy: vi.fn(),
 }));
 
 vi.mock('@/lib/env', () => ({ env: mocks.env }));
@@ -65,6 +67,10 @@ vi.mock('@/lib/business/bot-featured.server', async (importOriginal) => {
     publishBotVideoAsFeatured: mocks.publishFeatured,
   };
 });
+vi.mock('@/lib/storage/migrate.server', () => ({
+  migrationStatus: mocks.archiveStatus,
+  copyBatch: mocks.archiveCopy,
+}));
 vi.mock('@/lib/admin/featured-catalog-refresh.server', () => ({
   refreshFeaturedCatalogNow: vi.fn(),
 }));
@@ -971,5 +977,52 @@ describe('POST /api/telegram/webhook — /ig, trova creator Instagram', () => {
     expect(last).toContain('creator suggeriti dall’AI</b> (non verificati)');
     expect(last).toContain('@lofi.girl');
     expect(last).not.toContain('follower ·');
+  });
+});
+
+describe('POST /api/telegram/webhook — /archivio (Vercel Blob → Google Cloud)', () => {
+  const texts = () => mocks.send.mock.calls.map((call) => String(call[1]));
+  afterEach(() => {
+    delete process.env.SKYNET_TELEGRAM_CHAT_IDS;
+  });
+
+  it('silenzio per chi non è owner', async () => {
+    mocks.findUnique.mockResolvedValue(null);
+    await POST(req(msg('/archivio copia')));
+    expect(mocks.archiveCopy).not.toHaveBeenCalled();
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it('owner: stato con file copiati e da copiare', async () => {
+    process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
+    mocks.archiveStatus.mockResolvedValue({
+      bucket: 'solco-media',
+      vercelFiles: 10,
+      vercelBytes: 10 * 1024 * 1024,
+      copied: 4,
+      copiedBytes: 4 * 1024 * 1024,
+      pending: [{ pathname: 'a.mp3', url: 'u', size: 1, etag: 'e' }],
+      pendingBytes: 6 * 1024 * 1024,
+    });
+    await POST(req(msg('/archivio')));
+    const text = texts()[0] ?? '';
+    expect(text).toContain('solco-media');
+    expect(text).toContain('Già su Google: 4 (4.0 MB)');
+    expect(text).toContain('/archivio copia');
+  });
+
+  it('owner: copia un lotto e dice quanto resta', async () => {
+    process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
+    mocks.archiveCopy.mockResolvedValue({
+      copied: [{ pathname: 'a.mp3', url: 'u', size: 2 * 1024 * 1024, etag: 'e' }],
+      failed: [{ pathname: 'b.mp3', reason: 'non leggibile da Vercel' }],
+      remaining: 3,
+      remainingBytes: 1024 * 1024,
+    });
+    await POST(req(msg('/archivio copia')));
+    const done = texts().find((t) => t.includes('Copiati 1 file')) ?? '';
+    expect(done).toContain('2.0 MB');
+    expect(done).toContain('b.mp3');
+    expect(done).toContain('Restano 3 file');
   });
 });
