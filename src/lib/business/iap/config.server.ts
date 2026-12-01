@@ -104,11 +104,6 @@ export function iapRequireIntegrity(env: Env = process.env): boolean {
   return clean(env.IAP_REQUIRE_INTEGRITY) === '1';
 }
 
-/** Segreto condiviso nella URL di push delle notifiche Google RTDN (verificato a tempo costante). */
-export function googleRtdnSecret(env: Env = process.env): string {
-  return clean(env.GOOGLE_PLAY_RTDN_SECRET);
-}
-
 export type IapReadiness = {
   apple: boolean;
   google: boolean;

@@ -30,7 +30,7 @@ const GENERIC_REQUEST_ERROR = 'Richiesta non valida: ricarica la pagina e riprov
  * L'errore di validazione sul campo del modulo a cui appartiene (per applyServerErrors); ciò che
  * l'utente non può correggere dal modulo (quantità, esclusioni, modo) è un errore generico.
  */
-function fieldError(path: readonly (string | number)[], message: string): Record<string, string> {
+function fieldError(path: readonly PropertyKey[], message: string): Record<string, string> {
   const [first, second] = path;
   if (first === 'prompt' || first === 'mood' || first === 'genre') return { [first]: message };
   if (first === 'seed' && (second === 'artist' || second === 'title')) return { [second]: message };

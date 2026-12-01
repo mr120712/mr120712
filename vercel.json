@@ -5,7 +5,7 @@
       "root": ".",
       "framework": "nextjs",
       "ignoreCommand": "bash scripts/vercel-ignore-build.sh",
-      "buildCommand": "export DATABASE_URL=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\"; if [ \"$VERCEL_ENV\" = \"production\" ]; then npx --no-install prisma db push --skip-generate || npx --no-install prisma db push --skip-generate; fi; NODE_OPTIONS=--max-old-space-size=7168 npm run build"
+      "buildCommand": "NODE_OPTIONS=--max-old-space-size=7168 npm run build"
     }
   },
   "headers": [

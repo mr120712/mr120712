@@ -27,6 +27,11 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   const url = new URL(request.url);
   let authRequest = request;
+  // Keep the callback already registered with Google while Better Auth serves the new path.
+  if (url.pathname === '/api/auth/oauth2/callback/google') {
+    url.pathname = '/api/auth/callback/google';
+    authRequest = new Request(url, { method: request.method, headers: request.headers });
+  }
   if (
     url.pathname.endsWith('/verify-email') &&
     !url.searchParams.get('callbackURL') &&

@@ -3,11 +3,12 @@
 //
 // Integrazione con better-auth VERO (database in memoria, Twilio simulato): verifica che i guardiani
 // scattino sugli endpoint reali e che l'accesso col telefono crei l'account come previsto.
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { type BetterAuthOptions, betterAuth } from 'better-auth';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { decryptOAuthToken, setTokenUtil } from 'better-auth/oauth2';
 import { admin } from 'better-auth/plugins';
+import { genericOAuth } from 'better-auth/plugins/generic-oauth';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
@@ -44,20 +45,26 @@ vi.mock('@/lib/db', () => ({
 vi.mock('next/server', () => ({ after: (promise: Promise<unknown>) => promise }));
 
 import { authConfig } from '@/lib/auth-config';
-import { appleOAuthCredentials } from '@/lib/business/social-auth';
+import { appleOAuthCredentials, isAppleOAuthCallback } from '@/lib/business/social-auth';
 
 const BASE = 'http://localhost:3000';
 let db: Record<string, Record<string, unknown>[]>;
 let auth: ReturnType<typeof makeAuth>;
 
-function makeAuth(extra: Pick<BetterAuthOptions, 'socialProviders'> = {}) {
+function makeAuth(
+  extra: Pick<BetterAuthOptions, 'socialProviders' | 'plugins' | 'trustedOrigins'> = {},
+) {
   // La configurazione vera di Solco (plugin, reset, hook), su un database in memoria.
   const { advanced: _advanced, ...config } = authConfig;
   return betterAuth({
     ...config,
     ...extra,
     // Come in src/lib/auth.ts: admin() prima dei plugin di Solco (definisce role/ban).
-    plugins: [admin({ defaultRole: 'user', adminRoles: ['admin'] }), ...(config.plugins ?? [])],
+    plugins: [
+      admin({ defaultRole: 'user', adminRoles: ['admin'] }),
+      ...(config.plugins ?? []),
+      ...(extra.plugins ?? []),
+    ],
     database: memoryAdapter(db),
     secret: 'segreto-di-prova-lungo-almeno-32-caratteri!!',
     baseURL: BASE,
@@ -392,6 +399,110 @@ describe('token OAuth nel database (better-auth reale)', () => {
     expect(await decryptOAuthToken(stored as string, context)).toBe('ya29.token-di-prova');
   });
 
+  it('Google usa il nuovo endpoint di accesso e conserva il callback registrato', async () => {
+    const callback = `${BASE}/api/auth/oauth2/callback/google`;
+    auth = makeAuth({
+      plugins: [
+        genericOAuth({
+          config: [
+            {
+              providerId: 'google',
+              clientId: 'test-client',
+              clientSecret: 'test-secret',
+              authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
+              tokenUrl: 'https://oauth2.googleapis.com/token',
+              redirectURI: callback,
+              scopes: ['openid', 'email', 'profile'],
+              pkce: true,
+            },
+          ],
+        }),
+      ],
+    });
+
+    const response = await post('/sign-in/social', { provider: 'google', callbackURL: '/' });
+    expect(response.status).toBe(200);
+    const { url } = await response.json();
+    const authorization = new URL(url);
+    expect(authorization.origin).toBe('https://accounts.google.com');
+    expect(authorization.searchParams.get('redirect_uri')).toBe(callback);
+    expect(authorization.searchParams.get('code_challenge')).toBeTruthy();
+  });
+
+  it('Apple completa il callback form_post e apre la sessione dopo lo scambio del codice', async () => {
+    const clientId = 'online.solcomusic.web';
+    const appleOrigin = 'https://appleid.apple.com';
+    auth = makeAuth({
+      socialProviders: { apple: appleOAuthCredentials(clientId, 'test-apple-secret') },
+      trustedOrigins: (request) => (isAppleOAuthCallback(request) ? [appleOrigin] : []),
+    });
+
+    const start = await post('/sign-in/social', { provider: 'apple', callbackURL: '/' });
+    expect(start.status).toBe(200);
+    const authorization = new URL((await start.json()).url);
+    expect(authorization.origin).toBe(appleOrigin);
+    expect(authorization.searchParams.get('client_id')).toBe(clientId);
+    expect(authorization.searchParams.get('response_mode')).toBe('form_post');
+    const callback = authorization.searchParams.get('redirect_uri');
+    const state = authorization.searchParams.get('state');
+    expect(callback).toBe(`${BASE}/api/auth/callback/apple`);
+    expect(state).toBeTruthy();
+
+    const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const kid = 'apple-test-key';
+    const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const now = Math.floor(Date.now() / 1000);
+    const unsigned = `${encode({ alg: 'RS256', kid })}.${encode({
+      iss: appleOrigin,
+      aud: clientId,
+      sub: 'apple-member-test',
+      email: 'apple@example.test',
+      email_verified: 'true',
+      iat: now,
+      exp: now + 300,
+    })}`;
+    const token = `${unsigned}.${sign('RSA-SHA256', Buffer.from(unsigned), privateKey).toString('base64url')}`;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url === `${appleOrigin}/auth/token`) {
+        return Response.json({
+          id_token: token,
+          access_token: 'test-access-token',
+          token_type: 'Bearer',
+        });
+      }
+      if (url === `${appleOrigin}/auth/keys`) {
+        return Response.json({
+          keys: [{ ...publicKey.export({ format: 'jwk' }), kid, alg: 'RS256' }],
+        });
+      }
+      throw new Error('Unexpected network request in Apple sign-in test');
+    });
+    const form = await auth.handler(
+      new Request(callback!, {
+        method: 'POST',
+        headers: { origin: appleOrigin, 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ code: 'test-apple-code', state: state! }),
+      }),
+    );
+    expect(form.status).toBe(302);
+    const redirect = form.headers.get('location')!;
+    expect(new URL(redirect).pathname).toBe('/api/auth/callback/apple');
+    const cookies = start.headers
+      .getSetCookie()
+      .map((cookie) => cookie.split(';')[0])
+      .join('; ');
+    const completed = await auth.handler(new Request(redirect, { headers: { cookie: cookies } }));
+    expect(completed.status).toBe(302);
+    expect(new URL(completed.headers.get('location')!, BASE).pathname).toBe('/');
+    expect(completed.headers.get('set-cookie')).toMatch(/session_token=/);
+    expect(db.user?.[0]).toMatchObject({ email: 'apple@example.test', emailVerified: true });
+    expect(db.account?.[0]).toMatchObject({ providerId: 'apple', accountId: 'apple-member-test' });
+    expect(fetchSpy.mock.calls.map(([input]) => String(input))).toContain(
+      `${appleOrigin}/auth/token`,
+    );
+  });
+
   it('Apple: nessun accesso «portando» un id token, solo il flusso con redirect', async () => {
     auth = makeAuth({
       socialProviders: { apple: appleOAuthCredentials('online.solcomusic.web', 'segreto-apple') },
@@ -403,7 +514,7 @@ describe('token OAuth nel database (better-auth reale)', () => {
       idToken: { token: 'intestazione.contenuto.firma' },
     });
 
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(404);
     expect(db.session ?? []).toHaveLength(0);
     expect(db.user ?? []).toHaveLength(0);
     // Rifiutato prima di scaricare le chiavi di Apple: il percorso è proprio chiuso.

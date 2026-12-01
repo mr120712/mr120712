@@ -7,6 +7,7 @@ vi.mock('server-only', () => ({}));
 
 import {
   activeProviders,
+  authorizeArtexAdmin,
   authorizeReserve,
   bearerMatches,
   DEFAULT_RESERVE_MODEL,
@@ -80,6 +81,23 @@ describe('authorizeReserve', () => {
     const env = { FREELLMAPI_API_KEY: SECRET };
     expect(authorizeReserve(req({ authorization: `Bearer ${SECRET}` }), env)).toEqual({ ok: true });
     expect(authorizeReserve(req({ authorization: `bearer ${SECRET}` }), env)).toEqual({ ok: true });
+  });
+});
+
+describe('authorizeArtexAdmin', () => {
+  it('requires a separate administrative credential', () => {
+    const request = req({ authorization: `Bearer ${SECRET}` });
+    const env = { FREELLMAPI_API_KEY: SECRET };
+    expect(authorizeArtexAdmin(request, env)).toMatchObject({ ok: false, status: 503 });
+    expect(authorizeArtexAdmin(request, { ...env, ARTEX_ADMIN_API_KEY: SECRET })).toMatchObject({
+      ok: false,
+      status: 503,
+    });
+    const scoped = { ...env, ARTEX_ADMIN_API_KEY: 'admin-test-key' };
+    expect(authorizeArtexAdmin(request, scoped)).toMatchObject({ ok: false, status: 401 });
+    expect(authorizeArtexAdmin(req({ authorization: 'Bearer admin-test-key' }), scoped)).toEqual({
+      ok: true,
+    });
   });
 });
 

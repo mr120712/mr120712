@@ -5,19 +5,35 @@ import { config as loadDotEnv } from 'dotenv';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const sendEmailMock = vi.hoisted(() => vi.fn());
+const backgroundTasks = vi.hoisted(() => [] as Promise<unknown>[]);
+const designatedEmail = vi.hoisted(() => `solco-owner-${crypto.randomUUID()}@example.test`);
+vi.mock('@/lib/business/admin-account-policy', async (importOriginal) => {
+  const policy = await importOriginal<typeof import('@/lib/business/admin-account-policy')>();
+  return {
+    ...policy,
+    resolveInitialSignupRole: (identity: Parameters<typeof policy.resolveInitialSignupRole>[0]) =>
+      policy.resolveInitialSignupRole(identity, undefined, designatedEmail),
+  };
+});
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  after: (task: Promise<unknown>) => {
+    backgroundTasks.push(task);
+  },
+}));
 vi.mock('@/lib/email/send', () => ({ sendEmail: sendEmailMock }));
 vi.mock('server-only', () => ({}));
 
 loadDotEnv({ path: resolve(process.cwd(), '.env') });
 
 const testRunId = randomBytes(6).toString('hex');
-const ownerEmail = `solco-owner-${testRunId}@example.test`;
+const ownerEmail = designatedEmail;
 const targetEmail = `bestmr12-target-${testRunId}@example.test`;
 const memberEmail = `solco-member-${testRunId}@example.test`;
 const password = `Synthetic-${randomBytes(18).toString('hex')}-Password!`;
 const origin = 'http://localhost:3000';
 
-vi.stubEnv('POLSIA_OWNER_EMAIL', ownerEmail);
+vi.stubEnv('POLSIA_OWNER_EMAIL', '');
 vi.stubEnv('ADMIN_USER_ID', '');
 vi.stubEnv('BETTER_AUTH_URL', origin);
 vi.stubEnv('BETTER_AUTH_SECRET', randomBytes(32).toString('hex'));
@@ -50,7 +66,7 @@ async function register(email: string, claimedRole?: string, name = 'Account di 
     callbackURL: '/dashboard',
     ...(claimedRole ? { role: claimedRole } : {}),
   };
-  return auth.handler(
+  const response = await auth.handler(
     new Request(`${origin}/api/auth/sign-up/email`, {
       method: 'POST',
       headers: {
@@ -60,6 +76,8 @@ async function register(email: string, claimedRole?: string, name = 'Account di 
       body: JSON.stringify(body),
     }),
   );
+  await Promise.all(backgroundTasks.splice(0));
+  return response;
 }
 
 async function expectSuccessfulSignup(response: Response) {
@@ -110,7 +128,7 @@ async function verifyEmail() {
 }
 
 describe('flusso di bootstrap admin con verifica email sintetica', () => {
-  it('applica il ruolo admin del titolare Polsia solo dopo la verifica email', async () => {
+  it('applica il ruolo admin all’indirizzo designato solo dopo la verifica email', async () => {
     const response = await register(ownerEmail);
     await expectSuccessfulSignup(response);
     const cookie = sessionCookie(response);
@@ -139,7 +157,7 @@ describe('flusso di bootstrap admin con verifica email sintetica', () => {
     expect(sessionAfterVerification?.user?.emailVerified).toBe(true);
   });
 
-  it('promuove l’ID server designato solo dopo aver seguito il link di verifica', async () => {
+  it('mantiene utente un ID server diverso dall’indirizzo designato anche dopo la verifica', async () => {
     vi.stubEnv('ADMIN_USER_ID', '');
     const response = await register(targetEmail, undefined, 'bestmr12');
     await expectSuccessfulSignup(response);
@@ -155,8 +173,8 @@ describe('flusso di bootstrap admin con verifica email sintetica', () => {
 
     const target = await prisma.user.findUnique({ where: { email: targetEmail } });
     expect(target?.emailVerified).toBe(true);
-    expect(target?.role).toBe('admin');
-    expect((await readSession(cookie))?.user?.role).toBe('admin');
+    expect(target?.role).toBe('user');
+    expect((await readSession(cookie))?.user?.role).toBe('user');
   });
 
   it('mantiene utente un indirizzo diverso anche con un ruolo admin inviato dal client', async () => {

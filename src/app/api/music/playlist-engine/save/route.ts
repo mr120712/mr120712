@@ -29,7 +29,7 @@ async function signedIn(request: Request): Promise<{ user: SessionUser } | { res
 }
 
 /** Il campo del modulo per un errore di validazione (nome e descrizione tornano sul modulo). */
-function fieldError(path: readonly (string | number)[], message: string) {
+function fieldError(path: readonly PropertyKey[], message: string) {
   const field = path[0];
   if (field === 'name') return { name: message };
   if (field === 'description') {

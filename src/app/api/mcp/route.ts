@@ -1,10 +1,11 @@
 // @polsia:user-owned — POST /api/mcp: server MCP (Streamable HTTP) OSPITATO da Solco, con URL
-// pubblico. Autentica col Bearer (FREELLMAPI_API_KEY) — header Authorization, o ?key= per i client
-// che accettano solo un URL — e delega a handleMcpMessage. È un endpoint MACCHINA autenticato dal
+// pubblico. Autentica col Bearer (FREELLMAPI_API_KEY) nell’header Authorization e delega
+// a handleMcpMessage. È un endpoint MACCHINA autenticato dal
 // token: niente sameOrigin (nessun cookie; il Bearer È l'autenticazione), niente gate UAM (/api è
 // esente). GET risponde 405 (nessuno stream SSE lato server). CORS aperto: endpoint pubblico a token.
 import 'server-only';
 import { NextResponse } from 'next/server';
+import { readJsonLimited } from '@/lib/business/request-body.server';
 import { bearerMatches, reserveSecret } from '@/lib/business/ai-reserve-connector.server';
 import { handleMcpMessage, type JsonRpcMessage } from '@/lib/business/mcp-reserve.server';
 import { enforceRateLimit, getRateLimitIdentity } from '@/lib/business/rate-limit.server';
@@ -23,16 +24,10 @@ const CORS: Record<string, string> = {
 };
 const BASE_HEADERS = { 'cache-control': 'no-store', ...CORS };
 
-/** Il token: prima dall'header Authorization: Bearer, poi da ?key= (per i client solo-URL). */
 function mcpToken(request: Request): string | null {
-  const header = (request.headers.get('authorization') ?? '').trim();
-  const fromHeader = /^Bearer\s+(.+)$/i.exec(header)?.[1]?.trim();
-  if (fromHeader) return fromHeader;
-  try {
-    return new URL(request.url).searchParams.get('key')?.trim() || null;
-  } catch {
-    return null;
-  }
+  return (
+    /^Bearer\s+(.+)$/i.exec(request.headers.get('authorization')?.trim() ?? '')?.[1]?.trim() || null
+  );
 }
 
 function rpcError(
@@ -64,11 +59,14 @@ export async function POST(request: Request) {
     });
   }
 
-  const body = (await request.json().catch(() => null)) as JsonRpcMessage | JsonRpcMessage[] | null;
+  const json = await readJsonLimited(request, 64 * 1024);
+  if (!json.ok) return rpcError(json.status, -32700, 'invalid JSON body');
+  const body = json.value as JsonRpcMessage | JsonRpcMessage[] | null;
   if (body === null || typeof body !== 'object') return rpcError(400, -32700, 'parse error');
 
   // JSON-RPC batch (client più vecchi): rispondi solo ai messaggi con id.
   if (Array.isArray(body)) {
+    if (body.length > 20) return rpcError(400, -32600, 'batch too large');
     const responses = (await Promise.all(body.map((m) => handleMcpMessage(m)))).filter(
       (r): r is object => r !== null,
     );

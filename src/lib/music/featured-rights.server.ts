@@ -236,7 +236,7 @@ function parseManifestStructure(text: string): ManifestStructure {
   } catch (error) {
     return { ok: false, problem: { type: 'json', error, source } };
   }
-  const manifest = RightsManifestSchema.safeParse(raw);
+  const manifest = RightsManifestSchema.safeParse(raw, { reportInput: true });
   if (!manifest.success)
     return { ok: false, problem: { type: 'shape', issues: manifest.error.issues } };
   return { ok: true, brani: manifest.data.brani };
@@ -278,7 +278,7 @@ function collectRightsEntries(
   let skipped = 0;
   for (let index = 0; index < brani.length; index += 1) {
     const row = brani[index];
-    const parsed = RightsEntrySchema.safeParse(row);
+    const parsed = RightsEntrySchema.safeParse(row, { reportInput: true });
     // Stessa regola dei brani della Home e del proxy di streaming: niente "..", percorsi assoluti,
     // barre rovesciate, caratteri di controllo, upload degli utenti o file non audio.
     if (!parsed.success || !isHomeAudioBlob(parsed.data.file)) {
@@ -648,10 +648,11 @@ function shownName(value: string): string {
   return clip(out, DIAGNOSIS_NAME_MAX_CHARS);
 }
 
-/** Il campo non c'è (z.literal lo segnala come invalid_literal, gli altri come invalid_type). */
+/** Campo assente durante la validazione del manifest. */
 function isMissing(issue: z.ZodIssue): boolean {
-  if (issue.code === z.ZodIssueCode.invalid_type) return issue.received === 'undefined';
-  return issue.code === z.ZodIssueCode.invalid_literal && issue.received === undefined;
+  return (
+    (issue.code === 'invalid_type' || issue.code === 'invalid_value') && issue.input === undefined
+  );
 }
 
 /**

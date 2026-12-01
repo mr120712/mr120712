@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   signInEmail: vi.fn(),
   signInSocial: vi.fn(),
-  signInOauth2: vi.fn(),
   signUpEmail: vi.fn(),
   replace: vi.fn(),
   refresh: vi.fn(),
@@ -16,7 +15,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: mocks.replace, refresh: mocks.refresh }),
 }));
 vi.mock('@/lib/auth-client', () => ({
-  signIn: { email: mocks.signInEmail, social: mocks.signInSocial, oauth2: mocks.signInOauth2 },
+  signIn: { email: mocks.signInEmail, social: mocks.signInSocial },
   signUp: { email: mocks.signUpEmail },
 }));
 
@@ -69,7 +68,6 @@ beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_GOOGLE_SIGNIN_CLIENT_ID', 'test-client.apps.googleusercontent.com');
   mocks.signInEmail.mockReset();
   mocks.signInSocial.mockReset().mockResolvedValue({ error: null });
-  mocks.signInOauth2.mockReset().mockResolvedValue({ error: null });
   mocks.signUpEmail.mockReset();
   mocks.replace.mockReset();
   mocks.refresh.mockReset();
@@ -94,8 +92,8 @@ describe('form di accesso Solco', () => {
       button('Continua con Google')?.click();
       await Promise.resolve();
     });
-    expect(mocks.signInOauth2).toHaveBeenCalledWith(
-      expect.objectContaining({ providerId: 'google', callbackURL: '/dashboard' }),
+    expect(mocks.signInSocial).toHaveBeenCalledWith(
+      expect.objectContaining({ provider: 'google', callbackURL: '/dashboard' }),
     );
 
     expect(button('Continua con Apple')).toBeTruthy();

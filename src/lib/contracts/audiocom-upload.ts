@@ -135,11 +135,11 @@ const descriptionField = z
   .refine((value) => !CONTROL_CHARS_EXCEPT_NEWLINES.test(value), AUDIOCOM_UPLOAD_MESSAGES.control);
 
 const licenseField = z.enum(AUDIOCOM_UPLOAD_LICENSES, {
-  errorMap: () => ({ message: AUDIOCOM_UPLOAD_MESSAGES.license }),
+  error: AUDIOCOM_UPLOAD_MESSAGES.license,
 });
 
 const categoryField = z.enum(AUDIOCOM_UPLOAD_CATEGORIES, {
-  errorMap: () => ({ message: AUDIOCOM_UPLOAD_MESSAGES.category }),
+  error: AUDIOCOM_UPLOAD_MESSAGES.category,
 });
 
 /** Modulo del client (il file si controlla a parte): '' = nessuna collection. */
@@ -176,12 +176,12 @@ export const AudioComUploadInputSchema = z
       .refine((value) => !CONTROL_CHARS.test(value), AUDIOCOM_UPLOAD_MESSAGES.fileName),
     /** Dimensione ESATTA in byte (audio.com scarta il file se non corrisponde). */
     size: z
-      .number({ invalid_type_error: AUDIOCOM_UPLOAD_MESSAGES.fileSize })
+      .number({ error: AUDIOCOM_UPLOAD_MESSAGES.fileSize })
       .int(AUDIOCOM_UPLOAD_MESSAGES.fileSize)
       .min(1, AUDIOCOM_UPLOAD_MESSAGES.fileEmpty)
       .max(AUDIOCOM_UPLOAD_MAX_BYTES, AUDIOCOM_UPLOAD_MESSAGES.fileTooLarge),
     mime: z.enum(AUDIOCOM_UPLOAD_MIME_TYPES, {
-      errorMap: () => ({ message: AUDIOCOM_UPLOAD_MESSAGES.fileFormat }),
+      error: AUDIOCOM_UPLOAD_MESSAGES.fileFormat,
     }),
     title: titleField,
     description: descriptionField.optional(),
@@ -192,7 +192,7 @@ export const AudioComUploadInputSchema = z
     collectionId: AudioComCollectionIdSchema.optional(),
     /** Deve essere proprio `true`: musica dell'amministratore o di cui ha i diritti. */
     rightsConfirmed: z.literal(true, {
-      errorMap: () => ({ message: AUDIOCOM_UPLOAD_MESSAGES.rights }),
+      error: AUDIOCOM_UPLOAD_MESSAGES.rights,
     }),
   })
   .strict();

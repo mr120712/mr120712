@@ -32,7 +32,7 @@ export const UploadTicket = z.object({
   upload_id: z.string().min(1),
   upload_url: z.string().url(),
   expires_at: z.string(),
-  headers: z.record(z.string()),
+  headers: z.record(z.string(), z.string()),
 });
 
 /** Body of `POST /api/upload/confirm`. */

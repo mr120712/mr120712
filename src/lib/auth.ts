@@ -4,6 +4,7 @@
 // in @/lib/auth-config (user-owned).
 
 import 'server-only';
+import { isAppleOAuthCallback } from '@/lib/business/social-auth';
 import { type BetterAuthOptions, type BetterAuthPlugin, betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { createAuthMiddleware } from 'better-auth/api';
@@ -28,7 +29,13 @@ const customOrigins =
   env.BETTER_AUTH_TRUSTED_ORIGINS?.split(',')
     .map((o) => o.trim())
     .filter(Boolean) ?? [];
-const trustedOrigins = ['https://*.polsia.app', 'https://*.polsia.io', ...customOrigins];
+const allowedOrigins = ['https://*.polsia.app', 'https://*.polsia.io', ...customOrigins];
+
+function trustedOrigins(request?: Request): string[] {
+  return authConfig.socialProviders?.apple && isAppleOAuthCallback(request)
+    ? [...allowedOrigins, 'https://appleid.apple.com']
+    : allowedOrigins;
+}
 
 const WILDCARD = '*';
 const HTTP_PROTOCOL = 'http:';
@@ -94,6 +101,8 @@ function googleProvider(
     scopes: GOOGLE_SCOPES,
     pkce: true,
     authentication: 'post',
+    // Keep the callback registered with Google and the Polsia broker across the SDK upgrade.
+    redirectURI: new URL('/api/auth/oauth2/callback/google', env.BETTER_AUTH_URL).toString(),
   };
 }
 
@@ -109,18 +118,11 @@ function ownGoogle(): GenericOAuthConfig | undefined {
     return undefined;
   }
 
-  return {
-    ...googleProvider(clientId, clientSecret, {
-      authorizationUrl: GOOGLE_AUTHORIZATION_URL,
-      tokenUrl: GOOGLE_TOKEN_URL,
-      userInfoUrl: GOOGLE_USERINFO_URL,
-    }),
-    // Google REFUSES a relative redirect_uri. The dynamic per-host baseURL produced
-    // `/oauth2/callback/google` (relative), which broke Google sign-in on every domain. Pin an
-    // ABSOLUTE redirect_uri built from the canonical BETTER_AUTH_URL. This exact URL must be
-    // listed in the Google Cloud Console under "Authorized redirect URIs".
-    redirectURI: new URL('/api/auth/oauth2/callback/google', env.BETTER_AUTH_URL).toString(),
-  };
+  return googleProvider(clientId, clientSecret, {
+    authorizationUrl: GOOGLE_AUTHORIZATION_URL,
+    tokenUrl: GOOGLE_TOKEN_URL,
+    userInfoUrl: GOOGLE_USERINFO_URL,
+  });
 }
 
 /** The Polsia Google sign-in broker (a standard OAuth provider); `undefined` unless Polsia injects its env. */

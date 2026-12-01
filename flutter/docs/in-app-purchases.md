@@ -57,8 +57,9 @@ APPLE_IAP_ROOT_CA   = -----BEGIN CERTIFICATE-----\n...AppleRootCA-G3...\n-----EN
    *Financial data / Manage orders and subscriptions*. Abilita la **Google Play Android Developer
    API** nel progetto Cloud.
 3. **Notifiche in tempo reale (RTDN)**: *Monetization setup → Real-time developer notifications*,
-   crea un topic Pub/Sub e imposta l'endpoint push →
-   `https://www.solcomusic.online/api/solco-pro/iap/google/notifications?secret=<SEGRETO>`.
+   crea un topic Pub/Sub e una sottoscrizione push autenticata verso
+   `https://www.solcomusic.online/api/solco-pro/iap/google/notifications`. Seleziona il service
+   account di push e imposta un'audience che coincida con quella configurata in Vercel.
 
 Variabili d'ambiente del backend (Vercel):
 
@@ -68,7 +69,8 @@ GOOGLE_PLAY_SA_JSON      = { ...intero JSON del service account... }
 # in alternativa al JSON intero:
 # GOOGLE_PLAY_SA_CLIENT_EMAIL = sa@progetto.iam.gserviceaccount.com
 # GOOGLE_PLAY_SA_PRIVATE_KEY  = -----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----
-GOOGLE_PLAY_RTDN_SECRET  = <lo stesso segreto messo nella URL di push>
+GOOGLE_PLAY_RTDN_AUDIENCE = https://www.solcomusic.online/api/solco-pro/iap/google/notifications
+GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT = push@progetto.iam.gserviceaccount.com
 ```
 
 ## 4. Opzioni comuni
