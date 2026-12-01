@@ -25,6 +25,13 @@ import {
   parseArtexCommand,
 } from '@/lib/business/artex-telegram';
 import {
+  checkFeaturedManifests,
+  EVIDENZA_COMMAND,
+  EVIDENZA_USAGE,
+  parseEvidenzaArgs,
+  publishBotVideoAsFeatured,
+} from '@/lib/business/bot-featured.server';
+import {
   botVideoExperimentalEnabled,
   deleteWorkerFile,
   requestBotVideo,
@@ -347,6 +354,17 @@ async function handleUpdate(
         { disableWebPagePreview: true },
       );
     }
+    return;
+  }
+
+  // /evidenza <link|descrizione> licenza=… titolare="…" → SEGRETO, owner-only come /video: il video
+  // diventa un MP3 fra i brani in evidenza, con le voci in diritti.json e titoli.json. Stesso gate
+  // di /video (funzione accesa + chat privata + owner), altrimenti SILENZIO totale.
+  const evidenza = EVIDENZA_COMMAND.exec(text);
+  if (evidenza) {
+    if (!botVideoExperimentalEnabled() || chatType !== 'private') return;
+    if (!(await checkTelegramOwner(chatId, username)).owner) return;
+    await handleEvidenza(chatId, evidenza[1] ?? '');
     return;
   }
 
@@ -891,4 +909,102 @@ async function saveBotVideoAsMp3(
     `✅ <b>${escapeTelegramHtml(saved.title)}</b> è su Solco in MP3 (${mb} MB).\nLo trovi fra i tuoi brani (privati): ${telegramMenuUrl()}/scarica`,
     { parseMode: 'HTML', disableWebPagePreview: true },
   );
+}
+
+/** /evidenza: dal link (o descrizione) al brano in evidenza, con diritti.json e titoli.json. */
+async function handleEvidenza(chatId: string, raw: string): Promise<void> {
+  const parsed = parseEvidenzaArgs(raw);
+  if (!parsed.ok) {
+    await sendTelegramMessage(
+      chatId,
+      `⭐ ${escapeTelegramHtml(parsed.error)}.\n\n${EVIDENZA_USAGE}`,
+      { parseMode: 'HTML', disableWebPagePreview: true },
+    );
+    return;
+  }
+  const { request } = parsed;
+  const limited = await enforceRateLimit('bot.video', `tg:${chatId}`);
+  if (limited) {
+    await sendTelegramMessage(chatId, 'Troppi download di fila: riprova tra poco.');
+    return;
+  }
+  // Prima di scaricare: se diritti.json o titoli.json non si possono aggiornare, inutile partire.
+  const blocked = await checkFeaturedManifests();
+  if (blocked) {
+    await sendTelegramMessage(
+      chatId,
+      `❌ Non posso mettere in evidenza: ${escapeTelegramHtml(blocked)}.`,
+      {
+        parseMode: 'HTML',
+      },
+    );
+    return;
+  }
+
+  const {
+    value: outcome,
+    messageId: progressId,
+    elapsedMs,
+  } = await withDownloadProgress(chatId, () => requestBotVideo(request.query));
+  if (outcome.status === 'not_configured') {
+    await finishProgress(
+      chatId,
+      progressId,
+      'Manca il worker yt-dlp (imposta <code>YTDLP_SERVICE_URL</code>).',
+      { parseMode: 'HTML' },
+    );
+    return;
+  }
+  if (outcome.status === 'failed') {
+    await finishProgress(
+      chatId,
+      progressId,
+      `❌ Non sono riuscito a prendere il video: ${escapeTelegramHtml(outcome.detail)}.`,
+      { parseMode: 'HTML' },
+    );
+    return;
+  }
+  await finishProgress(chatId, progressId, doneFrame(elapsedMs));
+
+  const { title, mediaUrl } = outcome.result;
+  const { value: published, messageId } = await withLiveStatus(
+    chatId,
+    () =>
+      publishBotVideoAsFeatured({
+        request,
+        videoTitle: title,
+        mediaUrl,
+        budgetMs: 100_000 - elapsedMs,
+      }),
+    {
+      frame: (ms) =>
+        `⭐ MP3 nei brani in evidenza, aggiorno diritti e titoli… ${Math.floor(ms / 1000)} s`,
+      waitingText: '⭐ MP3 nei brani in evidenza, aggiorno diritti e titoli…',
+      action: 'typing',
+    },
+  );
+  // Il video non va in chat: sul worker non serve più.
+  await deleteWorkerFile(workerFileName(mediaUrl));
+
+  if (published.status === 'failed') {
+    await finishProgress(
+      chatId,
+      messageId,
+      `❌ Non messo in evidenza: ${escapeTelegramHtml(published.detail)}.`,
+      { parseMode: 'HTML' },
+    );
+    return;
+  }
+  const name = published.artist ? `${published.artist} – ${published.title}` : published.title;
+  const lines = [
+    `⭐ <b>${escapeTelegramHtml(name)}</b> è nei brani in evidenza (${(published.byteLength / (1024 * 1024)).toFixed(1)} MB).`,
+    `File: <code>${escapeTelegramHtml(published.pathname)}</code>`,
+    `diritti.json ✅ (${escapeTelegramHtml(request.licenza)} · ${escapeTelegramHtml(request.titolare)})${published.warnings.some((w) => w.startsWith('titoli.json')) ? '' : ' · titoli.json ✅'}`,
+    ...published.warnings.map((w) => `⚠️ ${escapeTelegramHtml(w)}`),
+    telegramMenuUrl(),
+  ];
+  await finishProgress(chatId, messageId, lines.join('\n'), {
+    parseMode: 'HTML',
+    disableWebPagePreview: true,
+  });
 }
