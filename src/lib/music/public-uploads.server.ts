@@ -39,9 +39,17 @@ export function isPublicUploadConfigured(): boolean {
   return Boolean(env.BLOB_READ_WRITE_TOKEN);
 }
 
+/** Gli MP3 arrivati dal bot Telegram (/video) stanno qui e non contano nel tetto dei caricamenti. */
+export const BOT_MP3_PREFIX = `${PUBLIC_UPLOAD_PREFIX}telegram/`;
+
+/** I brani caricati a mano dall'utente (esclusi gli MP3 del bot, che hanno un tetto loro). */
+function manualUploadsOf(userId: string) {
+  return { uploaderUserId: userId, NOT: { blobPathname: { startsWith: BOT_MP3_PREFIX } } };
+}
+
 /** Quanti brani pubblici ha già l'utente (per far rispettare il tetto già al rilascio del token). */
 export function countUserPublicUploads(userId: string): Promise<number> {
-  return prisma.publicUpload.count({ where: { uploaderUserId: userId } });
+  return prisma.publicUpload.count({ where: manualUploadsOf(userId) });
 }
 
 const selectUpload = {
@@ -124,7 +132,7 @@ export async function registerPublicUpload(
     throw new InvalidPublicUploadSource();
   }
 
-  const existing = await prisma.publicUpload.count({ where: { uploaderUserId: userId } });
+  const existing = await prisma.publicUpload.count({ where: manualUploadsOf(userId) });
   if (existing >= MAX_UPLOADS_PER_USER) throw new PublicUploadLimitReached();
 
   // Validazione dell'oggetto con head(), ma con TIMEOUT: se l'API di Blob non risponde in tempo non
@@ -171,7 +179,7 @@ export async function registerPublicUpload(
     const lockKey = `public-upload:${userId}`;
     const row = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1 AS locked FROM (SELECT pg_advisory_xact_lock(hashtext(${lockKey}))) AS lock_taken`;
-      const owned = await tx.publicUpload.count({ where: { uploaderUserId: userId } });
+      const owned = await tx.publicUpload.count({ where: manualUploadsOf(userId) });
       if (owned >= MAX_UPLOADS_PER_USER) throw new PublicUploadLimitReached();
       return tx.publicUpload.create({
         data: {
