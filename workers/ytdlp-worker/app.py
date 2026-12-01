@@ -1217,6 +1217,94 @@ def serve_file(name: str, exp: int | None = None, sig: str | None = None) -> Fil
     return FileResponse(path, media_type=media_type, filename=path.name)
 
 
+# ── /audio: converte in MP3 un file GIÀ scaricato da /download (modalità "serve") ──────────────────────
+# Solco lo chiama subito dopo /download per mettere il brano sul sito: un solo download da YouTube & co.,
+# poi ffmpeg in locale (niente nuova richiesta alla piattaforma, niente nuovo controllo anti-bot).
+# Stessa auth fail-closed di /download; il file è indicato per NOME (quello del link /file/<nome>).
+AUDIO_BITRATE = os.environ.get("AUDIO_MP3_BITRATE", "192k").strip() or "192k"
+AUDIO_TIMEOUT_SECONDS = float(os.environ.get("AUDIO_TIMEOUT_SECONDS", "90"))
+_SAFE_NAME = re.compile(r"^[0-9a-f]{32}\.[A-Za-z0-9]{1,8}$")
+
+
+class AudioRequest(BaseModel):
+    file: str
+
+
+def _probe_duration(path: Path) -> int | None:
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(path)],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=True,
+        ).stdout.strip()
+        return max(1, round(float(out)))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def _to_mp3(name: str) -> Path:
+    """Converte DOWNLOAD_DIR/<name> in DOWNLOAD_DIR/<token>.mp3 (solo la traccia audio). Idempotente."""
+    if not _SAFE_NAME.fullmatch(name):
+        raise HTTPException(status_code=400, detail="bad name")
+    source = DOWNLOAD_DIR / name
+    if not source.is_file():
+        # Scaduto (FILE_TTL_SECONDS) o mai esistito: va riscaricato.
+        raise HTTPException(status_code=404, detail="not found")
+    target = DOWNLOAD_DIR / f"{name.split('.', 1)[0]}.mp3"
+    if target.is_file() and target.stat().st_size > 0:
+        return target
+    partial = target.with_suffix(".part.mp3")
+    cmd = [
+        "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+        "-i", str(source),
+        "-vn", "-map", "0:a:0", "-map_metadata", "-1",
+        "-c:a", "libmp3lame", "-b:a", AUDIO_BITRATE,
+        str(partial),
+    ]
+    try:
+        subprocess.run(cmd, capture_output=True, timeout=AUDIO_TIMEOUT_SECONDS, check=True)
+    except subprocess.TimeoutExpired:
+        partial.unlink(missing_ok=True)
+        raise HTTPException(status_code=504, detail="audio conversion timed out") from None
+    except (OSError, subprocess.CalledProcessError) as exc:
+        partial.unlink(missing_ok=True)
+        err = getattr(exc, "stderr", b"") or b""
+        log.warning("conversione mp3 fallita per %s: %s", name, _redact(err.decode(errors="replace")[-300:]))
+        # Nessuna traccia audio (es. un video muto) o file illeggibile.
+        raise HTTPException(status_code=422, detail="no audio track") from None
+    partial.replace(target)
+    return target
+
+
+@app.post("/audio")
+def audio(
+    req: AudioRequest,
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> dict:
+    _check_auth(authorization)
+    if MODE != "serve":
+        # In "extract" il worker non tiene file: non c'è niente da convertire.
+        raise HTTPException(status_code=409, detail="audio needs serve mode")
+    if not _DOWNLOAD_SLOTS.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="busy", headers={"Retry-After": "30"})
+    try:
+        path = _to_mp3(req.file.strip())
+    finally:
+        _DOWNLOAD_SLOTS.release()
+    base = PUBLIC_BASE_URL or str(request.base_url).rstrip("/")
+    log.info("mp3 ok: file=%s bytes=%s", path.name, path.stat().st_size)
+    return {
+        "url": f"{base}{_signed_path(path.name)}",
+        "file": path.name,
+        "ext": "mp3",
+        "durationSeconds": _probe_duration(path),
+        "filesize": path.stat().st_size,
+    }
+
+
 # ── /chat: proxy verso il TUO server DeepSeek (OpenAI-compatibile: vLLM, SGLang, ...) ────────────────
 # Stessa auth fail-closed di /download (Bearer WORKER_API_KEY): il modello non è mai pubblico.
 #   DEEPSEEK_ENDPOINT_URL    base URL del server, es. https://gpu.example.com/v1   (senza: /chat → 503)

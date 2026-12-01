@@ -82,8 +82,9 @@ export function MyUploadsPanel() {
         I tuoi brani caricati
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        La libreria pubblica non è attiva: qui trovi i brani che avevi caricato. Puoi scaricarli o
-        rimuoverli definitivamente, file compreso.
+        Qui trovi i tuoi brani: quelli che avevi caricato e gli MP3 dei video presi col bot Telegram
+        (/video). Sono privati: puoi ascoltarli, scaricarli o rimuoverli definitivamente, file
+        compreso.
       </p>
       <ul className="mt-3 flex flex-col gap-2">
         {items.map((upload) => (
@@ -124,6 +125,16 @@ export function MyUploadsPanel() {
                 Rimuovi
               </Button>
             </span>
+            {upload.streamUrl ? (
+              // biome-ignore lint/a11y/useMediaCaption: brano musicale caricato dall'utente, senza dialoghi da sottotitolare.
+              <audio
+                controls
+                preload="none"
+                src={upload.streamUrl}
+                aria-label={`Ascolta ${upload.title}`}
+                className="h-9 w-full basis-full"
+              />
+            ) : null}
           </li>
         ))}
       </ul>
