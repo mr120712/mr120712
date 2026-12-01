@@ -60,7 +60,7 @@ jobs:
             --volume "$PWD/workers/ytdlp-worker/test_chat.py:/app/test_chat.py:ro" \
             --volume "$PWD/workers/ytdlp-worker/test_audio.py:/app/test_audio.py:ro" ytdlp-worker sh -c '
             pip install --quiet --root-user-action=ignore httpx
-            # Ogni suite nel SUO processo: tutte impostano l'ambiente prima di importare app.
+            # Ogni suite nel SUO processo: ognuna prepara le variabili prima di importare app (niente apostrofi: siamo dentro sh -c con apici singoli).
             python -m unittest test_antibot > /tmp/test.log 2>&1
             code=$?
             python -m unittest test_chat >> /tmp/test.log 2>&1 || code=1
