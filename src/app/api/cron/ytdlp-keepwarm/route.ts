@@ -1,7 +1,8 @@
 // @polsia:user-owned — tiene sveglio il worker yt-dlp (Render/Fly in scale-to-zero). Chiama
 // /health del worker da server-side, così `YTDLP_SERVICE_URL` resta un secret Vercel e non deve
 // essere duplicato come variabile GitHub Actions. Protetta da CRON_SECRET (Bearer) come gli altri
-// cron, programmata in vercel.json. Niente chiave worker: /health è pubblico.
+// cron, chiamata ogni 5 minuti da GitHub Actions (.github/workflows/cron-frequenti.yml): il piano
+// Vercel Hobby non ammette cron più frequenti di uno al giorno. Niente chiave worker: /health è pubblico.
 import 'server-only';
 import { NextResponse } from 'next/server';
 import { ytdlpServiceUrl } from '@/lib/business/bot-video.server';
