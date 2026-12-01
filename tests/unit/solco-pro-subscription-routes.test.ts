@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   requireAuth: vi.fn(),
@@ -31,6 +31,16 @@ function request(path: string, method = 'GET') {
     headers: method === 'POST' ? { origin: 'https://solco.example' } : undefined,
   });
 }
+
+// I dati di prova hanno date fisse (accesso valido dal 1/11 al 1/12/2026): l'orologio del test
+// resta dentro quel periodo, così il risultato non cambia con la data in cui si eseguono i test.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-15T12:00:00.000Z'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 beforeEach(() => {
   vi.resetAllMocks();
