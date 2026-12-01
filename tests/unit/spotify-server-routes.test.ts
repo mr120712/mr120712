@@ -115,6 +115,7 @@ import {
 } from '@/app/api/spotify/connection/route';
 import { POST as importPOST } from '@/app/api/spotify/import/route';
 import { GET as loginGET } from '@/app/api/spotify/login/route';
+import { POST as playbackTokenPOST } from '@/app/api/spotify/playback/token/route';
 import { GET as playlistsGET } from '@/app/api/spotify/playlists/route';
 import { saveConnection } from '@/lib/spotify/connection.server';
 import { codeChallengeS256 } from '@/lib/spotify/pkce';
@@ -189,7 +190,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  // No route may ever return a Spotify token.
+  // All import routes keep credentials server-side. The SDK endpoint is checked separately.
   for (const body of bodies.splice(0)) {
     expect(body).not.toMatch(/ACCESS-|REFRESH-/);
   }
@@ -852,5 +853,61 @@ describe('importazione', () => {
     expect((await post({ saved: true })).status).toBe(401);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(mocks.created).toHaveLength(0);
+  });
+});
+
+describe('Spotify Web Playback consent', () => {
+  it('asks for streaming consent only on the playback login, when enabled', async () => {
+    vi.stubEnv('SPOTIFY_WEB_PLAYBACK_ENABLED', 'true');
+    const normal = await loginGET(request('/api/spotify/login'));
+    const extended = await loginGET(request('/api/spotify/login?playback=1'));
+    expect(new URL(normal.headers.get('location') ?? '').searchParams.get('scope')).toBe(SCOPES);
+    expect(new URL(extended.headers.get('location') ?? '').searchParams.get('scope')).toBe(
+      `${SCOPES} streaming user-modify-playback-state`,
+    );
+  });
+
+  it('keeps the playback grant from the trusted OAuth cookie if Spotify omits unchanged scopes', async () => {
+    vi.stubEnv('SPOTIFY_WEB_PLAYBACK_ENABLED', 'true');
+    const login = await loginGET(request('/api/spotify/login?playback=1'));
+    const state = new URL(login.headers.get('location') ?? '').searchParams.get('state');
+    const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+    spotify = (url) =>
+      url.hostname === 'accounts.spotify.com'
+        ? json({
+            access_token: 'ACCESS-NEW',
+            token_type: 'Bearer',
+            expires_in: 3600,
+            refresh_token: 'REFRESH-NEW',
+          })
+        : json({ total: 0, items: [] });
+    const callback = await callbackGET(
+      request(`/api/spotify/callback?code=code&state=${state}`, {
+        headers: { cookie },
+      }),
+    );
+    expect(callback.headers.get('location')).toContain('spotify=connected');
+    expect(mocks.rows.get('u1')?.scope).toBe(`${SCOPES} streaming user-modify-playback-state`);
+  });
+
+  it('gates token delivery by feature flag, origin, session and playback scopes', async () => {
+    const post = () =>
+      playbackTokenPOST(request('/api/spotify/playback/token', { method: 'POST' }));
+    vi.stubEnv('SPOTIFY_WEB_PLAYBACK_ENABLED', 'false');
+    expect((await post()).status).toBe(404);
+    vi.stubEnv('SPOTIFY_WEB_PLAYBACK_ENABLED', 'true');
+    mocks.sameOrigin = false;
+    expect((await post()).status).toBe(403);
+    mocks.sameOrigin = true;
+    mocks.user = null;
+    expect((await post()).status).toBe(401);
+    mocks.user = { id: 'u1', email: 'a@example.test' };
+    await connect();
+    expect((await post()).status).toBe(401);
+    await connect('u1', 3_600_000, `${SCOPES} streaming user-modify-playback-state`);
+    const response = await post();
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    expect(await response.json()).toEqual({ accessToken: 'ACCESS-OLD' });
   });
 });

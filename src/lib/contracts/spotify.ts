@@ -166,3 +166,10 @@ export const SpotifyCallbackReasonSchema = z.enum([
   'failed',
 ]);
 export type SpotifyCallbackReason = z.infer<typeof SpotifyCallbackReasonSchema>;
+
+/** Private response, consumed only in memory by the browser player. */
+export const SpotifyPlaybackTokenSchema = z
+  .object({
+    accessToken: z.string().min(1).max(4096),
+  })
+  .strict();

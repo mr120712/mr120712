@@ -35,7 +35,13 @@ const refreshContext = (userId: string) => `spotify-refresh:${userId}`;
 // ---------------------------------------------------------------------------------------------
 // OAuth cookie: { state, code_verifier, userId, issuedAt }, encrypted, HttpOnly, 10 minutes.
 
-export type OAuthCookie = { state: string; verifier: string; userId: string; issuedAt: number };
+export type OAuthCookie = {
+  state: string;
+  verifier: string;
+  userId: string;
+  issuedAt: number;
+  playback?: true;
+};
 
 const OAuthCookieSchema = z
   .object({
@@ -43,12 +49,19 @@ const OAuthCookieSchema = z
     v: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/),
     u: z.string().min(1).max(200),
     t: z.number().int().nonnegative(),
+    p: z.literal(true).optional(),
   })
   .strict();
 
 export function sealOAuthCookie(cookie: OAuthCookie): Promise<string> {
   return sealValue(
-    JSON.stringify({ s: cookie.state, v: cookie.verifier, u: cookie.userId, t: cookie.issuedAt }),
+    JSON.stringify({
+      s: cookie.state,
+      v: cookie.verifier,
+      u: cookie.userId,
+      t: cookie.issuedAt,
+      p: cookie.playback,
+    }),
     COOKIE_CONTEXT,
   );
 }
@@ -71,10 +84,13 @@ export async function openOAuthCookie(
   }
   const parsed = OAuthCookieSchema.safeParse(json);
   if (!parsed.success) return { ok: false, reason: 'invalid' };
-  const { s, v, u, t } = parsed.data;
+  const { s, v, u, t, p } = parsed.data;
   if (t > now + COOKIE_FUTURE_SKEW_MS) return { ok: false, reason: 'invalid' };
   if (now - t > SPOTIFY_OAUTH_MAX_AGE_SECONDS * 1000) return { ok: false, reason: 'expired' };
-  return { ok: true, cookie: { state: s, verifier: v, userId: u, issuedAt: t } };
+  return {
+    ok: true,
+    cookie: { state: s, verifier: v, userId: u, issuedAt: t, ...(p ? { playback: p } : {}) },
+  };
 }
 
 /** Constant-time comparison of the returned `state` with the one in the cookie. */
@@ -231,22 +247,29 @@ export function refreshAccessToken(
 }
 
 /** True when Spotify granted every scope Solco asked for. */
-export function hasRequiredScopes(scope: string | null): boolean {
+export function hasRequiredScopes(
+  scope: string | null,
+  required: readonly string[] = SPOTIFY_SCOPES,
+): boolean {
   if (scope === null) return true; // Spotify omits `scope` only when nothing changed.
   const granted = new Set(scope.split(/\s+/).filter(Boolean));
-  return SPOTIFY_SCOPES.every((required) => granted.has(required));
+  return required.every((name) => granted.has(name));
 }
 
 // ---------------------------------------------------------------------------------------------
 // Stored connection (one row per Solco user, tokens encrypted).
 
-export async function saveConnection(userId: string, tokens: SpotifyTokens): Promise<void> {
+export async function saveConnection(
+  userId: string,
+  tokens: SpotifyTokens,
+  requestedScopes: readonly string[] = SPOTIFY_SCOPES,
+): Promise<void> {
   if (!tokens.refreshToken) throw new SpotifyError({ status: 502, reason: 'invalid_response' });
   const data = {
     accessToken: await sealValue(tokens.accessToken, accessContext(userId)),
     refreshToken: await sealValue(tokens.refreshToken, refreshContext(userId)),
     expiresAt: tokens.expiresAt,
-    scope: tokens.scope ?? SPOTIFY_SCOPES.join(' '),
+    scope: tokens.scope ?? requestedScopes.join(' '),
   };
   await prisma.spotifyConnection.upsert({
     where: { userId },
@@ -286,13 +309,17 @@ const reauth = () => new SpotifyError({ status: 401, reason: 'reauth' });
 export async function spotifyAuthFor(
   userId: string,
   config: SpotifyConfig,
-  options: SpotifyFetchOptions = {},
+  options: SpotifyFetchOptions & { requiredScopes?: readonly string[] } = {},
 ): Promise<SpotifyAuth | null> {
   const row = await prisma.spotifyConnection.findUnique({ where: { userId } });
   if (!row) return null;
   // Older grant without a scope Solco now needs: keep the row (the listener may still just
   // disconnect) and ask for a new consent, which replaces tokens and scope.
-  if (!hasRequiredScopes(row.scope)) {
+  const allowsRequestedScopes = (scope: string) => {
+    const granted = new Set(scope.split(/\s+/));
+    return options.requiredScopes?.every((required) => granted.has(required)) ?? true;
+  };
+  if (!hasRequiredScopes(row.scope) || !allowsRequestedScopes(row.scope)) {
     throw new SpotifyError({ status: 401, reason: 'scope_outdated' });
   }
   let storedRefresh = row.refreshToken;
@@ -315,6 +342,8 @@ export async function spotifyAuthFor(
         if (
           latest &&
           latest.refreshToken !== storedRefresh &&
+          hasRequiredScopes(latest.scope) &&
+          allowsRequestedScopes(latest.scope) &&
           latest.expiresAt.getTime() - Date.now() > TOKEN_REFRESH_MARGIN_MS
         ) {
           const access = await openValue(latest.accessToken, accessContext(userId));
@@ -327,12 +356,15 @@ export async function spotifyAuthFor(
       }
       throw error;
     }
+    if (tokens.scope !== null && !allowsRequestedScopes(tokens.scope)) {
+      throw new SpotifyError({ status: 401, reason: 'scope_outdated' });
+    }
     const nextRefresh = tokens.refreshToken ?? (refreshToken as string);
     const sealedRefresh = tokens.refreshToken
       ? await sealValue(tokens.refreshToken, refreshContext(userId))
       : storedRefresh;
     const updated = await prisma.spotifyConnection.updateMany({
-      where: { userId },
+      where: { userId, refreshToken: storedRefresh },
       data: {
         accessToken: await sealValue(tokens.accessToken, accessContext(userId)),
         refreshToken: sealedRefresh,
@@ -340,8 +372,22 @@ export async function spotifyAuthFor(
         ...(tokens.scope ? { scope: tokens.scope } : {}),
       },
     });
-    // Disconnected meanwhile: do not keep using Spotify on the person's behalf.
-    if (updated.count === 0) throw reauth();
+    // Another request may have refreshed or reconnected the account in the meantime.
+    if (updated.count === 0) {
+      const latest = await prisma.spotifyConnection.findUnique({ where: { userId } });
+      if (!latest || latest.expiresAt.getTime() - Date.now() <= TOKEN_REFRESH_MARGIN_MS) {
+        throw reauth();
+      }
+      if (!hasRequiredScopes(latest.scope) || !allowsRequestedScopes(latest.scope)) {
+        throw new SpotifyError({ status: 401, reason: 'scope_outdated' });
+      }
+      const access = await openValue(latest.accessToken, accessContext(userId));
+      const refresh = await openValue(latest.refreshToken, refreshContext(userId));
+      if (!access || !refresh) throw reauth();
+      refreshToken = refresh;
+      storedRefresh = latest.refreshToken;
+      return access;
+    }
     refreshToken = nextRefresh;
     storedRefresh = sealedRefresh;
     return tokens.accessToken;
