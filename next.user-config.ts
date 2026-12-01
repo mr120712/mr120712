@@ -68,6 +68,10 @@ export const cspExtraSources: CspExtraSources = {
     'https://vercel.com',
     'https://blob.vercel-storage.com',
     'https://*.blob.vercel-storage.com',
+    // Google Cloud Storage (bucket privato di Solco): il browser carica i file con un PUT su un
+    // URL firmato a scadenza (path-style, host fisso). Gli host di Vercel Blob si tolgono quando
+    // la migrazione a GCS è conclusa.
+    'https://storage.googleapis.com',
   ],
   mediaSrc: [],
   fontSrc: [],

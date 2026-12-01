@@ -109,6 +109,7 @@ import {
   telegramChatUsage,
 } from '@/lib/skynet/chat';
 import { askSkynet } from '@/lib/skynet/chat.server';
+import { isGcsUrl, signedReadUrl } from '@/lib/storage/blob-api.server';
 
 export const dynamic = 'force-dynamic';
 /** /cerca, /scarica, /video, /skynet fanno lavoro di rete (ricerca, file, worker, AI): margine ampio. */
@@ -342,7 +343,18 @@ async function handleUpdate(
       await sendTelegramMessage(chatId, 'Brano non disponibile.');
       return;
     }
-    const sent = await sendTelegramAudio(chatId, file.blobUrl, {
+    // Bucket GCS privato: Telegram scarica da un URL firmato valido un'ora.
+    const audioUrl = isGcsUrl(file.blobUrl)
+      ? await signedReadUrl(file.blobUrl, { expiresInSeconds: 3600 }).catch(() => null)
+      : file.blobUrl;
+    if (!audioUrl) {
+      await sendTelegramMessage(
+        chatId,
+        'Brano non disponibile in questo momento: riprova tra poco.',
+      );
+      return;
+    }
+    const sent = await sendTelegramAudio(chatId, audioUrl, {
       title: file.title,
       caption: `🎵 <b>${escapeTelegramHtml(file.title)}</b> · il tuo upload su Solco`,
     });
@@ -350,7 +362,7 @@ async function handleUpdate(
       // Telegram non ha potuto prendere il file dall'URL (oltre ~20MB o non raggiungibile): link diretto.
       await sendTelegramMessage(
         chatId,
-        `Non riesco a inviarlo qui (forse oltre 20MB). Scaricalo da questo link:\n${escapeTelegramHtml(file.blobUrl)}`,
+        `Non riesco a inviarlo qui (forse oltre 20MB). Scaricalo da questo link (valido un'ora):\n${escapeTelegramHtml(audioUrl)}`,
         { disableWebPagePreview: true },
       );
     }

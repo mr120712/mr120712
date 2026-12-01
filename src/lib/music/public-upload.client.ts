@@ -8,6 +8,7 @@ import {
   type PublicUpload,
   PublicUploadCreateResponseSchema,
 } from '@/lib/contracts/public-uploads';
+import { directUpload } from '@/lib/storage/direct-upload.client';
 
 export const MAX_UPLOAD_BYTES = 40 * 1024 * 1024;
 
@@ -138,20 +139,31 @@ export async function uploadPublicSong(
   // registrazione e non c'è nessun passo che possa "piantarsi" dopo la barra piena.
   const seconds = Math.max(1, Math.ceil(await readDurationSeconds(file)));
 
-  let result: Awaited<ReturnType<typeof upload>>;
+  let result: { url: string; pathname: string };
   try {
-    result = await upload(pathname, file, {
-      access: 'public',
-      handleUploadUrl: '/api/music/public-uploads/blob',
+    // Cap generoso: se il caricamento resta appeso (anche dopo il 100%), fallisce invece di
+    // bloccare per sempre l'interfaccia.
+    const abortSignal =
+      typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? AbortSignal.timeout(180_000)
+        : undefined;
+    result = await directUpload({
+      tokenUrl: '/api/music/public-uploads/blob',
+      pathname,
+      file,
       contentType: mime,
-      onUploadProgress: options.onProgress
-        ? ({ percentage }) => options.onProgress?.(Math.round(percentage))
-        : undefined,
-      // Cap generoso: se il caricamento resta appeso (anche dopo il 100%), fallisce invece di
-      // bloccare per sempre l'interfaccia.
-      ...(typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-        ? { abortSignal: AbortSignal.timeout(180_000) }
-        : {}),
+      onProgress: options.onProgress,
+      abortSignal,
+      blobFallback: () =>
+        upload(pathname, file, {
+          access: 'public',
+          handleUploadUrl: '/api/music/public-uploads/blob',
+          contentType: mime,
+          onUploadProgress: options.onProgress
+            ? ({ percentage }) => options.onProgress?.(Math.round(percentage))
+            : undefined,
+          ...(abortSignal ? { abortSignal } : {}),
+        }),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
