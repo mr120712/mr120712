@@ -29,6 +29,7 @@ import {
   requestBotVideo,
   videoCommandRegex,
 } from '@/lib/business/bot-video.server';
+import { importBotVideoAsMp3 } from '@/lib/business/bot-video-mp3.server';
 import { askDeepseek } from '@/lib/business/deepseek-chat.server';
 import {
   DEEPSEEK_COMMAND,
@@ -74,6 +75,7 @@ import {
   TELEGRAM_EFFECT_PARTY,
   TELEGRAM_EFFECT_THUMBS_UP,
   TELEGRAM_MENU_CALLBACKS,
+  telegramMenuUrl,
 } from '@/lib/business/telegram-bot.server';
 import { consumeTelegramLinkChallenge } from '@/lib/business/telegram-link';
 import { checkTelegramOwner } from '@/lib/business/telegram-owner.server';
@@ -421,6 +423,8 @@ async function handleUpdate(
         { parseMode: 'HTML', disableWebPagePreview: false, effectId: TELEGRAM_EFFECT_PARTY },
       );
     }
+    // Il tempo che resta dentro maxDuration (120 s), tolto quello già speso per il video.
+    await saveBotVideoAsMp3(chatId, outcome.result, 100_000 - elapsedMs);
     return;
   }
 
@@ -824,4 +828,62 @@ export async function POST(request: Request) {
     // Mai propagare verso Telegram.
   }
   return NextResponse.json({ ok: true });
+}
+
+/**
+ * Dopo /video: converte il video in MP3 sul worker e lo salva fra i brani dell'account Solco collegato
+ * a questa chat (privati, su /scarica). Senza account collegato lo dice e si ferma. Mai throw.
+ */
+async function saveBotVideoAsMp3(
+  chatId: string,
+  result: { title: string; mediaUrl: string; durationSeconds: number | null },
+  budgetMs: number,
+): Promise<void> {
+  const link = await prisma.telegramAccountLink
+    .findUnique({ where: { telegramChatId: chatId }, select: { userId: true } })
+    .catch(() => null);
+  if (!link) {
+    await sendTelegramMessage(
+      chatId,
+      '🎵 Per salvare l’MP3 su Solco collega il tuo account: Impostazioni → Telegram sul sito.',
+    );
+    return;
+  }
+  const { value: saved, messageId } = await withLiveStatus(
+    chatId,
+    () => importBotVideoAsMp3({ userId: link.userId, ...result, budgetMs }),
+    {
+      frame: (elapsedMs) =>
+        `🎵 Converto in MP3 e lo metto su Solco… ${Math.floor(elapsedMs / 1000)} s`,
+      waitingText: '🎵 Converto in MP3 e lo metto su Solco…',
+      action: 'typing',
+    },
+  );
+  if (saved.status === 'skipped') {
+    await finishProgress(
+      chatId,
+      messageId,
+      `🎵 MP3 non creato: ${escapeTelegramHtml(saved.detail)}.`,
+      {
+        parseMode: 'HTML',
+      },
+    );
+    return;
+  }
+  if (saved.status === 'failed') {
+    await finishProgress(
+      chatId,
+      messageId,
+      `❌ MP3 non salvato su Solco: ${escapeTelegramHtml(saved.detail)}.`,
+      { parseMode: 'HTML' },
+    );
+    return;
+  }
+  const mb = (saved.byteLength / (1024 * 1024)).toFixed(1);
+  await finishProgress(
+    chatId,
+    messageId,
+    `✅ <b>${escapeTelegramHtml(saved.title)}</b> è su Solco in MP3 (${mb} MB).\nLo trovi fra i tuoi brani (privati): ${telegramMenuUrl()}/scarica`,
+    { parseMode: 'HTML', disableWebPagePreview: true },
+  );
 }

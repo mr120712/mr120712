@@ -115,6 +115,10 @@ describe('MyUploadsPanel', () => {
     expect(download?.getAttribute('href')).toBe(`/api/music/public-uploads/${ID_A}/download`);
     expect(download?.hasAttribute('download')).toBe(true);
     expect(button('Rimuovi Seconda')).toBeDefined();
+    // Si ascoltano anche qui (es. gli MP3 arrivati dal bot): player nativo, niente precaricamento.
+    const player = container.querySelector<HTMLAudioElement>('audio[aria-label="Ascolta Seconda"]');
+    expect(player?.getAttribute('src')).toContain(`/public-uploads/${ID_B}.mp3`);
+    expect(player?.getAttribute('preload')).toBe('none');
   });
 
   it('Rimuovi chiede conferma: Annulla non cancella nulla', async () => {

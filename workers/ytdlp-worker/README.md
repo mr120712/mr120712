@@ -26,6 +26,23 @@ Risposta:  { "url": "<link diretto al media>", "title": "...", "ext": "mp4", "du
 
 C'è anche `GET /health` → `{ "ok": true }`.
 
+### MP3 sul sito (`POST /audio`, solo modalità `serve`)
+
+Dopo `/download`, Solco chiede l'MP3 dello stesso file: nessun nuovo download dalla piattaforma, solo
+ffmpeg sul worker. Poi copia l'MP3 su Vercel Blob e lo registra fra i brani **privati** dell'account
+collegato alla chat (pannello «I tuoi brani caricati» su `/scarica`).
+
+```
+POST <YTDLP_SERVICE_URL>/audio
+Authorization: Bearer <YTDLP_SERVICE_KEY>
+Body:      { "file": "<nome del file nel link /file/<nome>>" }
+Risposta:  { "url": "<link firmato all'mp3>", "file": "….mp3", "ext": "mp3", "durationSeconds": 123, "filesize": 4567890 }
+Errori:    400 nome non valido · 404 file scaduto · 409 worker in modalità extract
+           422 nessuna traccia audio · 503 occupato · 504 conversione troppo lunga
+```
+
+Su Solco `BOT_VIDEO_MP3=0` spegne la conversione (accesa di default).
+
 ## File
 
 - `app.py` — l'endpoint (FastAPI + yt-dlp), modalità `extract` e `serve`.
@@ -41,6 +58,8 @@ C'è anche `GET /health` → `{ "ok": true }`.
 | `PUBLIC_BASE_URL` | (dall'header) | Solo `serve`: l'URL pubblico del worker per costruire i link `/file/<id>`. |
 | `FILE_TTL_SECONDS` | `900` | Solo `serve`: dopo quanti secondi i file scaricati vengono cancellati. |
 | `MAX_FILESIZE_MB` | `200` | Solo `serve`: tetto alla dimensione scaricata. |
+| `AUDIO_MP3_BITRATE` | `192k` | Solo `serve`: bitrate degli MP3 creati da `/audio`. |
+| `AUDIO_TIMEOUT_SECONDS` | `90` | Solo `serve`: tempo massimo di una conversione in MP3. |
 
 ## Avvio in locale
 
