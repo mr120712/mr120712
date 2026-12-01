@@ -96,6 +96,10 @@ describe('importBotVideoAsMp3', () => {
     expect(JSON.parse(String(t.calls[0]?.init?.body))).toEqual({ file: `${FILE}.mp4` });
     expect((t.calls[0]?.init?.headers as Record<string, string>).authorization).toBe('Bearer k');
     expect(t.calls[1]?.url).toContain(`${FILE}.mp3`);
+    // Preso l'MP3, il worker lo cancella subito (non aspetta la pulizia automatica).
+    expect(t.calls[2]?.url).toBe(`https://worker.test/file/${FILE}.mp3`);
+    expect(t.calls[2]?.init?.method).toBe('DELETE');
+    expect((t.calls[2]?.init?.headers as Record<string, string>).authorization).toBe('Bearer k');
 
     expect(t.putImpl).toHaveBeenCalledWith(
       'public-uploads/telegram/canzone-bella.mp3',
@@ -149,6 +153,21 @@ describe('importBotVideoAsMp3', () => {
       expect(t.putImpl).not.toHaveBeenCalled();
       expect(t.create).not.toHaveBeenCalled();
     }
+  });
+
+  it('MP3 non scaricabile: lo si cancella comunque dal worker', async () => {
+    const t = setup();
+    const fetchImpl = t.deps.fetchImpl as unknown as ReturnType<typeof vi.fn>;
+    const original = fetchImpl.getMockImplementation();
+    fetchImpl.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('.mp3?')) return new Response('no', { status: 500 });
+      return original?.(url, init);
+    });
+    const out = await importBotVideoAsMp3(input, t.deps);
+    expect(out.status).toBe('failed');
+    expect(t.calls.some((c) => c.init?.method === 'DELETE' && c.url.endsWith(`${FILE}.mp3`))).toBe(
+      true,
+    );
   });
 
   it('tetto per account: oltre il massimo non converte', async () => {

@@ -14,6 +14,7 @@ vi.mock('@/lib/business/ai-freellmapi.server', () => ({
 import {
   botVideoAiModel,
   botVideoExperimentalEnabled,
+  deleteWorkerFile,
   extractUrl,
   interpretVideoRequest,
   isAdminTelegramChat,
@@ -334,5 +335,31 @@ describe('requestBotVideo: il worker gratuito che dorme', () => {
     const fetchMock = vi.fn();
     expect(await wakeVideoWorker({}, fetchMock as unknown as typeof fetch)).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('deleteWorkerFile', () => {
+  const env = { YTDLP_SERVICE_URL: 'https://worker.example.com', YTDLP_SERVICE_KEY: 'k' };
+  const NAME = `${'f'.repeat(32)}.mp4`;
+
+  it('DELETE /file/<nome> con la chiave, true se il worker conferma', async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ deleted: 1 }));
+    expect(await deleteWorkerFile(NAME, env, fetchImpl as unknown as typeof fetch)).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledWith(
+      `https://worker.example.com/file/${NAME}`,
+      expect.objectContaining({ method: 'DELETE', headers: { authorization: 'Bearer k' } }),
+    );
+  });
+
+  it('nomi non generati dal worker, nessun worker o errore di rete → false, mai throw', async () => {
+    const fetchImpl = vi.fn(async () => {
+      throw new Error('rete');
+    });
+    const f = fetchImpl as unknown as typeof fetch;
+    expect(await deleteWorkerFile('../app.py', env, f)).toBe(false);
+    expect(await deleteWorkerFile(null, env, f)).toBe(false);
+    expect(await deleteWorkerFile(NAME, {}, f)).toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await deleteWorkerFile(NAME, env, f)).toBe(false);
   });
 });

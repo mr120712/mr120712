@@ -43,6 +43,21 @@ Errori:    400 nome non valido · 404 file scaduto · 409 worker in modalità ex
 
 Su Solco `BOT_VIDEO_MP3=0` spegne la conversione (accesa di default).
 
+### Pulizia immediata (`DELETE /file/<nome>`)
+
+Per non riempire il disco del piano gratuito, Solco cancella i file appena non servono più, senza
+aspettare `FILE_TTL_SECONDS`:
+
+- l'**MP3** subito dopo averlo copiato sul sito (o se non si è potuto prelevare);
+- il **video** subito dopo che Telegram l'ha ricevuto in chat. Se il video era troppo grande ed è
+  arrivato solo come **link**, resta fino alla scadenza, altrimenti il link smetterebbe di funzionare.
+
+```
+DELETE <YTDLP_SERVICE_URL>/file/<nome>
+Authorization: Bearer <YTDLP_SERVICE_KEY>
+Risposta:  { "deleted": 1 }    (0 se il file era già sparito; 400 per un nome non generato dal worker)
+```
+
 ## File
 
 - `app.py` — l'endpoint (FastAPI + yt-dlp), modalità `extract` e `serve`.

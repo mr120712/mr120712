@@ -1305,6 +1305,27 @@ def audio(
     }
 
 
+@app.delete("/file/{name}")
+def delete_file(name: str, authorization: str | None = Header(default=None)) -> dict:
+    """Cancella SUBITO un file scaricato/convertito (e un suo eventuale parziale), senza aspettare
+    FILE_TTL_SECONDS: Solco lo chiama appena il file non serve più (MP3 copiato sul sito, video già
+    consegnato in chat), così il disco del worker non si riempie. Idempotente: un file già sparito → 0."""
+    _check_auth(authorization)
+    if not _SAFE_NAME.fullmatch(name):
+        raise HTTPException(status_code=400, detail="bad name")
+    deleted = 0
+    for path in (DOWNLOAD_DIR / name, (DOWNLOAD_DIR / name).with_suffix(".part" + Path(name).suffix)):
+        try:
+            path.unlink()
+            deleted += 1
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            log.warning("cancellazione non riuscita per %s: %s", path.name, exc)
+    log.info("file cancellato: %s (%s)", name, deleted)
+    return {"deleted": deleted}
+
+
 # ── /chat: proxy verso il TUO server DeepSeek (OpenAI-compatibile: vLLM, SGLang, ...) ────────────────
 # Stessa auth fail-closed di /download (Bearer WORKER_API_KEY): il modello non è mai pubblico.
 #   DEEPSEEK_ENDPOINT_URL    base URL del server, es. https://gpu.example.com/v1   (senza: /chat → 503)

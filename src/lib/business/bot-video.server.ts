@@ -371,3 +371,43 @@ export async function requestBotVideo(
   }
   return result;
 }
+
+/** Nome di un file del worker (quello del link …/file/<nome>), o null per ogni altro URL. */
+export function workerFileName(mediaUrl: string): string | null {
+  try {
+    const match = /\/file\/([0-9a-f]{32}\.[A-Za-z0-9]{1,8})$/.exec(new URL(mediaUrl).pathname);
+    return match?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Attesa massima della cancellazione: è un'operazione istantanea sul worker. */
+export const WORKER_DELETE_TIMEOUT_MS = 5_000;
+
+/**
+ * Cancella SUBITO un file dal worker (DELETE /file/<nome>) appena non serve più, invece di lasciarlo
+ * lì fino alla pulizia automatica (FILE_TTL_SECONDS): il disco del piano gratuito è piccolo. Mai
+ * throw; true se il worker ha risposto 2xx. Senza worker configurato o con un nome non valido: false.
+ */
+export async function deleteWorkerFile(
+  name: string | null,
+  env: Env = process.env,
+  fetchImpl: FetchLike = fetch,
+): Promise<boolean> {
+  const base = ytdlpServiceUrl(env);
+  if (!base || !name || !/^[0-9a-f]{32}\.[A-Za-z0-9]{1,8}$/.test(name)) return false;
+  const key = ytdlpServiceKey(env);
+  try {
+    const res = await fetchImpl(`${base}/file/${name}`, {
+      method: 'DELETE',
+      headers: key ? { authorization: `Bearer ${key}` } : {},
+      cache: 'no-store',
+      signal: AbortSignal.timeout(WORKER_DELETE_TIMEOUT_MS),
+    });
+    await res.body?.cancel().catch(() => undefined);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
