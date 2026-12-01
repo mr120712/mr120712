@@ -125,12 +125,14 @@ export function MyUploadsPanel() {
                 Rimuovi
               </Button>
             </span>
-            {upload.streamUrl ? (
+            {upload.canPlay ? (
+              // Dalla rotta del proprietario, non dall'URL su Blob: funziona anche per i file privati
+              // (es. gli MP3 del bot /video), che il browser non può leggere direttamente.
               // biome-ignore lint/a11y/useMediaCaption: brano musicale caricato dall'utente, senza dialoghi da sottotitolare.
               <audio
                 controls
                 preload="none"
-                src={upload.streamUrl}
+                src={`/api/music/public-uploads/${upload.id}/download?inline=1`}
                 aria-label={`Ascolta ${upload.title}`}
                 className="h-9 w-full basis-full"
               />
