@@ -1,0 +1,108 @@
+/* @polsia:user-owned — stile «mitico» dei menu a tendina della barra in alto (Altro, account,
+ * gruppi): bordo luminoso animato, apertura a sipario, voci che entrano a cascata. Usa i colori
+ * del tema (--primary, --popover), quindi segue la palette di Solco. */
+@property --mythic-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.mythic-dropdown {
+  border: 1px solid transparent;
+  border-radius: 16px;
+  padding: 6px;
+  background:
+    linear-gradient(var(--popover), var(--popover)) padding-box,
+    conic-gradient(
+      from var(--mythic-angle),
+      var(--border),
+      var(--primary),
+      var(--border),
+      color-mix(in srgb, var(--primary) 60%, var(--border)),
+      var(--border)
+    )
+    border-box;
+  box-shadow:
+    0 24px 60px -20px rgb(0 0 0 / 70%),
+    0 0 40px -24px var(--primary);
+}
+
+.mythic-dropdown[data-state="open"] {
+  animation:
+    mythic-unfold 360ms cubic-bezier(0.2, 0.9, 0.25, 1) both,
+    mythic-spin 8s linear infinite;
+}
+
+.mythic-dropdown [role="menuitem"] {
+  border-radius: 10px;
+  animation: mythic-item 380ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  transition:
+    background-color 150ms ease,
+    transform 150ms ease,
+    color 150ms ease;
+}
+
+.mythic-dropdown [role="menuitem"][data-highlighted] {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--foreground);
+  transform: translateX(3px);
+}
+
+.mythic-dropdown [role="menuitem"]:nth-child(2) {
+  animation-delay: 30ms;
+}
+.mythic-dropdown [role="menuitem"]:nth-child(3) {
+  animation-delay: 60ms;
+}
+.mythic-dropdown [role="menuitem"]:nth-child(4) {
+  animation-delay: 90ms;
+}
+.mythic-dropdown [role="menuitem"]:nth-child(5) {
+  animation-delay: 120ms;
+}
+.mythic-dropdown [role="menuitem"]:nth-child(6) {
+  animation-delay: 150ms;
+}
+.mythic-dropdown [role="menuitem"]:nth-child(7) {
+  animation-delay: 180ms;
+}
+.mythic-dropdown [role="menuitem"]:nth-child(n + 8) {
+  animation-delay: 210ms;
+}
+
+@keyframes mythic-unfold {
+  from {
+    clip-path: inset(0 0 100% 0 round 16px);
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 16px);
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes mythic-item {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes mythic-spin {
+  to {
+    --mythic-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mythic-dropdown[data-state="open"],
+  .mythic-dropdown [role="menuitem"] {
+    animation: none;
+  }
+}

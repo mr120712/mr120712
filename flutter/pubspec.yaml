@@ -1,15 +1,17 @@
 name: solco
 description: Solco — app mobile nativa (Flutter) che riusa il backend di www.solcomusic.online.
 publish_to: "none"
-version: 0.7.5+14
+version: 0.7.6+15
 
 environment:
-  sdk: ">=3.4.0 <4.0.0"
-  flutter: ">=3.22.0"
+  sdk: ">=3.13.0 <4.0.0"
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  # Material Design: da Flutter 3.47 sta in un pacchetto a parte (package:flutter/material.dart è deprecato).
+  material_ui: ^1.11.1
   # Stato (semplice, testabile)
   flutter_riverpod: ^2.5.1
   # Rete + cookie di sessione (l'accesso di Solco usa un cookie better-auth)
@@ -40,6 +42,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/brand/solco-vinyl.webp
 
 # Icona dell'app: onda lime di Solco su sfondo scuro. L'icona adattiva (Android 8+) usa il
 # foreground trasparente centrato su sfondo scuro; quella legacy usa l'icona completa.

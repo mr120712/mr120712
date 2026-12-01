@@ -16,6 +16,8 @@ enum RepeatMode { none, all, one }
 /// ripetizione e avanzamento automatico a fine brano.
 class PlayerController extends ChangeNotifier {
   PlayerController(this._api, {bool Function()? autoplayEnabled})
+      // Il parametro resta pubblico (autoplayEnabled) e il campo privato: niente «this._autoplayEnabled».
+      // ignore: prefer_initializing_formals
       : _autoplayEnabled = autoplayEnabled {
     _stateSub = _player.playerStateStream.listen(_onPlayerState);
   }

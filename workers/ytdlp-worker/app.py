@@ -1158,6 +1158,10 @@ def _serve_download(target: str, request: Request, fmt: str | None) -> dict:
         "format": fmt or FORMAT,
         "outtmpl": str(DOWNLOAD_DIR / f"{token}.%(ext)s"),
         "max_filesize": limit,
+        # La miniatura del video (es. quella di YouTube) accanto al file, come <token>.jpg: /audio la
+        # usa come copertina dell'MP3. Se manca o non si scarica, yt-dlp prosegue senza.
+        "writethumbnail": True,
+        "postprocessors": [{"key": "FFmpegThumbnailsConvertor", "format": "jpg", "when": "before_dl"}],
     }
 
     def work(ydl: Any) -> tuple[dict, Path]:
@@ -1215,6 +1219,171 @@ def serve_file(name: str, exp: int | None = None, sig: str | None = None) -> Fil
         raise HTTPException(status_code=404, detail="not found")
     media_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
     return FileResponse(path, media_type=media_type, filename=path.name)
+
+
+# ── /audio: converte in MP3 un file GIÀ scaricato da /download (modalità "serve") ──────────────────────
+# Solco lo chiama subito dopo /download per mettere il brano sul sito: un solo download da YouTube & co.,
+# poi ffmpeg in locale (niente nuova richiesta alla piattaforma, niente nuovo controllo anti-bot).
+# Stessa auth fail-closed di /download; il file è indicato per NOME (quello del link /file/<nome>).
+AUDIO_BITRATE = os.environ.get("AUDIO_MP3_BITRATE", "192k").strip() or "192k"
+AUDIO_TIMEOUT_SECONDS = float(os.environ.get("AUDIO_TIMEOUT_SECONDS", "90"))
+_SAFE_NAME = re.compile(r"^[0-9a-f]{32}\.[A-Za-z0-9]{1,8}$")
+
+
+class AudioRequest(BaseModel):
+    file: str
+
+
+def _probe_duration(path: Path) -> int | None:
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(path)],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=True,
+        ).stdout.strip()
+        return max(1, round(float(out)))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+COVER_SIZE = 600
+
+
+def _make_cover(token: str, source: Path) -> Path | None:
+    """Copertina quadrata (600×600 JPEG) per l'MP3: dalla miniatura scaricata con il video
+    (<token>.jpg) o, se manca, da un fotogramma del video. None se non si riesce (es. solo audio)."""
+    thumb = DOWNLOAD_DIR / f"{token}.jpg"
+    cover = DOWNLOAD_DIR / f"{token}.cover.jpg"
+    square = f"crop='min(iw,ih)':'min(iw,ih)',scale={COVER_SIZE}:{COVER_SIZE}"
+    attempts = []
+    if thumb.is_file():
+        attempts.append(["-i", str(thumb)])
+    # Un fotogramma a 3 s (dopo eventuali schermate nere iniziali), poi dall'inizio per i video corti.
+    attempts += [["-ss", "3", "-i", str(source)], ["-i", str(source)]]
+    for inputs in attempts:
+        cmd = [
+            "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+            *inputs, "-map", "0:v:0", "-frames:v", "1", "-vf", square, "-q:v", "3", str(cover),
+        ]
+        try:
+            subprocess.run(cmd, capture_output=True, timeout=30, check=True)
+            if cover.is_file() and cover.stat().st_size > 0:
+                return cover
+        except (OSError, subprocess.SubprocessError):
+            pass
+        cover.unlink(missing_ok=True)
+    return None
+
+
+def _to_mp3(name: str) -> Path:
+    """Converte DOWNLOAD_DIR/<name> in DOWNLOAD_DIR/<token>.mp3 (solo la traccia audio), con la
+    copertina incorporata quando si può (vedi _make_cover). Idempotente."""
+    if not _SAFE_NAME.fullmatch(name):
+        raise HTTPException(status_code=400, detail="bad name")
+    source = DOWNLOAD_DIR / name
+    if not source.is_file():
+        # Scaduto (FILE_TTL_SECONDS) o mai esistito: va riscaricato.
+        raise HTTPException(status_code=404, detail="not found")
+    target = DOWNLOAD_DIR / f"{name.split('.', 1)[0]}.mp3"
+    if target.is_file() and target.stat().st_size > 0:
+        return target
+    partial = target.with_suffix(".part.mp3")
+    token = name.split(".", 1)[0]
+    cover = _make_cover(token, source)
+    cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(source)]
+    if cover:
+        cmd += ["-i", str(cover), "-map", "0:a:0", "-map", "1:v:0"]
+    else:
+        cmd += ["-vn", "-map", "0:a:0"]
+    cmd += ["-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", AUDIO_BITRATE]
+    if cover:
+        # Copertina incorporata (ID3v2 APIC «front cover»): la leggono la Home di Solco e i lettori.
+        cmd += [
+            "-c:v", "mjpeg", "-id3v2_version", "3", "-disposition:v:0", "attached_pic",
+            "-metadata:s:v", "title=Album cover", "-metadata:s:v", "comment=Cover (front)",
+        ]
+    cmd.append(str(partial))
+    try:
+        subprocess.run(cmd, capture_output=True, timeout=AUDIO_TIMEOUT_SECONDS, check=True)
+    except subprocess.TimeoutExpired:
+        partial.unlink(missing_ok=True)
+        raise HTTPException(status_code=504, detail="audio conversion timed out") from None
+    except (OSError, subprocess.CalledProcessError) as exc:
+        partial.unlink(missing_ok=True)
+        err = getattr(exc, "stderr", b"") or b""
+        log.warning("conversione mp3 fallita per %s: %s", name, _redact(err.decode(errors="replace")[-300:]))
+        # Nessuna traccia audio (es. un video muto) o file illeggibile.
+        raise HTTPException(status_code=422, detail="no audio track") from None
+    finally:
+        # La copertina ora è dentro l'MP3: miniatura e ritaglio non servono più.
+        for leftover in (DOWNLOAD_DIR / f"{token}.jpg", DOWNLOAD_DIR / f"{token}.cover.jpg"):
+            leftover.unlink(missing_ok=True)
+    partial.replace(target)
+    return target
+
+
+def _has_cover(path: Path) -> bool:
+    """True se l'MP3 ha una copertina incorporata (uno stream video «attached_pic»)."""
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries",
+             "stream_disposition=attached_pic", "-of", "csv=p=0", str(path)],
+            capture_output=True, text=True, timeout=20, check=True,
+        ).stdout
+        return "1" in out
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+@app.post("/audio")
+def audio(
+    req: AudioRequest,
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> dict:
+    _check_auth(authorization)
+    if MODE != "serve":
+        # In "extract" il worker non tiene file: non c'è niente da convertire.
+        raise HTTPException(status_code=409, detail="audio needs serve mode")
+    if not _DOWNLOAD_SLOTS.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="busy", headers={"Retry-After": "30"})
+    try:
+        path = _to_mp3(req.file.strip())
+    finally:
+        _DOWNLOAD_SLOTS.release()
+    base = PUBLIC_BASE_URL or str(request.base_url).rstrip("/")
+    log.info("mp3 ok: file=%s bytes=%s", path.name, path.stat().st_size)
+    return {
+        "url": f"{base}{_signed_path(path.name)}",
+        "file": path.name,
+        "ext": "mp3",
+        "durationSeconds": _probe_duration(path),
+        "filesize": path.stat().st_size,
+        "cover": _has_cover(path),
+    }
+
+
+@app.delete("/file/{name}")
+def delete_file(name: str, authorization: str | None = Header(default=None)) -> dict:
+    """Cancella SUBITO un file scaricato/convertito (e un suo eventuale parziale), senza aspettare
+    FILE_TTL_SECONDS: Solco lo chiama appena il file non serve più (MP3 copiato sul sito, video già
+    consegnato in chat), così il disco del worker non si riempie. Idempotente: un file già sparito → 0."""
+    _check_auth(authorization)
+    if not _SAFE_NAME.fullmatch(name):
+        raise HTTPException(status_code=400, detail="bad name")
+    deleted = 0
+    for path in (DOWNLOAD_DIR / name, (DOWNLOAD_DIR / name).with_suffix(".part" + Path(name).suffix)):
+        try:
+            path.unlink()
+            deleted += 1
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            log.warning("cancellazione non riuscita per %s: %s", path.name, exc)
+    log.info("file cancellato: %s (%s)", name, deleted)
+    return {"deleted": deleted}
 
 
 # ── /chat: proxy verso il TUO server DeepSeek (OpenAI-compatibile: vLLM, SGLang, ...) ────────────────

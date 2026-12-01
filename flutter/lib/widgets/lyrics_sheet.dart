@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/models.dart';
@@ -34,10 +34,12 @@ class _LyricsSheetState extends ConsumerState<LyricsSheet> {
     try {
       final api = await ref.read(apiProvider.future);
       final lyrics = await api.featuredLyrics(widget.pathname);
-      if (mounted) setState(() {
-        _lyrics = lyrics;
-        _loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _lyrics = lyrics;
+          _loading = false;
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }

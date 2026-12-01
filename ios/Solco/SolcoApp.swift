@@ -13,15 +13,15 @@ struct SolcoApp: App {
 }
 
 enum SolcoPalette {
-    static let background = Color(solcoHex: 0x08151F)
-    static let surface = Color(solcoHex: 0x10232F)
-    static let elevated = Color(solcoHex: 0x142A37)
-    static let foreground = Color(solcoHex: 0xEDF5F6)
-    static let muted = Color(solcoHex: 0xB1C5CD)
-    static let lime = Color(solcoHex: 0xC5ED72)
-    static let aqua = Color(solcoHex: 0x6BD4CA)
-    static let border = Color(solcoHex: 0x2C4652)
-    static let ink = Color(solcoHex: 0x19261B)
+    static let background = Color(solcoHex: 0x161310)
+    static let surface = Color(solcoHex: 0x201B17)
+    static let elevated = Color(solcoHex: 0x33251C)
+    static let foreground = Color(solcoHex: 0xF8EDE3)
+    static let muted = Color(solcoHex: 0xC6B2A2)
+    static let lime = Color(solcoHex: 0xFFAB75)
+    static let aqua = Color(solcoHex: 0xF3C184)
+    static let border = Color(solcoHex: 0x46392F)
+    static let ink = Color(solcoHex: 0x2D1509)
 }
 
 extension Color {

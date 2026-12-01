@@ -511,6 +511,8 @@ const STATIC_ROUTE_FILES = new Set(['/ios/solco.mobileconfig']);
 const STATIC_FILE_ROUTES = [
   /^\/fonts\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.(?:woff2?|ttf|otf)$/,
   /^\/brand\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.(?:svg|png)$/,
+  // Immagine di copertina del sito, servita da public/brand/ (home e anteprime).
+  /^\/brand\/solco-vinyl\.webp$/,
   /^\/search\/anteprima\.(?:png|jpg)$/,
   /^\/playlist\/[A-Za-z0-9_-]{22}\/anteprima\.(?:png|jpg)$/,
   /^\/quiz\/anteprima\.jpg$/,

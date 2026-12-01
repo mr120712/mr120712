@@ -22,9 +22,11 @@ export function shouldPrefetchNext(input: {
   duration: number;
   currentTime: number;
   live: boolean;
+  playbackRate?: number;
 }) {
   if (input.live || !Number.isFinite(input.duration) || input.duration <= 0) return false;
-  return input.duration - input.currentTime <= PREFETCH_LEAD_SECONDS;
+  const rate = input.playbackRate ?? 1;
+  return input.duration - input.currentTime <= PREFETCH_LEAD_SECONDS * rate;
 }
 
 /** YouTube (e i brani importati, che diventano video YouTube) non suonano mai a pagina nascosta. */

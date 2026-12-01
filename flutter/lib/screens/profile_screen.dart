@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/solco_api.dart';
@@ -38,9 +38,9 @@ class ProfileScreen extends ConsumerWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: kSolcoLime.withOpacity(0.15),
+                    color: kSolcoLime.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: kSolcoLime.withOpacity(0.6)),
+                    border: Border.all(color: kSolcoLime.withValues(alpha: 0.6)),
                   ),
                   child: const Text('PREMIUM',
                       style: TextStyle(color: kSolcoLime, fontWeight: FontWeight.w700, fontSize: 12)),
@@ -91,7 +91,7 @@ class ProfileScreen extends ConsumerWidget {
           const SizedBox(height: 8),
           Text('Account',
               style: TextStyle(
-                  color: Colors.white.withOpacity(0.6), fontWeight: FontWeight.w600)),
+                  color: Colors.white.withValues(alpha: 0.6), fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           Align(
             alignment: Alignment.centerLeft,

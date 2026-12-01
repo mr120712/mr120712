@@ -152,6 +152,14 @@ export const ACTION_RATE_LIMITS = {
     { requests: 3, windowMs: 86_400_000 },
   ],
   'ai.organize.global': [{ requests: 30, windowMs: 86_400_000 }],
+  // Solco AI (ai.solcomusic.online): ogni domanda è una chiamata a pagamento. Vale anche per i
+  // Premium (senza quota mensile): ferma le raffiche e mette un tetto giornaliero per account e
+  // per tutta l'app.
+  'solco_ai.analyze': [
+    { requests: 5, windowMs: 60_000 },
+    { requests: 60, windowMs: 86_400_000 },
+  ],
+  'solco_ai.analyze.global': [{ requests: 2_000, windowMs: 86_400_000 }],
   // «Crea playlist»: ogni proposta legge il catalogo Audius (una o due richieste, in cache per 10
   // minuti) e non tocca mai YouTube. Largo per l'uso vero (Sostituisci, Aggiungi altri), ferma gli
   // script che svuoterebbero il budget Audius condiviso.
@@ -351,6 +359,8 @@ export const ACTION_RATE_LIMITS = {
     { requests: 8, windowMs: 60_000 },
     { requests: 40, windowMs: 86_400_000 },
   ],
+  'lyrics.lrclib': [{ requests: 20, windowMs: 60_000 }],
+  'lyrics.genius': [{ requests: 20, windowMs: 60_000 }],
   // Trascrizione dei testi con Solco AI (Whisper su Groq, a consumo) dalla pagina admin «Diritti e
   // testi», solo brani dichiarati con "testo": true. Contata solo quando la chiamata al motore parte
   // davvero: per admin, più un tetto giornaliero per l'intera app.
@@ -664,6 +674,8 @@ const actionLabels: Record<RateLimitAction, string> = {
   'music.ai_search.global': 'le ricerche con l’AI di oggi',
   'ai.organize': 'l’organizzazione con l’AI',
   'ai.organize.global': 'le organizzazioni con l’AI di oggi',
+  'solco_ai.analyze': 'le domande a Solco AI',
+  'solco_ai.analyze.global': 'le domande a Solco AI di oggi',
   'playlist.engine.suggest': 'le proposte di «Crea playlist»',
   'playlist.engine.ai': 'le playlist proposte dall’AI',
   'playlist.engine.ai.global': 'le playlist proposte dall’AI di oggi',
@@ -709,6 +721,8 @@ const actionLabels: Record<RateLimitAction, string> = {
   'iap.verify': 'le verifiche degli acquisti in-app',
   'music.resolve_download': 'le ricerche di versioni scaricabili',
   'recordings.write': 'le registrazioni dei brani',
+  'lyrics.lrclib': 'le ricerche dei testi su LRCLIB',
+  'lyrics.genius': 'le ricerche dei brani su Genius',
   'lyrics.transcribe': 'le trascrizioni dei testi con l’IA',
   'lyrics.transcribe.global': 'le trascrizioni dei testi con l’IA di oggi',
   'lyrics.transcribe.check': 'le verifiche di Solco AI',

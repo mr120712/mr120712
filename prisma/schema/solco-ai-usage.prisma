@@ -1,0 +1,19 @@
+// @polsia:user-owned — Solco AI (ai.solcomusic.online), domande degli account Free.
+// SolcoAiIdentity: un'identità (HMAC dell'email normalizzata) per account, così più account sulla
+// stessa casella non moltiplicano la quota. SolcoAiUse: due slot numerati per utente e mese.
+// Tabelle nuove e separate (nessuna relazione con User né con BotUse): la cancellazione
+// dell'account le toglie a mano (account-deletion.ts).
+model SolcoAiIdentity {
+  userId String @id
+  identityDigest String @unique
+  uses SolcoAiUse[]
+}
+
+model SolcoAiUse {
+  id String @id @default(cuid())
+  userId String
+  month String
+  slot Int
+  owner SolcoAiIdentity @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  @@unique([userId, month, slot])
+}

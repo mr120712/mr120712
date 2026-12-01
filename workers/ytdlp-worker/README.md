@@ -26,6 +26,45 @@ Risposta:  { "url": "<link diretto al media>", "title": "...", "ext": "mp4", "du
 
 C'è anche `GET /health` → `{ "ok": true }`.
 
+### MP3 sul sito (`POST /audio`, solo modalità `serve`)
+
+Dopo `/download`, Solco chiede l'MP3 dello stesso file: nessun nuovo download dalla piattaforma, solo
+ffmpeg sul worker. Poi copia l'MP3 su Vercel Blob e lo registra fra i brani **privati** dell'account
+collegato alla chat (pannello «I tuoi brani caricati» su `/scarica`).
+
+```
+POST <YTDLP_SERVICE_URL>/audio
+Authorization: Bearer <YTDLP_SERVICE_KEY>
+Body:      { "file": "<nome del file nel link /file/<nome>>" }
+Risposta:  { "url": "<link firmato all'mp3>", "file": "….mp3", "ext": "mp3", "durationSeconds": 123, "filesize": 4567890 }
+Errori:    400 nome non valido · 404 file scaduto · 409 worker in modalità extract
+           422 nessuna traccia audio · 503 occupato · 504 conversione troppo lunga
+```
+
+Su Solco `BOT_VIDEO_MP3=0` spegne la conversione (accesa di default).
+
+**Copertina incorporata:** `/download` salva anche la miniatura del video (`<id>.jpg`, es. quella di
+YouTube); `/audio` la ritaglia quadrata (600×600) e la incorpora nell'MP3 (ID3 «front cover»), poi
+cancella miniatura e ritaglio. Senza miniatura usa un fotogramma del video; da un file solo audio
+nessuna copertina. La risposta di `/audio` dice `"cover": true|false`. La Home di Solco legge la
+copertina incorporata degli MP3, quindi i brani messi in evidenza da `/evidenza` hanno la copertina
+senza file a parte.
+
+### Pulizia immediata (`DELETE /file/<nome>`)
+
+Per non riempire il disco del piano gratuito, Solco cancella i file appena non servono più, senza
+aspettare `FILE_TTL_SECONDS`:
+
+- l'**MP3** subito dopo averlo copiato sul sito (o se non si è potuto prelevare);
+- il **video** subito dopo che Telegram l'ha ricevuto in chat. Se il video era troppo grande ed è
+  arrivato solo come **link**, resta fino alla scadenza, altrimenti il link smetterebbe di funzionare.
+
+```
+DELETE <YTDLP_SERVICE_URL>/file/<nome>
+Authorization: Bearer <YTDLP_SERVICE_KEY>
+Risposta:  { "deleted": 1 }    (0 se il file era già sparito; 400 per un nome non generato dal worker)
+```
+
 ## File
 
 - `app.py` — l'endpoint (FastAPI + yt-dlp), modalità `extract` e `serve`.
@@ -41,6 +80,8 @@ C'è anche `GET /health` → `{ "ok": true }`.
 | `PUBLIC_BASE_URL` | (dall'header) | Solo `serve`: l'URL pubblico del worker per costruire i link `/file/<id>`. |
 | `FILE_TTL_SECONDS` | `900` | Solo `serve`: dopo quanti secondi i file scaricati vengono cancellati. |
 | `MAX_FILESIZE_MB` | `200` | Solo `serve`: tetto alla dimensione scaricata. |
+| `AUDIO_MP3_BITRATE` | `192k` | Solo `serve`: bitrate degli MP3 creati da `/audio`. |
+| `AUDIO_TIMEOUT_SECONDS` | `90` | Solo `serve`: tempo massimo di una conversione in MP3. |
 
 ## Avvio in locale
 

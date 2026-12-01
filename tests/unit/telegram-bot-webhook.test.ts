@@ -30,6 +30,13 @@ const mocks = vi.hoisted(() => ({
   findCreators: vi.fn(),
   suggestCreators: vi.fn(),
   igConfig: vi.fn(),
+  /** Se impostato, sostituisce requestBotVideo (altrimenti resta quello vero). */
+  requestBotVideo: null as null | ((input: string) => Promise<unknown>),
+  importMp3: vi.fn(),
+  sendVideo: vi.fn(async (_chatId?: string, _url?: string, _opts?: unknown) => true),
+  deleteWorkerFile: vi.fn(async (_name: string | null) => true),
+  publishFeatured: vi.fn(),
+  checkManifests: vi.fn(async () => null as string | null),
 }));
 
 vi.mock('@/lib/env', () => ({ env: mocks.env }));
@@ -40,7 +47,30 @@ vi.mock('@/lib/music/public-uploads.server', () => ({
   listMyPublicUploads: mocks.listUploads,
   getOwnUploadForDownload: mocks.getUpload,
 }));
+vi.mock('@/lib/business/bot-video.server', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/business/bot-video.server')>();
+  return {
+    ...actual,
+    requestBotVideo: (input: string) =>
+      mocks.requestBotVideo ? mocks.requestBotVideo(input) : actual.requestBotVideo(input),
+    deleteWorkerFile: mocks.deleteWorkerFile,
+  };
+});
+vi.mock('@/lib/business/bot-video-mp3.server', () => ({ importBotVideoAsMp3: mocks.importMp3 }));
+vi.mock('@/lib/business/bot-featured.server', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/business/bot-featured.server')>();
+  return {
+    ...actual,
+    checkFeaturedManifests: mocks.checkManifests,
+    publishBotVideoAsFeatured: mocks.publishFeatured,
+  };
+});
+vi.mock('@/lib/admin/featured-catalog-refresh.server', () => ({
+  refreshFeaturedCatalogNow: vi.fn(),
+}));
 vi.mock('@/lib/business/telegram-bot.server', () => ({
+  telegramMenuUrl: () => 'https://solco.test',
+  sendTelegramVideo: mocks.sendVideo,
   sendTelegramMessage: mocks.send,
   sendTelegramAudio: mocks.sendAudio,
   isTelegramBotConfigured: () => mocks.configured,
@@ -494,6 +524,173 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
     process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
     await POST(req(groupMsg('/video https://youtu.be/abc')));
     expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  describe('/video → MP3 sul sito', () => {
+    const video = {
+      status: 'ok',
+      result: {
+        mediaUrl: 'https://worker.test/file/abc.mp4?exp=1&sig=x',
+        title: 'Canzone',
+        ext: 'mp4',
+        durationSeconds: 180,
+        filesize: null,
+      },
+    };
+    const texts = () => mocks.send.mock.calls.map((call) => String(call[1]));
+    beforeEach(() => {
+      process.env.BOT_VIDEO_EXPERIMENTAL = '1';
+      mocks.requestBotVideo = async () => video;
+      mocks.importMp3.mockReset();
+    });
+    afterEach(() => {
+      delete process.env.BOT_VIDEO_EXPERIMENTAL;
+      mocks.requestBotVideo = null;
+    });
+
+    it('dopo il video converte in MP3 e lo salva fra i brani dell’account collegato', async () => {
+      linkedToAdmin();
+      mocks.importMp3.mockResolvedValue({
+        status: 'ok',
+        uploadId: 'up-1',
+        title: 'Canzone',
+        byteLength: 3 * 1024 * 1024,
+      });
+      await POST(req(msg('/video https://youtu.be/abc')));
+      expect(mocks.importMp3).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'admin-1',
+          title: 'Canzone',
+          mediaUrl: video.result.mediaUrl,
+          durationSeconds: 180,
+          budgetMs: expect.any(Number),
+        }),
+      );
+      const done = texts().find((text) => text.includes('è su Solco in MP3'));
+      expect(done).toContain('3.0 MB');
+      expect(done).toContain('https://solco.test/scarica');
+    });
+
+    it('video consegnato in chat: dopo l’MP3 il worker lo cancella subito', async () => {
+      linkedToAdmin();
+      mocks.deleteWorkerFile.mockClear();
+      mocks.importMp3.mockResolvedValue({ status: 'ok', uploadId: 'u', title: 'C', byteLength: 1 });
+      const small = {
+        ...video,
+        result: {
+          ...video.result,
+          mediaUrl: `https://worker.test/file/${'a'.repeat(32)}.mp4?exp=1&sig=x`,
+          filesize: 1024,
+        },
+      };
+      mocks.requestBotVideo = async () => small;
+      await POST(req(msg('/video https://youtu.be/abc')));
+      expect(mocks.sendVideo).toHaveBeenCalled();
+      expect(mocks.deleteWorkerFile).toHaveBeenCalledWith(`${'a'.repeat(32)}.mp4`);
+    });
+
+    it('video arrivato solo come link: resta sul worker (il link deve funzionare)', async () => {
+      linkedToAdmin();
+      mocks.deleteWorkerFile.mockClear();
+      mocks.importMp3.mockResolvedValue({ status: 'ok', uploadId: 'u', title: 'C', byteLength: 1 });
+      await POST(req(msg('/video https://youtu.be/abc')));
+      expect(mocks.deleteWorkerFile).not.toHaveBeenCalled();
+    });
+
+    it('owner per ID senza account collegato: niente MP3, spiega come collegarlo', async () => {
+      process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
+      mocks.findUnique.mockResolvedValue(null);
+      await POST(req(msg('/video https://youtu.be/abc')));
+      expect(mocks.importMp3).not.toHaveBeenCalled();
+      expect(texts().some((text) => text.includes('collega il tuo account'))).toBe(true);
+    });
+
+    it('se la conversione fallisce lo dice, il video resta inviato', async () => {
+      linkedToAdmin();
+      mocks.importMp3.mockResolvedValue({
+        status: 'failed',
+        detail: 'il video non ha una traccia audio',
+      });
+      await POST(req(msg('/video https://youtu.be/abc')));
+      expect(texts().some((text) => text.includes('worker.test/file/abc.mp4'))).toBe(true);
+      expect(
+        texts().some((text) => text.includes('MP3 non salvato') && text.includes('traccia audio')),
+      ).toBe(true);
+    });
+  });
+
+  describe('/evidenza (segreto) → brano in evidenza con diritti.json e titoli.json', () => {
+    const texts = () => mocks.send.mock.calls.map((call) => String(call[1]));
+    const CMD = '/evidenza https://youtu.be/abc licenza=propria titolare="Mario Rossi"';
+    beforeEach(() => {
+      process.env.BOT_VIDEO_EXPERIMENTAL = '1';
+      mocks.publishFeatured.mockReset();
+      mocks.checkManifests.mockResolvedValue(null);
+      mocks.deleteWorkerFile.mockClear();
+      mocks.requestBotVideo = async () => ({
+        status: 'ok',
+        result: {
+          mediaUrl: `https://worker.test/file/${'b'.repeat(32)}.mp4?exp=1&sig=x`,
+          title: 'Queen - Bohemian Rhapsody',
+          ext: 'mp4',
+          durationSeconds: 300,
+          filesize: null,
+        },
+      });
+    });
+    afterEach(() => {
+      delete process.env.BOT_VIDEO_EXPERIMENTAL;
+      mocks.requestBotVideo = null;
+    });
+
+    it('silenzio totale per chi non è owner e nei gruppi', async () => {
+      await POST(req(msg(CMD)));
+      process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
+      await POST(req(groupMsg(CMD)));
+      expect(mocks.send).not.toHaveBeenCalled();
+      expect(mocks.publishFeatured).not.toHaveBeenCalled();
+    });
+
+    it('senza licenza o titolare: spiega l’uso e non scarica niente', async () => {
+      process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
+      await POST(req(msg('/evidenza https://youtu.be/abc')));
+      expect(texts()[0]).toContain('manca licenza');
+      expect(texts()[0]).toContain('/evidenza');
+      expect(mocks.publishFeatured).not.toHaveBeenCalled();
+    });
+
+    it('owner: scarica, mette in evidenza e conferma; il video sparisce dal worker', async () => {
+      process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
+      mocks.publishFeatured.mockResolvedValue({
+        status: 'ok',
+        pathname: 'Queen - Bohemian Rhapsody.mp3',
+        title: 'Bohemian Rhapsody',
+        artist: 'Queen',
+        byteLength: 5 * 1024 * 1024,
+        cover: true,
+        warnings: [],
+      });
+      await POST(req(msg(CMD)));
+      expect(mocks.publishFeatured).toHaveBeenCalledWith(
+        expect.objectContaining({
+          request: expect.objectContaining({ licenza: 'propria', titolare: 'Mario Rossi' }),
+          videoTitle: 'Queen - Bohemian Rhapsody',
+        }),
+      );
+      const done = texts().find((t) => t.includes('nei brani in evidenza ('));
+      expect(done).toContain('Queen – Bohemian Rhapsody');
+      expect(done).toContain('diritti.json ✅ (propria · Mario Rossi · testo) · titoli.json ✅');
+      expect(done).toContain('Copertina ✅');
+      expect(mocks.deleteWorkerFile).toHaveBeenCalledWith(`${'b'.repeat(32)}.mp4`);
+    });
+
+    it('diritti.json non aggiornabile: si ferma prima di scaricare', async () => {
+      process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
+      mocks.checkManifests.mockResolvedValue('diritti.json non è un JSON valido: correggilo prima');
+      await POST(req(msg(CMD)));
+      expect(texts().some((t) => t.includes('diritti.json non è un JSON valido'))).toBe(true);
+      expect(mocks.publishFeatured).not.toHaveBeenCalled();
+    });
   });
 
   it('/video: per l’owner in privato parte (senza worker configurato lo dice)', async () => {

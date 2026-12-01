@@ -36,12 +36,6 @@ beforeEach(async () => {
   ({ LandingPage } = await import('@/components/custom/landing-page'));
   vi.resetAllMocks();
   languages.mockReturnValue(['it-IT']);
-  // Contatore iscritti: richiesta sempre in attesa (scheletro); i suoi casi sono in
-  // public-signups-card.test.tsx.
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => new Promise(() => {})),
-  );
   window.localStorage.clear();
   window.history.replaceState(null, '', '/');
   document.documentElement.setAttribute('lang', 'it');
@@ -52,18 +46,30 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function select() {
-  const element = container.querySelector<HTMLSelectElement>('select');
+/** Pulsante del menu «Lingua» (tendina animata, landing/language-menu.tsx). */
+function trigger() {
+  const element = container.querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]');
   if (!element) throw new Error('menu lingua mancante');
   return element;
 }
 
+/** Lingua mostrata dal menu. */
+function current() {
+  return trigger().dataset.value;
+}
+
+function open() {
+  if (trigger().getAttribute('aria-expanded') !== 'true') act(() => trigger().click());
+  const list = container.querySelector<HTMLElement>('[role="listbox"]');
+  if (!list) throw new Error('elenco lingue non aperto');
+  return list;
+}
+
 function choose(value: string) {
-  const element = select();
-  act(() => {
-    element.value = value;
-    element.dispatchEvent(new Event('change', { bubbles: true }));
-  });
+  const list = open();
+  const option = list.querySelector<HTMLElement>(`[role="option"][data-value="${value}"]`);
+  if (!option) throw new Error(`lingua ${value} mancante`);
+  act(() => option.click());
 }
 
 describe('LandingPage', () => {
@@ -80,33 +86,33 @@ describe('LandingPage', () => {
     expect(container.textContent).toContain('Tutta la musica.');
   });
 
-  it('offre anche registrazione e link legali', () => {
+  it('offre accesso e link legali, senza registrazione né «Inizia gratis»', () => {
     render();
-    expect(container.querySelector('a[href="/signup"]')).toBeTruthy();
+    expect(container.querySelector('a[href="/login"]')).toBeTruthy();
     expect(container.querySelector('a[href="/terms"]')).toBeTruthy();
     expect(container.querySelector('a[href="/privacy"]')).toBeTruthy();
+    // Il pulsante hero «Inizia gratis» verso /signup è stato rimosso dalla landing.
+    expect(container.querySelector('a[href="/signup"]')).toBeNull();
   });
 
   it('menu lingua: sei lingue, il cambio traduce la pagina, aggiorna <html lang> e si ricorda', () => {
     render();
-    expect(select().getAttribute('aria-label')).toBe('Lingua');
-    expect([...select().options].map((option) => option.value)).toEqual([
-      'it',
-      'en',
-      'es',
-      'fr',
-      'de',
-      'pt',
-    ]);
+    expect(trigger().getAttribute('aria-label')).toBe('Lingua');
+    const list = open();
+    expect(
+      [...list.querySelectorAll<HTMLElement>('[role="option"]')].map((o) => o.dataset.value),
+    ).toEqual(['it', 'en', 'es', 'fr', 'de', 'pt']);
+    expect(list.querySelector('[aria-selected="true"]')?.getAttribute('data-value')).toBe('it');
     choose('en');
+    // Dopo la scelta la tendina si chiude.
+    expect(container.querySelector('[role="listbox"]')).toBeNull();
     expect(container.textContent).toContain('All the music.');
     expect(container.textContent).toContain('Choose your plan');
     expect(container.textContent).not.toContain('Tutta la musica.');
-    expect(select().getAttribute('aria-label')).toBe('Language');
+    expect(trigger().getAttribute('aria-label')).toBe('Language');
     expect(document.documentElement.getAttribute('lang')).toBe('en');
     expect(window.localStorage.getItem('solco:lang')).toBe('en');
-    // I link restano gli stessi (accesso, registrazione, pagine legali).
-    expect(container.querySelector('a[href="/signup"]')?.textContent).toBe('Start for free');
+    // I link restano gli stessi (accesso e pagine legali).
     expect(container.querySelector('a[href="/terms"]')?.textContent).toBe('Terms');
 
     choose('de');
@@ -118,21 +124,21 @@ describe('LandingPage', () => {
     window.history.replaceState(null, '', '/?lang=fr');
     window.localStorage.setItem('solco:lang', 'es');
     render();
-    expect(select().value).toBe('fr');
+    expect(current()).toBe('fr');
     expect(container.textContent).toContain('Toute la musique.');
     act(() => roots.pop()?.unmount());
     container.remove();
 
     window.history.replaceState(null, '', '/');
     render();
-    expect(select().value).toBe('es');
+    expect(current()).toBe('es');
     act(() => roots.pop()?.unmount());
     container.remove();
 
     window.localStorage.clear();
     languages.mockReturnValue(['pt-BR', 'en-US']);
     render();
-    expect(select().value).toBe('pt');
+    expect(current()).toBe('pt');
     expect(container.textContent).toContain('Toda a música.');
   });
 
@@ -147,14 +153,14 @@ describe('LandingPage', () => {
   it('la lingua scelta resta anche se la landing viene rimontata e vince su ?lang=', () => {
     window.history.replaceState(null, '', '/?lang=fr');
     render();
-    expect(select().value).toBe('fr');
+    expect(current()).toBe('fr');
     choose('de');
     expect(window.location.search).toBe('?lang=de');
     act(() => roots.pop()?.unmount());
     container.remove();
     window.localStorage.clear(); // es. navigazione privata: niente storage
     render();
-    expect(select().value).toBe('de');
+    expect(current()).toBe('de');
   });
 
   it('nelle altre lingue avvisa che l’app, dopo l’accesso, è in italiano', () => {
@@ -165,6 +171,42 @@ describe('LandingPage', () => {
   });
 });
 
+describe('LandingPage: menu lingua da tastiera', () => {
+  function key(target: Element, name: string) {
+    act(() => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
+    });
+  }
+
+  it('frecce e Invio scelgono una lingua, Esc chiude senza cambiare', () => {
+    render();
+    key(trigger(), 'ArrowDown');
+    let list = container.querySelector('[role="listbox"]') as HTMLElement;
+    expect(list).toBeTruthy();
+    expect(trigger().getAttribute('aria-expanded')).toBe('true');
+    key(list, 'ArrowDown'); // da Italiano a English
+    key(list, 'Enter');
+    expect(current()).toBe('en');
+    expect(container.textContent).toContain('All the music.');
+
+    key(trigger(), 'ArrowDown');
+    list = container.querySelector('[role="listbox"]') as HTMLElement;
+    key(list, 'End');
+    key(list, 'Escape');
+    expect(container.querySelector('[role="listbox"]')).toBeNull();
+    expect(current()).toBe('en');
+  });
+
+  it('un clic fuori chiude la tendina', () => {
+    render();
+    open();
+    act(() => {
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    });
+    expect(container.querySelector('[role="listbox"]')).toBeNull();
+  });
+});
+
 describe('LandingPage nell’HTML del server (Google, nessun JavaScript)', () => {
   it('il primo disegno è sempre in italiano, anche con un browser in inglese', () => {
     languages.mockReturnValue(['en-US']);
@@ -172,12 +214,12 @@ describe('LandingPage nell’HTML del server (Google, nessun JavaScript)', () =>
     const html = renderToString(<LandingPage />);
     expect(html).toContain('Tutta la musica.');
     expect(html).toContain('<h1');
-    expect(html).toContain('href="/signup"');
+    expect(html).toContain('href="/login"');
   });
 
   it('dopo l’idratazione arriva la lingua del visitatore', () => {
     languages.mockReturnValue(['en-US']);
     render();
-    expect(select().value).toBe('en');
+    expect(current()).toBe('en');
   });
 });

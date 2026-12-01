@@ -42,7 +42,7 @@ export type LandingMessages = {
   lead: string;
   ctaStart: string;
   ctaLogin: string;
-  marquee: string[];
+  listening: Record<'music' | 'radio' | 'podcasts', string>;
   legal: { before: string; terms: string; middle: string; privacy: string; after: string };
   plansEyebrow: string;
   plansTitle: string;
@@ -75,15 +75,7 @@ const it: LandingMessages = {
   lead: 'Brani, radio dal vivo e podcast in un unico posto. Gratis. Accedi e parti.',
   ctaStart: 'Inizia gratis',
   ctaLogin: 'Accedi',
-  marquee: [
-    'Musica',
-    'Radio dal vivo',
-    'Podcast',
-    'Classifiche',
-    'In background',
-    'Offline',
-    'Gratis',
-  ],
+  listening: { music: 'Musica', radio: 'Radio dal vivo', podcasts: 'Podcast' },
   legal: {
     before: 'Accedendo accetti i ',
     terms: 'Termini',
@@ -93,12 +85,12 @@ const it: LandingMessages = {
   },
   plansEyebrow: 'PIANI',
   plansTitle: 'Scegli il tuo piano',
-  plansLead: 'Inizia gratis, passa a Premium quando vuoi. Prezzi in euro, al mese.',
+  plansLead: 'Passa a Premium quando vuoi. Prezzi in euro, al mese.',
   free: 'Gratis',
   perMonth: '/mese',
   perYear: (price) => `o ${price}/anno`,
   recommended: 'Consigliato',
-  planCtaFree: 'Inizia gratis',
+  planCtaFree: 'Accedi',
   planCtaPaid: 'Accedi e abbonati',
   note: {
     before: 'Al primo abbonamento hai ',
@@ -140,7 +132,7 @@ const en: LandingMessages = {
   lead: 'Songs, live radio and podcasts in one place. Free. Log in and press play.',
   ctaStart: 'Start for free',
   ctaLogin: 'Log in',
-  marquee: ['Music', 'Live radio', 'Podcasts', 'Charts', 'In the background', 'Offline', 'Free'],
+  listening: { music: 'Music', radio: 'Live radio', podcasts: 'Podcasts' },
   legal: {
     before: 'By logging in you accept the ',
     terms: 'Terms',
@@ -150,12 +142,12 @@ const en: LandingMessages = {
   },
   plansEyebrow: 'PLANS',
   plansTitle: 'Choose your plan',
-  plansLead: 'Start for free and upgrade to Premium whenever you like. Prices in euros, per month.',
+  plansLead: 'Upgrade to Premium whenever you like. Prices in euros, per month.',
   free: 'Free',
   perMonth: '/month',
   perYear: (price) => `or ${price}/year`,
   recommended: 'Recommended',
-  planCtaFree: 'Start for free',
+  planCtaFree: 'Log in',
   planCtaPaid: 'Log in and subscribe',
   note: {
     before: 'Your first subscription comes with ',
@@ -197,15 +189,7 @@ const es: LandingMessages = {
   lead: 'Canciones, radio en directo y pódcasts en un solo lugar. Gratis. Inicia sesión y dale al play.',
   ctaStart: 'Empieza gratis',
   ctaLogin: 'Iniciar sesión',
-  marquee: [
-    'Música',
-    'Radio en directo',
-    'Pódcasts',
-    'Listas de éxitos',
-    'En segundo plano',
-    'Sin conexión',
-    'Gratis',
-  ],
+  listening: { music: 'Música', radio: 'Radio en directo', podcasts: 'Pódcasts' },
   legal: {
     before: 'Al iniciar sesión aceptas los ',
     terms: 'Términos',
@@ -215,12 +199,12 @@ const es: LandingMessages = {
   },
   plansEyebrow: 'PLANES',
   plansTitle: 'Elige tu plan',
-  plansLead: 'Empieza gratis y pásate a Premium cuando quieras. Precios en euros, al mes.',
+  plansLead: 'Pásate a Premium cuando quieras. Precios en euros, al mes.',
   free: 'Gratis',
   perMonth: '/mes',
   perYear: (price) => `o ${price}/año`,
   recommended: 'Recomendado',
-  planCtaFree: 'Empieza gratis',
+  planCtaFree: 'Iniciar sesión',
   planCtaPaid: 'Inicia sesión y suscríbete',
   note: {
     before: 'Con tu primera suscripción tienes ',
@@ -262,15 +246,7 @@ const fr: LandingMessages = {
   lead: 'Titres, radio en direct et podcasts au même endroit. Gratuit. Connectez-vous et c’est parti.',
   ctaStart: 'Commencer gratuitement',
   ctaLogin: 'Se connecter',
-  marquee: [
-    'Musique',
-    'Radio en direct',
-    'Podcasts',
-    'Classements',
-    'En arrière-plan',
-    'Hors ligne',
-    'Gratuit',
-  ],
+  listening: { music: 'Musique', radio: 'Radio en direct', podcasts: 'Podcasts' },
   legal: {
     before: 'En vous connectant, vous acceptez les ',
     terms: 'Conditions d’utilisation',
@@ -280,12 +256,12 @@ const fr: LandingMessages = {
   },
   plansEyebrow: 'FORMULES',
   plansTitle: 'Choisissez votre formule',
-  plansLead: 'Commencez gratuitement, passez à Premium quand vous voulez. Prix en euros, par mois.',
+  plansLead: 'Passez à Premium quand vous voulez. Prix en euros, par mois.',
   free: 'Gratuit',
   perMonth: '/mois',
   perYear: (price) => `ou ${price}/an`,
   recommended: 'Recommandé',
-  planCtaFree: 'Commencer gratuitement',
+  planCtaFree: 'Se connecter',
   planCtaPaid: 'Se connecter et s’abonner',
   note: {
     before: 'Avec votre premier abonnement, vous avez ',
@@ -330,7 +306,7 @@ const de: LandingMessages = {
   lead: 'Songs, Live-Radio und Podcasts an einem Ort. Kostenlos. Anmelden und loslegen.',
   ctaStart: 'Kostenlos starten',
   ctaLogin: 'Anmelden',
-  marquee: ['Musik', 'Live-Radio', 'Podcasts', 'Charts', 'Im Hintergrund', 'Offline', 'Kostenlos'],
+  listening: { music: 'Musik', radio: 'Live-Radio', podcasts: 'Podcasts' },
   legal: {
     before: 'Mit der Anmeldung akzeptierst du die ',
     terms: 'Nutzungsbedingungen',
@@ -340,12 +316,12 @@ const de: LandingMessages = {
   },
   plansEyebrow: 'TARIFE',
   plansTitle: 'Wähle deinen Tarif',
-  plansLead: 'Starte kostenlos und wechsle zu Premium, wann du willst. Preise in Euro, pro Monat.',
+  plansLead: 'Wechsle zu Premium, wann du willst. Preise in Euro, pro Monat.',
   free: 'Kostenlos',
   perMonth: '/Monat',
   perYear: (price) => `oder ${price}/Jahr`,
   recommended: 'Empfohlen',
-  planCtaFree: 'Kostenlos starten',
+  planCtaFree: 'Anmelden',
   planCtaPaid: 'Anmelden und abonnieren',
   note: {
     before: 'Beim ersten Abo bekommst du ',
@@ -391,15 +367,7 @@ const pt: LandingMessages = {
   lead: 'Músicas, rádio ao vivo e podcasts em um só lugar. Grátis. Entre e comece a ouvir.',
   ctaStart: 'Comece grátis',
   ctaLogin: 'Entrar',
-  marquee: [
-    'Música',
-    'Rádio ao vivo',
-    'Podcasts',
-    'Paradas',
-    'Em segundo plano',
-    'Offline',
-    'Grátis',
-  ],
+  listening: { music: 'Música', radio: 'Rádio ao vivo', podcasts: 'Podcasts' },
   legal: {
     before: 'Ao entrar, você aceita os ',
     terms: 'Termos de uso',
@@ -409,12 +377,12 @@ const pt: LandingMessages = {
   },
   plansEyebrow: 'PLANOS',
   plansTitle: 'Escolha o seu plano',
-  plansLead: 'Comece grátis e mude para o Premium quando quiser. Preços em euros, por mês.',
+  plansLead: 'Mude para o Premium quando quiser. Preços em euros, por mês.',
   free: 'Grátis',
   perMonth: '/mês',
   perYear: (price) => `ou ${price}/ano`,
   recommended: 'Recomendado',
-  planCtaFree: 'Comece grátis',
+  planCtaFree: 'Entrar',
   planCtaPaid: 'Entre e assine',
   note: {
     before: 'Na primeira assinatura você ganha ',

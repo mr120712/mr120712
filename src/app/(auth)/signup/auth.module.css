@@ -1,8 +1,83 @@
+/* Pagine di accesso (login, registrazione, password): scheda di vetro sopra un'aurora animata
+ * nei colori di Solco. Tutte le animazioni si fermano con prefers-reduced-motion. */
+@property --auth-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
 .page {
+  position: relative;
+  isolation: isolate;
   display: grid;
   min-height: calc(100dvh - 112px);
   place-items: center;
   padding: clamp(38px, 7vw, 88px) 20px;
+  overflow: hidden;
+}
+
+/* Aurora: tre macchie di luce che si muovono lentamente dietro il vetro. */
+.page::before {
+  position: absolute;
+  z-index: -2;
+  inset: -20%;
+  background:
+    radial-gradient(
+      28% 32% at 22% 28%,
+      color-mix(in srgb, var(--primary) 46%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      24% 30% at 78% 62%,
+      color-mix(in srgb, var(--accent) 60%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      30% 26% at 62% 18%,
+      color-mix(in srgb, #ff7a3d 32%, transparent),
+      transparent 70%
+    );
+  filter: blur(40px) saturate(130%);
+  animation: auth-aurora 18s ease-in-out infinite alternate;
+  content: "";
+  pointer-events: none;
+}
+
+/* Vinile stilizzato che gira lento dietro la scheda (solo solchi, nessuna immagine). */
+.page::after {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  right: clamp(-260px, -12vw, -80px);
+  width: clamp(420px, 52vw, 760px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle,
+      color-mix(in srgb, var(--primary) 55%, transparent) 0 9%,
+      transparent 9.4%
+    ),
+    repeating-radial-gradient(
+      circle,
+      color-mix(in srgb, var(--foreground) 7%, transparent) 0 1px,
+      transparent 1px 7px
+    ),
+    conic-gradient(
+      from 0deg,
+      transparent 0deg,
+      color-mix(in srgb, var(--primary) 22%, transparent) 30deg,
+      transparent 70deg,
+      transparent 180deg,
+      color-mix(in srgb, var(--foreground) 10%, transparent) 210deg,
+      transparent 250deg
+    );
+  mask-image: radial-gradient(circle, #000 62%, transparent 71%);
+  opacity: 0.75;
+  transform: translateY(-50%);
+  animation: auth-vinyl 24s linear infinite;
+  content: "";
+  pointer-events: none;
 }
 
 .grid {
@@ -76,11 +151,229 @@
 }
 
 .card {
+  position: relative;
+  isolation: isolate;
   width: 100%;
-  border: 1px solid var(--border);
-  border-radius: calc(var(--radius) + 8px);
-  background: var(--card);
-  box-shadow: 0 18px 55px -35px var(--elevation-3);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
+  border-radius: calc(var(--radius) + 14px);
+  background:
+    linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--foreground) 9%, transparent),
+      color-mix(in srgb, var(--foreground) 2%, transparent) 45%,
+      color-mix(in srgb, var(--primary) 7%, transparent)
+    ), color-mix(in srgb, var(--card) 48%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--foreground) 16%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--foreground) 5%, transparent),
+    0 40px 90px -40px rgb(0 0 0 / 75%),
+    0 0 70px -40px var(--primary);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  animation: auth-card-in 900ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+/* Bordo di luce che gira attorno al vetro. */
+.card::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--auth-angle),
+    transparent 0deg,
+    color-mix(in srgb, var(--primary) 85%, transparent) 50deg,
+    transparent 110deg,
+    transparent 220deg,
+    color-mix(in srgb, var(--foreground) 35%, transparent) 260deg,
+    transparent 310deg
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  -webkit-mask-composite: xor;
+  animation: auth-border 7s linear infinite;
+  content: "";
+  pointer-events: none;
+}
+
+/* Riflesso che attraversa il vetro ogni tanto. */
+.card::after {
+  position: absolute;
+  z-index: 1;
+  inset: -40% -60%;
+  background: linear-gradient(
+    105deg,
+    transparent 42%,
+    color-mix(in srgb, var(--foreground) 10%, transparent) 49%,
+    transparent 56%
+  );
+  transform: translateX(-60%);
+  animation: auth-sheen 7s 1.2s ease-in-out infinite;
+  content: "";
+  pointer-events: none;
+}
+
+/* Campi di testo «di vetro» con alone al focus. */
+.card input:not([type="checkbox"]):not([type="radio"]) {
+  border-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+  background: color-mix(in srgb, var(--background) 40%, transparent);
+  transition:
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    background-color 200ms ease;
+}
+
+.card input:not([type="checkbox"]):not([type="radio"]):hover {
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+}
+
+.card input:not([type="checkbox"]):not([type="radio"]):focus-visible {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--background) 55%, transparent);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent),
+    0 8px 30px -12px var(--primary);
+}
+
+/* Pulsante principale: luce che scorre e piccolo sollevamento. */
+.card button[type="submit"] {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 12px 30px -16px var(--primary);
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    filter 180ms ease;
+}
+
+.card button[type="submit"]::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 35%) 50%, transparent 65%);
+  transform: translateX(-120%);
+  transition: transform 700ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  content: "";
+}
+
+.card button[type="submit"]:hover:not(:disabled) {
+  box-shadow: 0 18px 40px -16px var(--primary);
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+.card button[type="submit"]:hover:not(:disabled)::after {
+  transform: translateX(120%);
+}
+
+/* Entrata a cascata del testo a sinistra. */
+.story > * {
+  animation: auth-rise 900ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+.story > :nth-child(2) {
+  animation-delay: 90ms;
+}
+
+.story > :nth-child(3) {
+  animation-delay: 180ms;
+}
+
+.story > :nth-child(n + 4) {
+  animation-delay: 270ms;
+}
+
+.cardContent > * {
+  animation: auth-rise 700ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  animation-delay: 260ms;
+}
+
+@keyframes auth-aurora {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translate3d(4%, -3%, 0) rotate(8deg) scale(1.08);
+  }
+  100% {
+    transform: translate3d(-4%, 3%, 0) rotate(-6deg) scale(1.02);
+  }
+}
+
+@keyframes auth-vinyl {
+  to {
+    transform: translateY(-50%) rotate(360deg);
+  }
+}
+
+@keyframes auth-card-in {
+  from {
+    opacity: 0;
+    transform: perspective(1200px) translateY(24px) rotateX(8deg) scale(0.97);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes auth-border {
+  to {
+    --auth-angle: 360deg;
+  }
+}
+
+@keyframes auth-sheen {
+  0%,
+  70% {
+    transform: translateX(-60%);
+  }
+  100% {
+    transform: translateX(60%);
+  }
+}
+
+@keyframes auth-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page::before,
+  .page::after,
+  .card,
+  .card::before,
+  .card::after,
+  .story > *,
+  .cardContent > * {
+    animation: none;
+  }
+
+  .card button[type="submit"],
+  .card button[type="submit"]::after,
+  .card input {
+    transition: none;
+  }
+}
+
+/* Browser senza backdrop-filter: vetro più opaco, testo sempre leggibile. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .card {
+    background: color-mix(in srgb, var(--card) 92%, transparent);
+  }
 }
 
 .cardHeader {
@@ -120,6 +413,13 @@
 }
 
 @media (max-width: 760px) {
+  .page::after {
+    top: 12%;
+    right: -45%;
+    width: 120vw;
+    opacity: 0.45;
+  }
+
   .page {
     min-height: calc(100dvh - 56px);
     align-items: start;

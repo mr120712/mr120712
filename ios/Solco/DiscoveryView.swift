@@ -36,20 +36,7 @@ struct DiscoveryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("DISCOVER · SOLCO")
-                        .font(.caption.weight(.bold))
-                        .tracking(2.2)
-                        .foregroundStyle(SolcoPalette.aqua)
-                    Text("Trova il tuo prossimo ascolto.")
-                        .font(.system(.largeTitle, design: .rounded).weight(.semibold))
-                        .foregroundStyle(SolcoPalette.foreground)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("Esplora il catalogo Audius e i video musicali YouTube. L’ascolto integrale su Solco richiede diritti verificati e Solco Pro attivo.")
-                        .font(.body)
-                        .lineSpacing(4)
-                        .foregroundStyle(SolcoPalette.muted)
-                }
+                discoveryHero
 
                 searchField
                 sourceTabs
@@ -84,6 +71,41 @@ struct DiscoveryView: View {
         // the official player, whose web view is paused and emptied in `dismantleUIView`.
         .onDisappear { selectedVideoID = nil }
         .modifier(ClosesYouTubeWhenAudiusPlays(selectedVideoID: $selectedVideoID))
+    }
+
+    private var discoveryHero: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Segui il suono.")
+                .font(.system(.largeTitle, design: .serif))
+                .foregroundStyle(SolcoPalette.foreground)
+                .accessibilityAddTraits(.isHeader)
+            Text("Esplora il catalogo Audius e i video musicali YouTube. L’ascolto integrale su Solco richiede diritti verificati e Solco Pro attivo.")
+                .font(.subheadline)
+                .foregroundStyle(SolcoPalette.foreground)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, minHeight: 148, alignment: .bottomLeading)
+        .padding(20)
+        .background {
+            ZStack {
+                SolcoPalette.surface
+                GeometryReader { geometry in
+                    Image("VinylArtwork")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geometry.size.width, height: geometry.size.height, alignment: .trailing)
+                        .clipped()
+                }
+                LinearGradient(
+                    colors: [Color.black.opacity(0.94), Color.black.opacity(0.66)],
+                    startPoint: .bottomLeading,
+                    endPoint: .topTrailing
+                )
+            }
+            .accessibilityHidden(true)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(SolcoPalette.border))
     }
 
     private var searchField: some View {

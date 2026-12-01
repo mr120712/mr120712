@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,7 +12,7 @@ class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   // Versione mostrata all'utente (deve combaciare con pubspec: version).
-  static const _appVersion = '0.7.3 (12)';
+  static const _appVersion = '0.7.6 (15)';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -28,7 +28,7 @@ class SettingsScreen extends ConsumerWidget {
           SwitchListTile(
             value: settings.autoplay,
             onChanged: controller.setAutoplay,
-            activeColor: kSolcoLime,
+            activeThumbColor: kSolcoLime,
             secondary: const Icon(Icons.all_inclusive),
             title: const Text('Autoplay continuo'),
             subtitle: const Text(
@@ -43,17 +43,17 @@ class SettingsScreen extends ConsumerWidget {
             title: Text('Versione'),
             trailing: Text(_appVersion, style: TextStyle(color: Colors.white54)),
           ),
-          _LinkTile(
+          const _LinkTile(
             icon: Icons.public,
             title: 'Sito ufficiale',
             url: kSolcoBaseUrl,
           ),
-          _LinkTile(
+          const _LinkTile(
             icon: Icons.help_outline,
             title: 'Guida',
             url: '$kSolcoBaseUrl/guida',
           ),
-          _LinkTile(
+          const _LinkTile(
             icon: Icons.privacy_tip_outlined,
             title: 'Privacy',
             url: '$kSolcoBaseUrl/privacy',
@@ -81,7 +81,7 @@ class _SectionTitle extends StatelessWidget {
         child: Text(
           text.toUpperCase(),
           style: TextStyle(
-            color: Colors.white.withOpacity(0.5),
+            color: Colors.white.withValues(alpha: 0.5),
             fontWeight: FontWeight.w700,
             fontSize: 12,
             letterSpacing: 0.8,

@@ -1,10 +1,4 @@
-/* @polsia:user-owned — identità visiva Solco: VECTOR ARCADE (Tron/Rez/Tempest).
- * Nero profondo + CYAN elettrico primario, MAGENTA vettoriale come accento, gradiente
- * cyan→viola→magenta. Radius ridotto (2px) per sagoma vettoriale netta. Font Orbitron
- * (self-hosted via custom-style.css) su fallback Space Grotesk. L'aspetto "4D" è dato
- * da griglia-pavimento prospettica + glow + tilt 3D definiti in custom-style.css.
- *
- * Per riportare il look magenta-only, sostituisci --primary nel .dark con #ff2e88. */
+/* @polsia:user-owned — Solco: tonalità della carta, del vinile e della luce ambrata. */
 
 @theme inline {
   /* Text on bg-destructive (destructive Button/Badge): the framework fallback has no such role. */
@@ -16,87 +10,84 @@
 
 :root {
   color-scheme: light;
-  --background: #eef3f8;
-  --foreground: #06111c;
-  --card: #ffffff;
-  --card-foreground: #06111c;
-  --popover: #ffffff;
-  --popover-foreground: #06111c;
-  --primary: #006e8a; /* cyan scuro per contrasto AA */
-  --primary-foreground: #ffffff;
-  --secondary: #e0ebf3;
-  --secondary-foreground: #0d1c2b;
-  --muted: #e6eef5;
-  --muted-foreground: #4a5968;
-  --accent: #c32483; /* magenta vettoriale per accento */
-  --accent-foreground: #ffffff;
-  --destructive: #c81e32;
+  --background: #f7f3ed;
+  --foreground: #211a16;
+  --card: #fffcf8;
+  --card-foreground: #211a16;
+  --popover: #fffcf8;
+  --popover-foreground: #211a16;
+  --primary: #963912;
+  --primary-foreground: #fffaf5;
+  --secondary: #f0e5da;
+  --secondary-foreground: #38251d;
+  --muted: #f1e9df;
+  --muted-foreground: #65574d;
+  --accent: #efded0;
+  --accent-foreground: #55250f;
+  --destructive: #b42338;
   --destructive-foreground: #ffffff;
-  --border: #c8d6e2;
-  --input: #a9bccf;
-  --ring: #006e8a;
+  --border: #dfd2c6;
+  --input: #ac9586;
+  --ring: #963912;
   --status-positive: #15803d;
-  --status-warning: #b45309;
-  --rating: #c32483;
-  --rating-fill: #c32483;
-  --ambient-line: #7fb2c7;
-  --font-display: "Orbitron", "Space Grotesk", "Space Grotesk Fallback", Arial, sans-serif;
-  --font-body: "Space Grotesk", "Space Grotesk Fallback", Arial, sans-serif;
-  --radius: 0.125rem; /* 2px — vector sharp */
-  --grad-brand: linear-gradient(100deg, #00c2d1 0%, #7c3aed 50%, #c32483 100%);
-  --elevation-1: rgb(0 20 40 / 8%);
-  --elevation-2: rgb(0 20 40 / 12%);
-  --elevation-3: rgb(0 20 40 / 17%);
-  --shadow-brand-color: rgb(0 110 138 / 20%);
-  --neon-cyan: #00e3ff;
-  --neon-magenta: #ff2d9f;
-  --neon-violet: #a855f7;
-  --arcade-grid: rgb(0 227 255 / 10%);
-  --arcade-glow: rgb(0 227 255 / 30%);
+  --status-warning: #92510e;
+  --rating: #963912;
+  --rating-fill: #963912;
+  --ambient-line: #bc9980;
+  --font-display: "Space Grotesk", "Space Grotesk Fallback", Arial, sans-serif;
+  --font-body: "Inter", Arial, sans-serif;
+  --radius: 0.625rem;
+  --grad-brand: linear-gradient(100deg, #963912, #c76d3c);
+  --elevation-1: rgb(34 22 16 / 8%);
+  --elevation-2: rgb(34 22 16 / 12%);
+  --elevation-3: rgb(34 22 16 / 17%);
+  --shadow-brand-color: rgb(150 57 18 / 16%);
+  --neon-cyan: #963912;
+  --neon-magenta: #a65a40;
+  --neon-violet: #744639;
+  --arcade-grid: rgb(150 57 18 / 8%);
+  --arcade-glow: rgb(150 57 18 / 14%);
 }
 
 .dark {
   color-scheme: dark;
-  /* Vector Arcade — nero prossimo al puro con sfumatura blu profondo, cyan elettrico
-   * primario, magenta vettoriale come accento. Il look "4D" nasce dai livelli in
-   * custom-style.css (grid floor prospettico + glow), non da texture CRT. */
-  --background: #04070e;
-  --foreground: #e8f7ff;
-  --card: #0a1120;
-  --card-foreground: #e8f7ff;
-  --popover: #0c1526;
-  --popover-foreground: #e8f7ff;
-  --primary: #00f0ff; /* CYAN elettrico */
-  --primary-foreground: #03070d;
-  --secondary: #12203a;
-  --secondary-foreground: #d8ecff;
-  --muted: #0d1628;
-  --muted-foreground: #8fa8c4;
-  --accent: #ff2d9f; /* MAGENTA vettoriale */
-  --accent-foreground: #0a0510;
-  --destructive: #ff4466;
-  --destructive-foreground: #130308;
-  --border: #1a3b5a; /* bordo "trace" cyan scuro */
-  --input: #22456a;
-  --ring: #00f0ff;
-  --status-positive: #34d399;
-  --status-warning: #fbbf24;
-  --rating: #ff2d9f;
-  --rating-fill: #ff2d9f;
-  --ambient-line: #2a5a82;
-  --grad-brand: linear-gradient(100deg, #00f0ff 0%, #a855f7 50%, #ff2d9f 100%);
-  --elevation-1: rgb(0 240 255 / 6%);
-  --elevation-2: rgb(0 240 255 / 10%);
-  --elevation-3: rgb(0 240 255 / 15%);
-  --shadow-brand-color: rgb(0 240 255 / 32%);
-  --neon-cyan: #00f0ff;
-  --neon-magenta: #ff2d9f;
-  --neon-violet: #c084fc;
-  --arcade-grid: rgb(0 240 255 / 15%);
-  --arcade-glow: rgb(0 240 255 / 45%);
+  --background: #161310;
+  --foreground: #f8ede3;
+  --card: #201b17;
+  --card-foreground: #f8ede3;
+  --popover: #261e19;
+  --popover-foreground: #f8ede3;
+  --primary: #ffab75;
+  --primary-foreground: #2d1509;
+  --secondary: #33251c;
+  --secondary-foreground: #f5e1d2;
+  --muted: #2b221b;
+  --muted-foreground: #c6b2a2;
+  --accent: #3d2a20;
+  --accent-foreground: #ffbd90;
+  --destructive: #ff7584;
+  --destructive-foreground: #310910;
+  --border: #46392f;
+  --input: #705a4c;
+  --ring: #ffab75;
+  --status-positive: #63d5a8;
+  --status-warning: #f8c269;
+  --rating: #ffab75;
+  --rating-fill: #ffab75;
+  --ambient-line: #80593f;
+  --grad-brand: linear-gradient(100deg, #ffab75, #f3c184);
+  --elevation-1: rgb(0 0 0 / 18%);
+  --elevation-2: rgb(0 0 0 / 24%);
+  --elevation-3: rgb(0 0 0 / 32%);
+  --shadow-brand-color: rgb(255 171 117 / 14%);
+  --neon-cyan: #ffab75;
+  --neon-magenta: #ed916b;
+  --neon-violet: #daa981;
+  --arcade-grid: rgb(255 171 117 / 9%);
+  --arcade-glow: rgb(255 171 117 / 15%);
 }
 
-/* ---------- Temi Pro preservati: solo accento cambia, identità vector-arcade intatta ---------- */
+/* ---------- Temi Pro ---------- */
 
 :root[data-solco-pro-theme="blue-hour"] {
   color-scheme: light;

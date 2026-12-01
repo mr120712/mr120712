@@ -133,6 +133,7 @@ export const SOLCO_PATHS: readonly string[] = [
   '/terms',
   // API, framework e file generati
   '/health',
+  '/api/solco-ai/analyze',
   '/api/status',
   '/api/uam/verify',
   '/api/telegram/webhook',
@@ -166,6 +167,8 @@ export const SOLCO_PATHS: readonly string[] = [
   '/.well-known/security.txt',
   '/.well-known/tdmrep.json',
   '/.well-known/apple-app-site-association',
+  '/ascolta/radio',
+  '/compare',
 ];
 
 export const MAX_RULES = 10;

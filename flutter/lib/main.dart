@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
@@ -27,7 +27,7 @@ class SolcoApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Solco',
+      title: 'Solco Music',
       debugShowCheckedModeBanner: false,
       theme: solcoTheme(),
       home: const _AuthGate(),
@@ -61,7 +61,7 @@ class _MainShellState extends State<_MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = const [HomeScreen(), SearchScreen(), LibraryScreen(), ProfileScreen()];
+    const pages = [HomeScreen(), SearchScreen(), LibraryScreen(), ProfileScreen()];
     return Scaffold(
       appBar: AppBar(title: Text(_titles[_index])),
       body: SafeArea(child: pages[_index]),

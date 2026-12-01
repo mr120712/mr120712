@@ -3,18 +3,18 @@
 .mini,
 .full {
   color-scheme: dark;
-  --background: #000000;
-  --foreground: #fafafa;
-  --card: #141414;
-  --card-foreground: #fafafa;
-  --primary: #ffffff;
-  --primary-foreground: #000000;
-  --secondary: #222222;
-  --muted: #1c1c1c;
-  --muted-foreground: #a3a3a3;
-  --border: #2e2e2e;
-  --ring: #ffffff;
-  --destructive: #b1b1b1;
+  --background: #161310;
+  --foreground: #f8ede3;
+  --card: #201b17;
+  --card-foreground: #f8ede3;
+  --primary: #ffab75;
+  --primary-foreground: #2d1509;
+  --secondary: #33251c;
+  --muted: #2b221b;
+  --muted-foreground: #c6b2a2;
+  --border: #46392f;
+  --ring: #ffab75;
+  --destructive: #ff9b9f;
   --radius: 0.75rem;
   color: var(--foreground);
 }
@@ -34,9 +34,9 @@
   margin-inline: auto;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: calc(var(--radius) + 2px);
+  border-radius: 20px;
   background: var(--card);
-  box-shadow: 0 14px 40px rgb(0 0 0 / 45%);
+  box-shadow: 0 10px 32px rgb(0 0 0 / 35%);
 }
 
 @media (min-width: 768px) {
@@ -51,7 +51,7 @@
   grid-template-columns: 44px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
-  padding: 10px;
+  padding: 10px 8px 10px 10px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -133,6 +133,19 @@
   height: 40px;
 }
 
+.miniControl {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.miniExpand:hover,
+.miniSkip:not(:disabled):hover,
+.iconButton:hover,
+.skip:not(:disabled):hover,
+.toggle:not(:disabled):hover {
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+
 .miniControl svg,
 .miniSkip svg {
   width: 22px;
@@ -195,8 +208,8 @@
   margin-right: 6px;
   padding: 1px 6px;
   border-radius: 4px;
-  background: #ffffff;
-  color: #000000;
+  background: #ff9b9f;
+  color: #310910;
   font-size: 10px;
   font-style: normal;
   font-weight: 750;
@@ -210,12 +223,7 @@
   inset: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background:
-    radial-gradient(
-      circle at 50% -10%,
-      color-mix(in srgb, var(--primary) 22%, transparent),
-      transparent 60%
-    ), var(--background);
+  background: var(--background);
   padding: env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom));
 }
 
@@ -255,27 +263,57 @@
   letter-spacing: 0.12em;
   text-align: center;
   text-overflow: ellipsis;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
 .fullBody {
   display: grid;
-  gap: 22px;
+  gap: 18px;
   width: min(560px, calc(100% - 32px));
   margin: 0 auto;
 }
 
+.fullMain,
+.listeningPanel {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
 .fullArt {
   display: grid;
-  width: min(100%, 420px);
+  width: min(100%, 420px, max(180px, 40dvh));
   aspect-ratio: 1;
-  margin: 8px auto 0;
+  margin-inline: auto;
   place-items: center;
   overflow: hidden;
-  border-radius: 14px;
-  background: var(--secondary);
-  box-shadow: 0 24px 60px rgb(0 0 0 / 45%);
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 20px;
+  background:
+    repeating-radial-gradient(circle, transparent 0 5px, rgb(255 171 117 / 8%) 6px 7px),
+    var(--secondary);
+  box-shadow: 0 20px 48px rgb(0 0 0 / 34%);
   color: var(--primary);
+}
+
+@media (min-width: 900px) {
+  .full:not(.fullVideo) .fullBody,
+  .full:not(.fullVideo) .fullHeader {
+    width: min(1020px, calc(100% - 64px));
+  }
+
+  .full:not(.fullVideo) .fullMain {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    align-items: center;
+    gap: clamp(28px, 5vw, 70px);
+    padding: clamp(16px, 5vh, 64px) 0 20px;
+  }
+
+  .fullArt {
+    width: 100%;
+    max-width: 440px;
+  }
 }
 
 .fullArt img {
@@ -365,18 +403,27 @@
   gap: 6px;
 }
 
-.trackCopy > strong {
-  font-family: var(--font-display), sans-serif;
-  font-size: 24px;
-  font-weight: 650;
+.trackCopy > h2 {
+  margin: 0;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: clamp(2rem, 5vw, 3.75rem);
+  font-weight: 400;
   letter-spacing: -0.02em;
-  line-height: 1.2;
+  line-height: 1;
   overflow-wrap: anywhere;
 }
 
 .trackMeta {
   color: var(--muted-foreground);
   font-size: 15px;
+}
+
+.options {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
 }
 
 .links {
@@ -430,13 +477,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 8px 0;
+  padding: 4px 0 0;
 }
 
 .speed {
   display: grid;
   gap: 8px;
-  padding: 4px 8px 0;
+  padding: 4px 0 0;
 }
 
 .speedLabel {
@@ -502,8 +549,8 @@
 }
 
 .skip {
-  width: 52px;
-  height: 52px;
+  width: clamp(42px, 12vw, 52px);
+  aspect-ratio: 1;
 }
 
 .skip svg {
@@ -512,8 +559,8 @@
 }
 
 .control {
-  width: 68px;
-  height: 68px;
+  width: clamp(54px, 17vw, 68px);
+  aspect-ratio: 1;
   background: var(--primary);
   color: var(--primary-foreground);
 }
@@ -535,6 +582,7 @@
 }
 
 .toggle[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
   color: var(--primary);
 }
 
@@ -588,14 +636,18 @@
 
 /* ---------- Queue ---------- */
 .queue {
-  border-top: 1px solid var(--border);
-  padding-top: 14px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 4px 12px 10px;
+  background: var(--card);
 }
 
 .queue summary {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
   font-size: 14px;
   font-weight: 650;
   cursor: pointer;
@@ -610,7 +662,7 @@
 .queue ol {
   display: grid;
   gap: 4px;
-  margin: 12px 0 0;
+  margin: 2px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -620,6 +672,13 @@
   grid-template-columns: 36px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
+  padding: 4px 8px;
+  border-radius: 9px;
+}
+
+.queueItem:hover,
+.queueItem:has([aria-current="true"]) {
+  background: var(--secondary);
 }
 
 .queueArtwork {
@@ -1024,176 +1083,12 @@
   }
 }
 
-/* Play/pausa: pressione morbida ovunque; anello pulsante attorno al tasto grande in riproduzione. */
-.control,
-.miniControl {
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.25s ease;
-}
-
-.control:active,
-.miniControl:active {
-  transform: scale(0.92);
-}
-
-.full[data-status="playing"] .control {
-  animation: controlPulse 2.4s ease-out infinite;
-}
-
-@keyframes controlPulse {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 32%, transparent);
-  }
-  70%,
-  100% {
-    box-shadow: 0 0 0 11px color-mix(in srgb, var(--primary) 0%, transparent);
-  }
-}
-
-/* Copertina a schermo intero: "respiro" lento + alone più ampio in riproduzione. */
-.full[data-status="playing"] .fullArt {
-  animation: artBreathe 6s ease-in-out infinite;
-}
-
-@keyframes artBreathe {
-  0%,
-  100% {
-    transform: scale(1);
-    box-shadow: 0 24px 60px rgb(0 0 0 / 45%);
-  }
-  50% {
-    transform: scale(1.012);
-    box-shadow: 0 30px 72px rgb(0 0 0 / 55%);
-  }
-}
-
-/* Barra di avanzamento del mini player: riflesso che scorre durante la riproduzione. */
-.miniProgress > span {
-  position: relative;
-  overflow: hidden;
-}
-
-.mini[data-status="playing"] .miniProgress > span::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, #fff 55%, transparent),
-    transparent
-  );
-  transform: translateX(-100%);
-  animation: progressSheen 2.2s ease-in-out infinite;
-}
-
-@keyframes progressSheen {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(320%);
-  }
-}
-
-/* ============ Fulmini: lampi soffusi quando un brano è in riproduzione (tutti gli utenti) ======
-   Dietro ai contenuti (z-index: -1, il contenitore ha overflow: hidden), con colore del brand e
-   bagliore. L'animazione è un lampo lento e doppio — MAI uno stroboscopio: picco di opacità
-   moderato, finestre brevi e sfalsate, così la frequenza complessiva resta ben sotto la soglia di
-   sicurezza. Spenti del tutto con prefers-reduced-motion. */
-.lightning {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.4s ease;
-}
-
-.mini[data-status="playing"] .lightning,
-.full[data-status="playing"] .lightning {
-  opacity: 1;
-}
-
-.lightning i {
-  position: absolute;
-  top: -12%;
-  width: 46px;
-  height: 124%;
-  opacity: 0;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--primary) 0%, transparent),
-    color-mix(in srgb, var(--primary) 85%, #fff),
-    #ffffff,
-    color-mix(in srgb, var(--primary) 0%, transparent)
-  );
-  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--primary) 80%, transparent));
-  clip-path: polygon(52% 0, 30% 42%, 48% 42%, 24% 100%, 70% 36%, 50% 36%, 66% 0);
-}
-
-/* Posizione + animazione dei fulmini solo in riproduzione (da fermi .lightning è invisibile). */
-.mini[data-status="playing"] .lightning i,
-.full[data-status="playing"] .lightning i {
-  left: 12%;
-  animation: boltStrike 4.2s ease-in-out infinite;
-}
-
-.mini[data-status="playing"] .lightning i:nth-child(2),
-.full[data-status="playing"] .lightning i:nth-child(2) {
-  left: 48%;
-  transform: scale(0.82) rotate(4deg);
-  animation-duration: 5.1s;
-  animation-delay: 1.5s;
-}
-
-.mini[data-status="playing"] .lightning i:nth-child(3),
-.full[data-status="playing"] .lightning i:nth-child(3) {
-  left: 78%;
-  transform: scaleX(-1) scale(0.9);
-  animation-duration: 4.7s;
-  animation-delay: 3s;
-}
-
-@keyframes boltStrike {
-  0%,
-  44% {
-    opacity: 0;
-  }
-  48% {
-    opacity: 0.5;
-  }
-  52% {
-    opacity: 0.12;
-  }
-  56% {
-    opacity: 0.34;
-  }
-  62%,
-  100% {
-    opacity: 0;
-  }
-}
-
-/* Rispetta la preferenza di movimento ridotto: niente animazioni, solo stati statici. */
+/* Rispetta la preferenza di movimento ridotto. */
 @media (prefers-reduced-motion: reduce) {
   .mini,
   .full:not([hidden]),
   .mini[data-status="playing"] .eq i,
-  .full[data-status="playing"] .control,
-  .full[data-status="playing"] .fullArt,
-  .mini[data-status="playing"] .miniProgress > span::after,
-  .mini[data-status="playing"] .lightning i,
-  .full[data-status="playing"] .lightning i,
   .spin {
     animation: none;
-  }
-
-  /* Niente lampeggio: i fulmini restano invisibili con movimento ridotto. */
-  .lightning {
-    display: none;
   }
 }

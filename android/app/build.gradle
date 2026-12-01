@@ -24,8 +24,8 @@ def twaManifest = [
     applicationId: 'online.solcomusic.solco', // Package su Play (dal 16 nov 2026: app.solcomusic.solco era già in uso).
     hostName: 'www.solcomusic.online', // The domain being opened in the TWA.
     launchUrl: '/', // The start path for the TWA. Must be relative to the domain.
-    name: 'Solco', // The application name.
-    launcherName: 'Solco', // The name shown on the Android Launcher.
+    name: 'Solco Music', // The application name.
+    launcherName: 'Solco Music', // The name shown on the Android Launcher.
     themeColor: '#000000', // The color used for the status bar.
     themeColorDark: '#000000', // The color used for the dark status bar.
     navigationColor: '#000000', // The color used for the navigation bar.
