@@ -20,11 +20,12 @@
 // route alla fine (deleteAudioComStagingBlob), comunque vada.
 import 'server-only';
 import { isIP } from 'node:net';
-import { BlobNotFoundError, del, head } from '@vercel/blob';
+import { BlobNotFoundError } from '@vercel/blob';
 import { z } from 'zod';
 import {
   AUDIOCOM_UPLOAD_MAX_BYTES,
   AUDIOCOM_UPLOAD_MESSAGES,
+  AUDIOCOM_UPLOAD_STAGING_PREFIX,
   type AudioComUploadInput,
   type AudioComUploadResponse,
   AudioComUploadResponseSchema,
@@ -47,6 +48,14 @@ import {
   audioComPageUrl,
   normalizeAudioComLicense,
 } from '@/lib/music/audiocom-license';
+import {
+  del,
+  gcsKeyFromUrl,
+  head,
+  isGcsUrl,
+  signedReadUrl,
+  usingGcs,
+} from '@/lib/storage/blob-api.server';
 
 export const AUDIOCOM_AUDIO_CREATE_URL = `${AUDIOCOM_API_ORIGIN}/v1/audio/create`;
 export const AUDIOCOM_AUDIO_DELETE_URL = `${AUDIOCOM_API_ORIGIN}/v1/audio/delete`;
@@ -79,7 +88,7 @@ export function audioComStagingStoreHost(
 
 /** Il caricamento è possibile solo con lo store Vercel Blob configurato. */
 export function isAudioComUploadConfigured(): boolean {
-  return audioComStagingStoreHost() !== null;
+  return usingGcs() || audioComStagingStoreHost() !== null;
 }
 
 /** URL di staging valido E sull'host dello store di Solco, oppure null. */
@@ -88,7 +97,13 @@ export function stagedAudioComBlobUrl(
   storeHost: string | null = audioComStagingStoreHost(),
 ): URL | null {
   const url = parseAudioComStagingUrl(raw);
-  if (!url || !storeHost || url.hostname !== storeHost) return null;
+  if (!url) return null;
+  // Bucket GCS: solo il NOSTRO bucket, sotto il prefisso di staging.
+  if (isGcsUrl(url.toString())) {
+    const key = gcsKeyFromUrl(url.toString());
+    return key?.startsWith(AUDIOCOM_UPLOAD_STAGING_PREFIX) ? url : null;
+  }
+  if (!storeHost || url.hostname !== storeHost) return null;
   return url;
 }
 
@@ -141,7 +156,11 @@ function looksLikeAudio(contentType: string): boolean {
 async function downloadStaged(url: URL, size: number, timeoutMs: number): Promise<Downloaded> {
   let response: Response;
   try {
-    response = await fetch(url.toString(), {
+    // Bucket GCS privato: lettura con un URL firmato di pochi minuti.
+    const target = isGcsUrl(url.toString())
+      ? await signedReadUrl(url.toString(), { expiresInSeconds: 600 })
+      : url.toString();
+    response = await fetch(target, {
       headers: { 'accept-encoding': 'identity' },
       redirect: 'error',
       cache: 'no-store',

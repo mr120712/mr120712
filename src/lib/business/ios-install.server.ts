@@ -5,7 +5,6 @@
 // col token (GET /api/ios/manifest, /api/ios/ipa); per l'amministratore: attivazione dopo ispezione
 // dell'IPA (identificativo, versione e firma giusti) e rimozione.
 import 'server-only';
-import { del, get, list, put } from '@vercel/blob';
 import { signIosInstallToken } from '@/lib/business/ios-install-token.server';
 import { inspectIpa } from '@/lib/business/ipa-archive';
 import {
@@ -28,6 +27,7 @@ import {
   itmsServicesUrl,
 } from '@/lib/ios-app';
 import { siteUrl } from '@/lib/site';
+import { del, gcsKeyFromUrl, get, isGcsUrl, list, put } from '@/lib/storage/blob-api.server';
 
 const UPSTREAM_TIMEOUT_MS = 20_000;
 const INSPECT_TIMEOUT_MS = 90_000;
@@ -57,12 +57,20 @@ export function isIosIpaBlobUrl(value: string): boolean {
   } catch {
     return false;
   }
-  if (url.protocol !== 'https:' || !url.hostname.endsWith('.blob.vercel-storage.com')) return false;
   let pathname: string;
-  try {
-    pathname = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
-  } catch {
-    return false;
+  if (isGcsUrl(value)) {
+    // Bucket GCS di Solco (bucket esatto): la chiave dopo /<bucket>/.
+    const key = gcsKeyFromUrl(value);
+    if (!key) return false;
+    pathname = key;
+  } else {
+    if (url.protocol !== 'https:' || !url.hostname.endsWith('.blob.vercel-storage.com'))
+      return false;
+    try {
+      pathname = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
+    } catch {
+      return false;
+    }
   }
   return isIosIpaPathname(pathname) && pathname.startsWith(IOS_IPA_BLOB_PREFIX);
 }
@@ -297,7 +305,9 @@ export async function activateIosIpa(input: {
     await deleteQuietly([input.blobUrl], token);
     return { ok: false, status: 400, error: inspection.error, message: inspection.message };
   }
-  const pathname = decodeURIComponent(new URL(input.blobUrl).pathname.replace(/^\/+/, ''));
+  const pathname =
+    gcsKeyFromUrl(input.blobUrl) ??
+    decodeURIComponent(new URL(input.blobUrl).pathname.replace(/^\/+/, ''));
   const record: IosIpaRecord = {
     version: inspection.version,
     bundleId: inspection.bundleId,

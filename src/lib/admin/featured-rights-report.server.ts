@@ -21,7 +21,7 @@
 // dimensione sono accettati (`transcription`); gli altri brani non hanno il campo. Il permesso
 // vero lo ricontrolla la route della trascrizione a ogni richiesta.
 import 'server-only';
-import { BlobNotFoundError, head } from '@vercel/blob';
+import { BlobNotFoundError } from '@vercel/blob';
 import {
   type AdminFeaturedRights,
   FEATURED_RIGHTS_MAX_PROBLEMS,
@@ -60,6 +60,7 @@ import {
   isTranscriptionConfigured,
 } from '@/lib/music/transcription-provider.server';
 import { whisperExtension } from '@/lib/music/whisper.server';
+import { head } from '@/lib/storage/blob-api.server';
 
 /** Un elenco completo dello store resta valido ~1 minuto; uno parziale ~15 secondi. */
 const LISTING_TTL_MS = 60_000;

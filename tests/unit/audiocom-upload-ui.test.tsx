@@ -17,6 +17,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/api-client', () => ({ apiFetch: mocks.apiFetch }));
 vi.mock('@vercel/blob/client', () => ({ upload: mocks.upload }));
+// Server su Vercel Blob: il caricamento diretto ripiega sul client di @vercel/blob.
+vi.mock('@/lib/storage/direct-upload.client', () => ({
+  directUpload: (options: { blobFallback: () => Promise<unknown> }) => options.blobFallback(),
+}));
 vi.mock('sonner', () => ({ toast: { success: mocks.toastSuccess, error: mocks.toastError } }));
 
 import { AudioComAdmin } from '@/components/custom/music/audiocom-admin';

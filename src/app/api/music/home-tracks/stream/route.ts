@@ -18,7 +18,6 @@
 // blob pubblico si legge dal suo URL del CDN, trovato nell'elenco condiviso dello store (nessuna
 // list() in più), e si ritrasmette allo stesso modo. Risposte mai in cache condivisa.
 import 'server-only';
-import { get } from '@vercel/blob';
 import { NextResponse } from 'next/server';
 import type { PlayDecision } from '@/lib/business/play-quota';
 import { playDeniedResponse } from '@/lib/business/play-quota.server';
@@ -39,6 +38,7 @@ import {
 } from '@/lib/music/stream-play.server';
 import { getSessionUser } from '@/lib/require-auth';
 import { describeSiteHeaders, ownSiteOrigins } from '@/lib/security/own-site-request';
+import { get } from '@/lib/storage/blob-api.server';
 
 export const dynamic = 'force-dynamic';
 

@@ -117,6 +117,12 @@ export function parseAudioComStagingUrl(raw: unknown): URL | null {
   }
   if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
   if (url.search || url.hash || raw.includes('#') || raw.includes('?')) return null;
+  // Bucket GCS (privato): https://storage.googleapis.com/<bucket>/audiocom-staging/… — il server
+  // controlla poi che il bucket sia esattamente quello di Solco.
+  if (url.hostname === 'storage.googleapis.com') {
+    const match = /^\/[a-z0-9][a-z0-9._-]{1,220}(\/.*)$/.exec(url.pathname);
+    return match?.[1] && STAGED_URL_PATH.test(match[1]) ? url : null;
+  }
   if (!url.hostname.endsWith(BLOB_PUBLIC_HOST_SUFFIX)) return null;
   return STAGED_URL_PATH.test(url.pathname) ? url : null;
 }

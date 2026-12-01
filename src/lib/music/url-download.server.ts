@@ -17,6 +17,7 @@ import {
   fetchBoundedAudio,
   resolveAudiusDownload,
 } from '@/lib/music/offline-download.server';
+import { isGcsUrl, signedReadUrl } from '@/lib/storage/blob-api.server';
 
 /** Suffisso degli host pubblici di Vercel Blob (CDN). Il match vero resta la riga di proprietà a DB. */
 const BLOB_HOST_SUFFIX = '.blob.vercel-storage.com';
@@ -139,7 +140,19 @@ async function downloadOwnUpload(url: URL, userId: string): Promise<UrlDownloadR
     select: { blobUrl: true, blobPathname: true, title: true, mimeType: true },
   });
   if (!upload) return REJECTED;
-  const audio = await fetchBoundedAudio(upload.blobUrl);
+  // Bucket GCS privato: si legge con un URL firmato di pochi minuti (host Google fisso).
+  const source = isGcsUrl(upload.blobUrl)
+    ? await signedReadUrl(upload.blobUrl, { expiresInSeconds: 600 }).catch(() => null)
+    : upload.blobUrl;
+  if (!source) {
+    return {
+      ok: false,
+      status: 502,
+      error: 'download_unavailable',
+      message: 'Non è stato possibile scaricare il file. Riprova più tardi.',
+    };
+  }
+  const audio = await fetchBoundedAudio(source);
   if (!audio.ok) return mapBoundedError(audio.reason);
   return {
     ok: true,
@@ -238,7 +251,8 @@ export async function downloadFromUrl(rawUrl: string, userId: string): Promise<U
     };
   }
   const host = url.hostname.toLowerCase();
-  if (host.endsWith(BLOB_HOST_SUFFIX)) return downloadOwnUpload(url, userId);
+  if (host.endsWith(BLOB_HOST_SUFFIX) || isGcsUrl(url.toString()))
+    return downloadOwnUpload(url, userId);
   if (isAudiusHost(host)) return downloadAudiusByUrl(url);
   return REJECTED;
 }

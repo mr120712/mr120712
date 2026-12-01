@@ -43,10 +43,7 @@ import {
   BlobError,
   BlobNotFoundError,
   BlobPreconditionFailedError,
-  get,
   type HeadBlobResult,
-  head,
-  put,
 } from '@vercel/blob';
 import {
   consumeRateLimit,
@@ -111,6 +108,7 @@ import {
   type WhisperWord,
   whisperExtension,
 } from '@/lib/music/whisper.server';
+import { get, head, put } from '@/lib/storage/blob-api.server';
 
 /** Tempo massimo per chiedere allo store un singolo file (head). */
 const HEAD_DEADLINE_MS = 5000;

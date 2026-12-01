@@ -50,6 +50,18 @@ export const env = createEnv({
     // Vercel Blob: storage pubblico per i brani caricati dagli utenti (libreria pubblica).
     // Opzionale: senza, la funzione di caricamento è disattivata (mostra "non configurato").
     BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
+    // Google Cloud Storage al posto di Vercel Blob (src/lib/storage/). Accesso senza chiavi: token
+    // OIDC di Vercel → Workload Identity (GCP_WIF_*) → service account con accesso al solo bucket.
+    // STORAGE_DRIVER=gcs attiva GCS; assente o "blob" = Vercel Blob come prima.
+    STORAGE_DRIVER: z.enum(['blob', 'gcs']).optional(),
+    GCS_BUCKET: z.string().min(3).max(222).optional(),
+    GCP_PROJECT_NUMBER: z
+      .string()
+      .regex(/^\d{6,20}$/)
+      .optional(),
+    GCP_WIF_POOL: z.string().min(4).max(32).optional(),
+    GCP_WIF_PROVIDER: z.string().min(4).max(32).optional(),
+    GCP_SERVICE_ACCOUNT: z.string().email().optional(),
     // Bot Telegram per i codici di invito (collega l'account e consegna il codice referral).
     // Opzionali: senza, il bot è disattivato (il pulsante "Ricevi su Telegram" non compare e il
     // webhook non risponde). TELEGRAM_BOT_TOKEN è il token di BotFather; TELEGRAM_WEBHOOK_SECRET è
@@ -121,6 +133,12 @@ export const env = createEnv({
     POLSIA_R2_BASE_URL: process.env.POLSIA_R2_BASE_URL,
     // @polsia:contrib file-upload end
     BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN,
+    STORAGE_DRIVER: process.env.STORAGE_DRIVER,
+    GCS_BUCKET: process.env.GCS_BUCKET,
+    GCP_PROJECT_NUMBER: process.env.GCP_PROJECT_NUMBER,
+    GCP_WIF_POOL: process.env.GCP_WIF_POOL,
+    GCP_WIF_PROVIDER: process.env.GCP_WIF_PROVIDER,
+    GCP_SERVICE_ACCOUNT: process.env.GCP_SERVICE_ACCOUNT,
     TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
     TELEGRAM_WEBHOOK_SECRET: process.env.TELEGRAM_WEBHOOK_SECRET,
     TELEGRAM_CHANNEL_CHAT_ID: process.env.TELEGRAM_CHANNEL_CHAT_ID,

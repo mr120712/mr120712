@@ -22,6 +22,7 @@ import {
   IOS_IPA_MAX_BYTES,
   iosIpaPathname,
 } from '@/lib/ios-app';
+import { directUpload } from '@/lib/storage/direct-upload.client';
 
 /** Oltre questa dimensione il caricamento va a blocchi (più robusto su reti lente). */
 const MULTIPART_FROM_BYTES = 8 * 1024 * 1024;
@@ -94,12 +95,21 @@ export function IosAppPanel() {
     setPhase('uploading');
     setProgress(0);
     try {
-      const staged = await upload(iosIpaPathname(status?.expectedVersion ?? 'app'), file, {
-        access: 'private',
-        handleUploadUrl: IOS_ADMIN_BLOB_ENDPOINT,
+      const pathname = iosIpaPathname(status?.expectedVersion ?? 'app');
+      const staged = await directUpload({
+        tokenUrl: IOS_ADMIN_BLOB_ENDPOINT,
+        pathname,
+        file,
         contentType: 'application/octet-stream',
-        multipart: file.size > MULTIPART_FROM_BYTES,
-        onUploadProgress: ({ percentage }) => setProgress(Math.round(percentage)),
+        onProgress: setProgress,
+        blobFallback: () =>
+          upload(pathname, file, {
+            access: 'private',
+            handleUploadUrl: IOS_ADMIN_BLOB_ENDPOINT,
+            contentType: 'application/octet-stream',
+            multipart: file.size > MULTIPART_FROM_BYTES,
+            onUploadProgress: ({ percentage }) => setProgress(Math.round(percentage)),
+          }),
       });
       setPhase('checking');
       const result = await apiFetch(IOS_ADMIN_ENDPOINT, {

@@ -598,6 +598,9 @@ export function trackStreamPath(track: MusicPlayerTrack) {
     // diretto; brano in evidenza PRIVATO → percorso same-origin del proxy che lo serve dal server.
     if (/^https:\/\//.test(stream)) return stream;
     if (stream.startsWith('/api/music/home-tracks/stream?p=')) return stream;
+    // Brano della libreria pubblica salvato sul bucket privato GCS: route del sito che risponde
+    // con un redirect a un URL firmato a scadenza (stabile in una coda salvata).
+    if (/^\/api\/music\/public-uploads\/[a-z0-9]{20,40}\/stream$/.test(stream)) return stream;
     return null;
   }
   const match = /^audius:([A-Za-z0-9_-]{1,128})$/.exec(track.qualifiedId);

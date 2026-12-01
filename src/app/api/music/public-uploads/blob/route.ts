@@ -16,6 +16,11 @@ import {
 import { publicUploadsDisabledResponse } from '@/lib/music/public-uploads-gate.server';
 import { requireAuth } from '@/lib/require-auth';
 import { sameOrigin } from '@/lib/same-origin';
+import {
+  DirectUploadRejected,
+  isDirectUploadRequest,
+  signDirectUpload,
+} from '@/lib/storage/direct-upload.server';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,7 +60,8 @@ export async function POST(request: Request): Promise<Response> {
   // cookie) e viene verificata dalla firma dentro handleUpload: NON applicarle quei controlli,
   // altrimenti il caricamento non si conclude.
   let userId = '';
-  if ((body as { type?: string } | null)?.type === 'blob.generate-client-token') {
+  const direct = isDirectUploadRequest(body);
+  if (direct || (body as { type?: string } | null)?.type === 'blob.generate-client-token') {
     if (!sameOrigin(request)) {
       return NextResponse.json({ error: 'forbidden_origin' }, { status: 403 });
     }
@@ -74,6 +80,26 @@ export async function POST(request: Request): Promise<Response> {
         { error: 'limit_reached', message: 'Hai raggiunto il numero massimo di brani pubblici.' },
         { status: 409 },
       );
+    }
+  }
+
+  // Bucket GCS: URL firmato per il PUT diretto (stessi controlli già fatti sopra).
+  if (direct) {
+    try {
+      return NextResponse.json(
+        await signDirectUpload(body, {
+          allowed: ALLOWED_CONTENT_TYPES,
+          maxBytes: MAX_PUBLIC_UPLOAD_BYTES,
+          validPathname: (pathname) =>
+            pathname.startsWith(PUBLIC_UPLOAD_PREFIX) &&
+            !pathname.slice(PUBLIC_UPLOAD_PREFIX.length).includes('/'),
+        }),
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
+    } catch (error) {
+      const message =
+        error instanceof DirectUploadRejected ? error.message : 'Caricamento non disponibile.';
+      return NextResponse.json({ error: 'upload_rejected', message }, { status: 400 });
     }
   }
 

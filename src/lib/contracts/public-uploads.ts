@@ -11,7 +11,11 @@ export const audioMimeType = z
   .toLowerCase()
   .regex(/^audio\/[a-z0-9][a-z0-9.+-]{0,40}$/, 'Tipo audio non valido.');
 
-/** URL pubblico di un oggetto su Vercel Blob. Solo https e host *.blob.vercel-storage.com. */
+/**
+ * URL di un oggetto dello storage di Solco: Vercel Blob (https, host *.blob.vercel-storage.com)
+ * oppure il bucket Google Cloud Storage (https://storage.googleapis.com/<bucket>/…, privato: è
+ * un'identità, non un link leggibile). Il server ricontrolla il bucket esatto (isOwnStorageUrl).
+ */
 export const blobPublicUrl = z
   .string()
   .url()
@@ -19,13 +23,30 @@ export const blobPublicUrl = z
     (value) => {
       try {
         const url = new URL(value);
-        return url.protocol === 'https:' && url.hostname.endsWith('.blob.vercel-storage.com');
+        if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
+        if (url.hostname.endsWith('.blob.vercel-storage.com')) return true;
+        return (
+          url.hostname === 'storage.googleapis.com' &&
+          /^\/[a-z0-9][a-z0-9._-]{1,220}\/./.test(url.pathname)
+        );
       } catch {
         return false;
       }
     },
     { message: 'URL del file non valido.' },
   );
+
+/** Percorso same-origin che riproduce un brano della libreria pubblica salvato su GCS (redirect firmato). */
+export const PUBLIC_UPLOAD_STREAM_PATH = /^\/api\/music\/public-uploads\/[a-z0-9]{20,40}\/stream$/;
+
+export function publicUploadStreamPath(uploadId: string): string {
+  return `/api/music/public-uploads/${uploadId}/stream`;
+}
+
+const publicUploadStreamUrl = z.union([
+  blobPublicUrl,
+  z.string().regex(PUBLIC_UPLOAD_STREAM_PATH, 'Percorso di ascolto non valido.'),
+]);
 
 const MAX_BYTES = 40 * 1024 * 1024;
 
@@ -36,7 +57,7 @@ export const PublicUploadSchema = z.object({
   artist: z.string().max(120).nullable(),
   // null quando chi guarda NON può ascoltarlo (serve Premium e non è un suo brano): l'URL del file
   // non lascia mai il server verso un non abbonato.
-  streamUrl: blobPublicUrl.nullable(),
+  streamUrl: publicUploadStreamUrl.nullable(),
   durationSeconds: z.number().int().positive().max(86_400),
   playCount: z.number().int().nonnegative(),
   createdAt: z.string().datetime(),
