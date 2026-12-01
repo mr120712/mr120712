@@ -46,7 +46,7 @@ function setup(
     }
     return new Response(opts.mp3 ?? new Uint8Array([0x49, 0x44, 0x33, 0x04]), { status: 200 });
   }) as unknown as typeof fetch;
-  const putImpl = vi.fn(async (pathname: string) => ({
+  const putImpl = vi.fn(async (pathname: string, _body?: unknown, _opts?: unknown) => ({
     url: `https://abc.public.blob.vercel-storage.com/${pathname.replace('.mp3', '-r4nd.mp3')}`,
     pathname: pathname.replace('.mp3', '-r4nd.mp3'),
   }));
@@ -101,7 +101,7 @@ describe('importBotVideoAsMp3', () => {
       'public-uploads/telegram/canzone-bella.mp3',
       expect.any(Buffer),
       expect.objectContaining({
-        access: 'public',
+        access: 'private',
         token: 'blob-token',
         addRandomSuffix: true,
         contentType: 'audio/mpeg',
@@ -180,6 +180,33 @@ describe('importBotVideoAsMp3', () => {
     expect(out.status).toBe('failed');
     expect(out.status === 'failed' && out.detail).toContain('tempo esaurito');
     expect(t.calls).toHaveLength(0);
+  });
+
+  it('store pubblico che rifiuta il privato: riprova come pubblico', async () => {
+    const t = setup();
+    t.putImpl.mockRejectedValueOnce(new Error('Cannot use private access on a public store'));
+    const out = await importBotVideoAsMp3(input, t.deps);
+    expect(out.status).toBe('ok');
+    expect(t.putImpl.mock.calls.map((call) => (call[2] as { access: string }).access)).toEqual([
+      'private',
+      'public',
+    ]);
+  });
+
+  it('Blob rifiuta entrambi: il motivo arriva nel messaggio, senza URL né token', async () => {
+    const t = setup();
+    t.putImpl.mockRejectedValue(
+      new Error(
+        'Vercel Blob: Access denied for https://x.blob.vercel-storage.com vercel_blob_rw_SECRET',
+      ),
+    );
+    const out = await importBotVideoAsMp3(input, t.deps);
+    expect(out.status).toBe('failed');
+    const detail = out.status === 'failed' ? out.detail : '';
+    expect(detail).toContain('Access denied');
+    expect(detail).not.toContain('SECRET');
+    expect(detail).not.toContain('https://');
+    expect(t.create).not.toHaveBeenCalled();
   });
 
   it('senza Vercel Blob configurato fallisce subito', async () => {

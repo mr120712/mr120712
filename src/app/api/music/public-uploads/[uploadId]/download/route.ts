@@ -3,7 +3,9 @@
 // qui si scarica solo ciò che hai caricato tu, nessuna estrazione da fonti di terzi (YouTube ecc.).
 // Resta attivo anche con la libreria pubblica spenta (src/lib/features.ts): i tuoi file restano tuoi.
 import 'server-only';
+import { get } from '@vercel/blob';
 import { NextResponse } from 'next/server';
+import { env } from '@/lib/env';
 import { getOwnUploadForDownload } from '@/lib/music/public-uploads.server';
 import { requireAuth } from '@/lib/require-auth';
 
@@ -46,20 +48,55 @@ export async function GET(request: Request, { params }: { params: Promise<{ uplo
   const upload = await getOwnUploadForDownload(userId, uploadId);
   if (!upload) return new NextResponse(null, { status: 404 });
 
-  // L'URL è quello salvato dal server alla registrazione (host Blob affidabile): nessun input
-  // dell'utente nell'URL → nessun rischio SSRF.
-  let upstream: Response;
-  try {
-    upstream = await fetch(upload.blobUrl, {
-      signal:
-        typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-          ? AbortSignal.timeout(45_000)
-          : undefined,
-    });
-  } catch {
-    return new NextResponse(null, { status: 502 });
+  // `?inline=1`: per il player della pagina (riproduzione, con Range per spostarsi nel brano)
+  // invece del download come allegato.
+  const inline = new URL(request.url).searchParams.get('inline') === '1';
+  const range = request.headers.get('range');
+  const signal = () =>
+    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(45_000)
+      : undefined;
+
+  // Oggetto PRIVATO (es. gli MP3 del bot /video): si legge con il token dello store. Oggetto
+  // pubblico: dall'URL salvato dal server alla registrazione (host Blob affidabile, nessun input
+  // dell'utente nell'URL → nessun rischio SSRF).
+  let body: ReadableStream<Uint8Array>;
+  let upstreamHeaders: Headers;
+  let status = 200;
+  if (isPrivateBlobUrl(upload.blobUrl)) {
+    const token = env.BLOB_READ_WRITE_TOKEN;
+    if (!token) return new NextResponse(null, { status: 502 });
+    let result: Awaited<ReturnType<typeof get>>;
+    try {
+      result = await get(upload.blobPathname, {
+        access: 'private',
+        token,
+        abortSignal: signal(),
+        ...(range ? { headers: { range } } : {}),
+      });
+    } catch {
+      return new NextResponse(null, { status: 502 });
+    }
+    if (!result?.stream) return new NextResponse(null, { status: 502 });
+    body = result.stream;
+    upstreamHeaders = result.headers;
+    // Con Range lo store risponde con la parte chiesta e content-range (come la rotta del player).
+    status = result.headers.get('content-range') ? 206 : 200;
+  } else {
+    let upstream: Response;
+    try {
+      upstream = await fetch(upload.blobUrl, {
+        headers: range ? { range } : {},
+        signal: signal(),
+      });
+    } catch {
+      return new NextResponse(null, { status: 502 });
+    }
+    if (!upstream.ok || !upstream.body) return new NextResponse(null, { status: 502 });
+    body = upstream.body;
+    upstreamHeaders = upstream.headers;
+    status = upstream.status === 206 ? 206 : 200;
   }
-  if (!upstream.ok || !upstream.body) return new NextResponse(null, { status: 502 });
 
   const ext = extensionFromPath(upload.blobPathname);
   const base = safeBaseName(upload.title);
@@ -70,15 +107,26 @@ export async function GET(request: Request, { params }: { params: Promise<{ uplo
   const headers = new Headers();
   headers.set(
     'content-type',
-    upload.mimeType || upstream.headers.get('content-type') || 'application/octet-stream',
+    upload.mimeType || upstreamHeaders.get('content-type') || 'application/octet-stream',
   );
-  const length = upstream.headers.get('content-length');
-  if (length) headers.set('content-length', length);
+  for (const name of ['content-length', 'content-range', 'accept-ranges']) {
+    const value = upstreamHeaders.get(name);
+    if (value) headers.set(name, value);
+  }
   headers.set(
     'content-disposition',
-    `attachment; filename="${asciiName}"; filename*=UTF-8''${utf8Name}`,
+    `${inline ? 'inline' : 'attachment'}; filename="${asciiName}"; filename*=UTF-8''${utf8Name}`,
   );
   headers.set('cache-control', 'private, no-store');
 
-  return new Response(upstream.body, { status: 200, headers });
+  return new Response(body, { status, headers });
+}
+
+/** true per un oggetto di uno store privato (host <store>.private.blob.vercel-storage.com). */
+function isPrivateBlobUrl(blobUrl: string): boolean {
+  try {
+    return new URL(blobUrl).hostname.endsWith('.private.blob.vercel-storage.com');
+  } catch {
+    return false;
+  }
 }

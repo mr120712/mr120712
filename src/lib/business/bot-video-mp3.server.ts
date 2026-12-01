@@ -73,6 +73,17 @@ function convertFailure(status: number): string {
   return `il worker ha risposto HTTP ${status}`;
 }
 
+/** Il motivo del rifiuto di Blob in poche parole, senza token né URL firmati (solo nell'owner chat). */
+export function blobErrorSummary(error: unknown): string {
+  if (!(error instanceof Error)) return 'errore sconosciuto';
+  const text = `${error.name}: ${error.message}`
+    .replace(/https?:\/\/\S+/g, '<url>')
+    .replace(/vercel_blob_rw_\w+/g, '<token>')
+    .replace(/^Error: /, '')
+    .replace(/Vercel Blob: /g, '');
+  return text.slice(0, 160);
+}
+
 interface Deps {
   env?: Env;
   fetchImpl?: FetchLike;
@@ -180,21 +191,36 @@ export async function importBotVideoAsMp3(
   if (bytes.byteLength > BOT_MP3_MAX_BYTES)
     return { status: 'failed', detail: 'l’MP3 supera 40 MB' };
 
-  // 3) Copia su Vercel Blob (oggetto pubblico, URL non indovinabile) e registrazione privata.
+  // 3) Copia su Vercel Blob e registrazione privata. Lo store di Solco è PRIVATO (come tutto ciò che il
+  // server vi scrive): l'MP3 si legge solo col token, e l'owner lo ascolta/scarica dalla rotta
+  // /api/music/public-uploads/<id>/download. Se lo store fosse invece pubblico (che rifiuta gli
+  // oggetti privati) si riprova come oggetto pubblico, con URL non indovinabile.
   const title = input.title.trim().slice(0, 200) || 'Brano dal bot';
-  const putMs = stepTimeout(FETCH_TIMEOUT_MS);
-  if (putMs < MIN_STEP_MS) return { status: 'failed', detail: OUT_OF_TIME };
-  let blob: { url: string; pathname: string };
-  try {
-    blob = await putImpl(`${BOT_MP3_PREFIX}${mp3Slug(title)}.mp3`, Buffer.from(bytes), {
-      access: 'public',
-      token,
-      addRandomSuffix: true,
-      contentType: 'audio/mpeg',
-      abortSignal: AbortSignal.timeout(putMs),
-    });
-  } catch {
-    return { status: 'failed', detail: 'salvataggio su Vercel Blob non riuscito' };
+  const pathname = `${BOT_MP3_PREFIX}${mp3Slug(title)}.mp3`;
+  const body = Buffer.from(bytes);
+  let blob: { url: string; pathname: string } | null = null;
+  let lastError: unknown = null;
+  for (const access of ['private', 'public'] as const) {
+    const putMs = stepTimeout(FETCH_TIMEOUT_MS);
+    if (putMs < MIN_STEP_MS) return { status: 'failed', detail: OUT_OF_TIME };
+    try {
+      blob = await putImpl(pathname, body, {
+        access,
+        token,
+        addRandomSuffix: true,
+        contentType: 'audio/mpeg',
+        abortSignal: AbortSignal.timeout(putMs),
+      });
+      break;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  if (!blob) {
+    return {
+      status: 'failed',
+      detail: `salvataggio su Vercel Blob non riuscito (${blobErrorSummary(lastError)})`,
+    };
   }
 
   const duration = audio.durationSeconds ?? input.durationSeconds ?? 1;
