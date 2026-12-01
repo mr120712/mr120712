@@ -20,7 +20,6 @@
 // testo (solo fonte, tipo e righe), grande quanto i brani della pagina admin: così la diagnosi
 // non dipende dai 200 testi del player e i suoi controlli non si ripetono a ogni «Aggiorna».
 import 'server-only';
-import { get } from '@vercel/blob';
 import { parseBuffer } from 'music-metadata';
 import { featuredLyricsCredit, type Lyrics } from '@/lib/contracts/lyrics';
 import { env } from '@/lib/env';
@@ -36,6 +35,7 @@ import {
   isPublicBlobUrl,
 } from '@/lib/music/home-tracks.server';
 import { type LyricsKind, type ParsedLyrics, parseLyrics } from '@/lib/music/lyrics';
+import { get } from '@/lib/storage/blob-api.server';
 
 /** Dimensione massima di un file .lrc/.txt: oltre si ignora. */
 export const LYRICS_SIDECAR_MAX_BYTES = 64 * 1024;

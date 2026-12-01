@@ -39,6 +39,7 @@ const mocks = vi.hoisted(() => ({
   checkManifests: vi.fn(async () => null as string | null),
   previewRepair: vi.fn(),
   applyRepair: vi.fn(),
+  answerSupport: vi.fn(async (_input: unknown) => 'Risposta dell’assistenza.'),
 }));
 
 vi.mock('@/lib/env', () => ({ env: mocks.env }));
@@ -71,6 +72,11 @@ vi.mock('@/lib/business/featured-repair.server', () => ({
   previewFeaturedRepair: mocks.previewRepair,
   applyFeaturedRepair: mocks.applyRepair,
 }));
+vi.mock('@/lib/business/telegram-support.server', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/business/telegram-support.server')>();
+  return { ...actual, answerTelegramSupport: mocks.answerSupport };
+});
+vi.mock('@/lib/business/solco-support-agent.server', () => ({ runSupportAgent: vi.fn() }));
 vi.mock('@/lib/admin/featured-catalog-refresh.server', () => ({
   refreshFeaturedCatalogNow: vi.fn(),
 }));
@@ -1037,5 +1043,50 @@ describe('POST /api/telegram/webhook — /evidenza ripara', () => {
     await POST(req(msg('/evidenza ripara conferma')));
     expect(mocks.applyRepair).not.toHaveBeenCalled();
     expect(mocks.send).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/telegram/webhook — assistenza AI', () => {
+  const texts = () => mocks.send.mock.calls.map((call) => String(call[1]));
+  beforeEach(() => {
+    mocks.answerSupport.mockClear();
+    mocks.enforceRateLimit.mockResolvedValue(null);
+  });
+
+  it('testo libero in privato → risposta dell’assistenza (testo semplice)', async () => {
+    await POST(req(msg('Come disdico Premium?')));
+    expect(mocks.answerSupport).toHaveBeenCalledWith({
+      chatId: '123',
+      question: 'Come disdico Premium?',
+      replyToText: null,
+    });
+    expect(texts()).toContain('Risposta dell’assistenza.');
+    const final = mocks.send.mock.calls.find((c) => c[1] === 'Risposta dell’assistenza.');
+    expect(final?.[2]).not.toHaveProperty('parseMode');
+  });
+
+  it('/assistenza domanda in privato → stessa risposta', async () => {
+    await POST(req(msg('/assistenza come scarico un brano?')));
+    expect(mocks.answerSupport).toHaveBeenCalledWith(
+      expect.objectContaining({ question: 'come scarico un brano?' }),
+    );
+  });
+
+  it('nei gruppi niente assistenza (i dati dell’account li vedrebbero tutti)', async () => {
+    await POST(req(groupMsg('/assistenza quanti ascolti ho?')));
+    expect(mocks.answerSupport).not.toHaveBeenCalled();
+    expect(texts()[0]).toContain('scrivimi in privato');
+    mocks.send.mockClear();
+    await POST(req(groupMsg('ciao a tutti')));
+    expect(mocks.answerSupport).not.toHaveBeenCalled();
+  });
+
+  it('oltre il limite di domande: lo dice e non chiama l’AI', async () => {
+    mocks.enforceRateLimit.mockImplementation(async (bucket: string) =>
+      bucket === 'solco.support' ? new Response(null, { status: 429 }) : null,
+    );
+    await POST(req(msg('Come accedo?')));
+    expect(mocks.answerSupport).not.toHaveBeenCalled();
+    expect(texts().some((t) => t.includes('molte domande'))).toBe(true);
   });
 });

@@ -7,6 +7,7 @@ import {
   Bot,
   Clapperboard,
   FileCheck2,
+  HardDrive,
   Send,
   Smartphone,
   UserCog,
@@ -78,6 +79,20 @@ export default function AdminPage() {
           <Button asChild variant="outline" className="mt-1 justify-between">
             <Link href="/admin/app-ios">
               Apri app iOS
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+          </Button>
+        </article>
+        <article className="grid content-start gap-3 rounded-xl border border-border bg-card p-6">
+          <HardDrive aria-hidden="true" className="size-5 text-primary" />
+          <h2 className="font-semibold text-card-foreground">Storage</h2>
+          <p className="text-sm leading-6 text-muted-foreground">
+            Migrazione dei file da Vercel Blob al bucket privato su Google Cloud: prova a vuoto,
+            copia a lotti e aggiornamento dei riferimenti. Nulla viene cancellato.
+          </p>
+          <Button asChild variant="outline" className="mt-1 justify-between">
+            <Link href="/admin/storage">
+              Apri storage
               <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
           </Button>

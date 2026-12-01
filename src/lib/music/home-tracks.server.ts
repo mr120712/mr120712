@@ -15,7 +15,6 @@
 //   featured-rights.server.ts e featured-lyrics.server.ts). Questi file non sono mai brani né
 //   copertine: in Home non compaiono.
 import 'server-only';
-import { list } from '@vercel/blob';
 import {
   HOME_TRACK_COVER_PREFIX,
   HOME_TRACK_STREAM_PREFIX,
@@ -27,6 +26,7 @@ import {
 } from '@/lib/contracts/home-tracks';
 import { env } from '@/lib/env';
 import { applyHomeTrackNames, type HomeTrackNames } from '@/lib/music/home-track-names';
+import { list } from '@/lib/storage/blob-api.server';
 
 /** Prefisso usato dagli upload degli utenti: va ESCLUSO dai brani in evidenza della Home. */
 const USER_UPLOAD_PREFIX = 'public-uploads/';

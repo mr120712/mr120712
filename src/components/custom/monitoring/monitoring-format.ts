@@ -12,7 +12,7 @@ import { MONITOR_CHECKS, OVERALL_STATUS_LABELS } from '@/lib/monitoring/catalog'
 /** The latest run is shown as outdated past this age (same threshold as /api/status). */
 export const STALE_AFTER_MS = 2 * 60 * 60 * 1000;
 /**
- * The daily Vercel cron (vercel.json "41 5 * * *"; on Hobby it may start anywhere in that hour)
+ * The daily cron (GitHub Actions cron-giornalieri.yml "41 5 * * *"; GitHub may start it a few minutes late)
  * is late past one day plus a margin.
  */
 export const DAILY_CRON_LATE_MS = 26 * 60 * 60 * 1000;

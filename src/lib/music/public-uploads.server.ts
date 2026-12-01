@@ -10,18 +10,20 @@
 import 'server-only';
 import { createHmac } from 'node:crypto';
 import { isIP } from 'node:net';
-import { del, head } from '@vercel/blob';
 import { romeDay } from '@/lib/business/rewards';
 import { LYRICS_CREDIT_UPLOAD, type Lyrics } from '@/lib/contracts/lyrics';
 import {
+  MAX_PUBLIC_UPLOAD_BYTES,
   PUBLIC_UPLOAD_MAX_PER_USER,
   type PublicUpload,
   type PublicUploadCreateInput,
   type PublicUploadLyricsUpdate,
+  publicUploadStreamPath,
 } from '@/lib/contracts/public-uploads';
 import { prisma } from '@/lib/db';
 import { env } from '@/lib/env';
 import { parseLyrics } from '@/lib/music/lyrics';
+import { del, gcsKeyFromUrl, head, isGcsUrl, usingGcs } from '@/lib/storage/blob-api.server';
 
 /** Oltre questo numero di segnalatori DISTINTI il brano si auto-ritira dalla libreria pubblica. */
 export const AUTO_UNPUBLISH_REPORTS = 5;
@@ -102,7 +104,12 @@ function toPublicUpload(
     id: row.id,
     title: row.title,
     artist: row.artist,
-    streamUrl: canPlay ? row.blobUrl : null,
+    // Vercel Blob pubblico: l'URL del CDN. Bucket GCS privato: la route del sito che firma l'accesso.
+    streamUrl: canPlay
+      ? isGcsUrl(row.blobUrl)
+        ? publicUploadStreamPath(row.id)
+        : row.blobUrl
+      : null,
     durationSeconds: row.durationSeconds,
     playCount: row.playCount,
     createdAt: row.createdAt.toISOString(),
@@ -135,35 +142,58 @@ export async function registerPublicUpload(
   const existing = await prisma.publicUpload.count({ where: manualUploadsOf(userId) });
   if (existing >= MAX_UPLOADS_PER_USER) throw new PublicUploadLimitReached();
 
-  // Validazione dell'oggetto con head(), ma con TIMEOUT: se l'API di Blob non risponde in tempo non
-  // si blocca la registrazione all'infinito (era la causa della POST che restava "pending"). Quando
-  // head() risponde i controlli sono severi; se va in timeout/errore si procede lo stesso, perché
-  // l'URL è già ristretto a *.blob.vercel-storage.com dal contratto, il percorso è nel prefisso
-  // consentito (controllato sopra) e il caricamento è passato dalla route token (loggato, solo
-  // audio, max 40MB).
-  const abortSignal =
-    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-      ? AbortSignal.timeout(8000)
-      : undefined;
-  // Doppia rete di sicurezza: abortSignal su head() + una corsa con timeout, così la funzione
-  // risponde entro ~8,5 s anche se head() non onorasse il segnale di annullamento.
-  const headResult = head(input.blobUrl, { token, abortSignal }).catch(
-    () => null as Awaited<ReturnType<typeof head>> | null,
-  );
-  const timeout = new Promise<null>((resolve) => {
-    setTimeout(() => resolve(null), 8500);
-  });
-  const meta = await Promise.race([headResult, timeout]);
-  if (meta) {
-    const contentType = (meta.contentType ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
-    // Si rifiuta SOLO se head() dice chiaramente che non è audio. Non si confrontano esattamente
-    // dimensione e percorso: i valori restituiti da Blob (es. slash iniziale nel percorso, o una
-    // dimensione calcolata diversamente) possono differire da quelli del client e farebbero
-    // fallire registrazioni perfettamente valide — era la causa dei brani che non comparivano.
-    // La sicurezza di base resta: URL ristretto a *.blob.vercel-storage.com, prefisso consentito,
-    // caricamento passato dalla route token (loggato, solo audio, max 40MB).
-    if (contentType && !contentType.startsWith('audio/')) {
+  // Bucket GCS: controllo SEVERO (nessun via libera in caso di errore). L'URL deve essere del
+  // nostro bucket con la stessa chiave dichiarata, e l'oggetto deve esistere, essere audio e
+  // stare nel tetto: la dimensione salvata è quella reale, non quella dichiarata dal client.
+  let verified = { byteLength: input.byteLength, mimeType: input.mimeType };
+  if (usingGcs() || isGcsUrl(input.blobUrl)) {
+    if (gcsKeyFromUrl(input.blobUrl) !== input.blobPathname) throw new InvalidPublicUploadSource();
+    const stat = await head(input.blobUrl, {
+      token,
+      abortSignal: AbortSignal.timeout(8000),
+    }).catch(() => null);
+    const type = stat?.contentType.split(';', 1)[0]?.trim().toLowerCase() ?? '';
+    if (
+      !stat ||
+      !type.startsWith('audio/') ||
+      stat.size <= 0 ||
+      stat.size > MAX_PUBLIC_UPLOAD_BYTES
+    ) {
+      if (stat) await del(input.blobUrl, { token }).catch(() => undefined);
       throw new InvalidPublicUploadSource();
+    }
+    verified = { byteLength: stat.size, mimeType: type };
+  } else {
+    // Validazione dell'oggetto con head(), ma con TIMEOUT: se l'API di Blob non risponde in tempo non
+    // si blocca la registrazione all'infinito (era la causa della POST che restava "pending"). Quando
+    // head() risponde i controlli sono severi; se va in timeout/errore si procede lo stesso, perché
+    // l'URL è già ristretto a *.blob.vercel-storage.com dal contratto, il percorso è nel prefisso
+    // consentito (controllato sopra) e il caricamento è passato dalla route token (loggato, solo
+    // audio, max 40MB).
+    const abortSignal =
+      typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? AbortSignal.timeout(8000)
+        : undefined;
+    // Doppia rete di sicurezza: abortSignal su head() + una corsa con timeout, così la funzione
+    // risponde entro ~8,5 s anche se head() non onorasse il segnale di annullamento.
+    const headResult = head(input.blobUrl, { token, abortSignal }).catch(
+      () => null as Awaited<ReturnType<typeof head>> | null,
+    );
+    const timeout = new Promise<null>((resolve) => {
+      setTimeout(() => resolve(null), 8500);
+    });
+    const meta = await Promise.race([headResult, timeout]);
+    if (meta) {
+      const contentType = (meta.contentType ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
+      // Si rifiuta SOLO se head() dice chiaramente che non è audio. Non si confrontano esattamente
+      // dimensione e percorso: i valori restituiti da Blob (es. slash iniziale nel percorso, o una
+      // dimensione calcolata diversamente) possono differire da quelli del client e farebbero
+      // fallire registrazioni perfettamente valide — era la causa dei brani che non comparivano.
+      // La sicurezza di base resta: URL ristretto a *.blob.vercel-storage.com, prefisso consentito,
+      // caricamento passato dalla route token (loggato, solo audio, max 40MB).
+      if (contentType && !contentType.startsWith('audio/')) {
+        throw new InvalidPublicUploadSource();
+      }
     }
   }
 
@@ -188,8 +218,8 @@ export async function registerPublicUpload(
           artist: input.artist && input.artist.length > 0 ? input.artist : null,
           blobUrl: input.blobUrl,
           blobPathname: input.blobPathname,
-          mimeType: input.mimeType,
-          byteLength: input.byteLength,
+          mimeType: verified.mimeType,
+          byteLength: verified.byteLength,
           durationSeconds,
           lyrics,
           lyricsRightsConfirmed: lyrics !== null,
@@ -237,6 +267,26 @@ export async function getOwnUploadForDownload(
     where: { id: uploadId, uploaderUserId: userId },
     select: { blobUrl: true, blobPathname: true, title: true, mimeType: true },
   });
+}
+
+/**
+ * L'oggetto audio di un brano che `viewerUserId` può ascoltare ORA (stessa regola dello
+ * streamUrl di listPublicUploads: il proprietario sempre; gli altri solo se Premium e il brano è
+ * pubblicato). null altrimenti (stessa risposta per "non esiste" e "non puoi").
+ */
+export async function getPlayableUploadObject(
+  viewerUserId: string,
+  viewerPremium: boolean,
+  uploadId: string,
+): Promise<{ blobUrl: string; mimeType: string } | null> {
+  const row = await prisma.publicUpload.findFirst({
+    where: { id: uploadId },
+    select: { blobUrl: true, mimeType: true, uploaderUserId: true, published: true },
+  });
+  if (!row) return null;
+  const mine = row.uploaderUserId === viewerUserId;
+  if (!mine && !(viewerPremium && row.published)) return null;
+  return { blobUrl: row.blobUrl, mimeType: row.mimeType };
 }
 
 /** I brani caricati dall'utente (anche ritirati dalla moderazione), per gestirli. */

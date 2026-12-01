@@ -730,27 +730,28 @@ describe('vercel.json — /sw.js headers', () => {
     ]);
   });
 
-  it('keeps the existing headers and crons', () => {
+  it('keeps the existing headers and runs no cron on Vercel', () => {
     expect(vercel.headers.map((h: { source: string }) => h.source)).toContain('/apple-music');
-    expect(vercel.crons).toEqual([
-      { path: '/api/cron/cleanup', schedule: '17 3 * * *' },
-      { path: '/api/cron/health', schedule: '41 5 * * *' },
-      // «Skynet» e il risveglio del worker: qui una volta al giorno (riserva); il giro frequente
-      // è in .github/workflows/cron-frequenti.yml (il piano Hobby di Vercel vuole cron giornalieri).
-      { path: '/api/cron/skynet', schedule: '11 6 * * *' },
-      // Auto-riparazione del webhook del bot Telegram una volta al giorno.
-      { path: '/api/cron/telegram-webhook', schedule: '37 4 * * *' },
-      { path: '/api/cron/ytdlp-keepwarm', schedule: '29 7 * * *' },
-    ]);
+    // Tutti i cron girano su GitHub Actions (cron-frequenti.yml e cron-giornalieri.yml).
+    expect(vercel.crons).toBeUndefined();
   });
 
-  it('ogni cron di Vercel gira al massimo una volta al giorno (piano Hobby: altrimenti il deploy fallisce)', () => {
-    for (const cron of vercel.crons as { path: string; schedule: string }[]) {
-      const [minute, hour, ...rest] = cron.schedule.split(/\s+/);
-      expect(rest).toHaveLength(3);
-      expect(minute, cron.path).toMatch(/^\d{1,2}$/);
-      expect(hour, cron.path).toMatch(/^\d{1,2}$/);
+  it('ogni rotta /api/cron è chiamata da un workflow GitHub', () => {
+    const workflows = ['cron-frequenti.yml', 'cron-giornalieri.yml']
+      .map((file) =>
+        readFileSync(new URL(`../../.github/workflows/${file}`, import.meta.url), 'utf-8'),
+      )
+      .join('\n');
+    for (const route of ['skynet', 'ytdlp-keepwarm']) {
+      expect(workflows).toContain(`/api/cron/${route}`);
     }
+    for (const route of ['cleanup', 'telegram-webhook', 'health']) {
+      expect(workflows).toContain(route);
+    }
+    expect(workflows).toContain("cron: '17 3 * * *'");
+    expect(workflows).toContain("cron: '37 4 * * *'");
+    expect(workflows).toContain("cron: '41 5 * * *'");
+    expect(workflows).toContain('/api/cron/$job');
   });
 
   it('i giri frequenti di Skynet e del worker sono su GitHub Actions', () => {

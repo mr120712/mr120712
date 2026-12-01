@@ -1,5 +1,5 @@
-// @polsia:user-owned — autorizzazione dei lavori pianificati (Vercel Cron, vedi vercel.json).
-// Vercel invia "Authorization: Bearer <CRON_SECRET>"; senza un segreto lungo e identico la
+// @polsia:user-owned — autorizzazione dei lavori pianificati (GitHub Actions, vedi .github/workflows/cron-*.yml).
+// Il workflow invia (come faceva Vercel Cron) "Authorization: Bearer <CRON_SECRET>"; senza un segreto lungo e identico la
 // richiesta è rifiutata. Confronto a tempo costante per non rivelare il segreto un byte alla volta.
 import 'server-only';
 import { timingSafeEqual } from 'node:crypto';

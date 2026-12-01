@@ -3,11 +3,11 @@
 // qui si scarica solo ciò che hai caricato tu, nessuna estrazione da fonti di terzi (YouTube ecc.).
 // Resta attivo anche con la libreria pubblica spenta (src/lib/features.ts): i tuoi file restano tuoi.
 import 'server-only';
-import { get } from '@vercel/blob';
 import { NextResponse } from 'next/server';
 import { env } from '@/lib/env';
 import { getOwnUploadForDownload } from '@/lib/music/public-uploads.server';
 import { requireAuth } from '@/lib/require-auth';
+import { get, isGcsUrl } from '@/lib/storage/blob-api.server';
 
 export const dynamic = 'force-dynamic';
 /** Un brano pubblico è al massimo 40 MB: lo streaming sta ben sotto il limite della funzione. */
@@ -63,12 +63,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ uplo
   let body: ReadableStream<Uint8Array>;
   let upstreamHeaders: Headers;
   let status = 200;
-  if (isPrivateBlobUrl(upload.blobUrl)) {
+  // Il bucket GCS è tutto privato: stessa via degli oggetti privati di Vercel Blob.
+  if (isPrivateBlobUrl(upload.blobUrl) || isGcsUrl(upload.blobUrl)) {
     const token = env.BLOB_READ_WRITE_TOKEN;
     if (!token) return new NextResponse(null, { status: 502 });
     let result: Awaited<ReturnType<typeof get>>;
     try {
-      result = await get(upload.blobPathname, {
+      result = await get(isGcsUrl(upload.blobUrl) ? upload.blobUrl : upload.blobPathname, {
         access: 'private',
         token,
         abortSignal: signal(),

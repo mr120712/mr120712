@@ -23,6 +23,7 @@ import {
 import { env } from '@/lib/env';
 import { audioComPrivateHeaders, requireAudioComAdmin } from '@/lib/music/audiocom-admin.server';
 import { sameOrigin } from '@/lib/same-origin';
+import { isDirectUploadRequest, signDirectUpload } from '@/lib/storage/direct-upload.server';
 
 export const dynamic = 'force-dynamic';
 
@@ -72,6 +73,27 @@ export async function POST(request: Request): Promise<Response> {
 
   const payload = await readJsonLimited(request, BODY_MAX_BYTES);
   if (!payload.ok) return limitedJsonError(payload);
+  // Bucket GCS: URL firmato per il PUT diretto (i file di staging li cancella la regola di
+  // ciclo di vita del bucket dopo un giorno, come faceva ttlDays su Vercel Blob).
+  if (isDirectUploadRequest(payload.value)) {
+    const limited = await enforceRateLimit('audiocom.upload.stage.admin', `user:${access.userId}`);
+    if (limited) return limited;
+    try {
+      return json(
+        await signDirectUpload(payload.value, {
+          allowed: AUDIOCOM_UPLOAD_MIME_TYPES,
+          maxBytes: AUDIOCOM_UPLOAD_MAX_BYTES,
+          validPathname: isAudioComStagingPathname,
+        }),
+      );
+    } catch (error) {
+      logFailure('upload firmato non rilasciato', error);
+      return json(
+        { error: 'upload_rejected', message: 'Il caricamento del file non è stato autorizzato.' },
+        400,
+      );
+    }
+  }
   const parsed = ClientTokenRequestSchema.safeParse(payload.value);
   if (!parsed.success) return json({ error: 'invalid_body' }, 400);
   if (!isAudioComStagingPathname(parsed.data.payload.pathname)) {

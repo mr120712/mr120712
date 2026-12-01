@@ -13,6 +13,7 @@ import { IOS_INSTALL_MESSAGES } from '@/lib/contracts/ios-install';
 import { env } from '@/lib/env';
 import { IOS_IPA_MAX_BYTES, IOS_IPA_MIME_TYPES, isIosIpaPathname } from '@/lib/ios-app';
 import { sameOrigin } from '@/lib/same-origin';
+import { isDirectUploadRequest, signDirectUpload } from '@/lib/storage/direct-upload.server';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,6 +54,26 @@ export async function POST(request: Request): Promise<Response> {
 
   const payload = await readJsonLimited(request, BODY_MAX_BYTES);
   if (!payload.ok) return limitedJsonError(payload);
+  // Bucket GCS: URL firmato per il PUT diretto dell'IPA (privato come su Vercel Blob).
+  if (isDirectUploadRequest(payload.value)) {
+    const limited = await enforceRateLimit('admin.ios.app', `user:${access.userId}`);
+    if (limited) return limited;
+    try {
+      return iosAdminJson(
+        await signDirectUpload(payload.value, {
+          allowed: IOS_IPA_MIME_TYPES,
+          maxBytes: IOS_IPA_MAX_BYTES,
+          validPathname: isIosIpaPathname,
+        }),
+      );
+    } catch (error) {
+      logFailure('upload firmato non rilasciato', error);
+      return iosAdminJson(
+        { error: 'upload_rejected', message: 'Il caricamento del file non è stato autorizzato.' },
+        400,
+      );
+    }
+  }
   const parsed = ClientTokenRequestSchema.safeParse(payload.value);
   if (!parsed.success) return iosAdminJson({ error: 'invalid_body' }, 400);
   if (!isIosIpaPathname(parsed.data.payload.pathname)) {

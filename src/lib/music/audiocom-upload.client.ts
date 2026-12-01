@@ -19,6 +19,7 @@ import {
   type AudioComUploadResponse,
   AudioComUploadResponseSchema,
 } from '@/lib/contracts/audiocom-upload';
+import { directUpload } from '@/lib/storage/direct-upload.client';
 
 export const AUDIOCOM_UPLOAD_ENDPOINT = '/api/admin/audiocom/uploads';
 export const AUDIOCOM_UPLOAD_TOKEN_ENDPOINT = '/api/admin/audiocom/uploads/blob';
@@ -204,17 +205,28 @@ export async function uploadToAudioCom(
     throw new AudioComUploadClientError(problem ?? AUDIOCOM_UPLOAD_MESSAGES.fileFormat, 'file');
   }
 
-  let staged: Awaited<ReturnType<typeof upload>>;
+  let staged: { url: string; pathname: string };
   try {
-    staged = await upload(audioComStagingPathname(file.name, mime), file, {
-      access: 'public',
-      handleUploadUrl: AUDIOCOM_UPLOAD_TOKEN_ENDPOINT,
+    const pathname = audioComStagingPathname(file.name, mime);
+    const abortSignal = timeoutSignal(STAGING_TIMEOUT_MS);
+    staged = await directUpload({
+      tokenUrl: AUDIOCOM_UPLOAD_TOKEN_ENDPOINT,
+      pathname,
+      file,
       contentType: mime,
-      multipart: file.size > MULTIPART_FROM_BYTES,
-      onUploadProgress: options.onProgress
-        ? ({ percentage }) => options.onProgress?.(Math.round(percentage))
-        : undefined,
-      abortSignal: timeoutSignal(STAGING_TIMEOUT_MS),
+      onProgress: options.onProgress,
+      abortSignal,
+      blobFallback: () =>
+        upload(pathname, file, {
+          access: 'public',
+          handleUploadUrl: AUDIOCOM_UPLOAD_TOKEN_ENDPOINT,
+          contentType: mime,
+          multipart: file.size > MULTIPART_FROM_BYTES,
+          onUploadProgress: options.onProgress
+            ? ({ percentage }) => options.onProgress?.(Math.round(percentage))
+            : undefined,
+          abortSignal,
+        }),
     });
   } catch (error) {
     throw stagingErrorMessage(error);

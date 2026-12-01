@@ -19,6 +19,7 @@ import {
   logAiFailure,
   rememberKeyOk,
 } from '@/lib/business/ai-anthropic.server';
+import { freellmapiChat, freellmapiConfigured } from '@/lib/business/ai-freellmapi.server';
 import { FEATURED_FREE_MONTHLY_PLAYS, FREE_MONTHLY_PLAYS } from '@/lib/business/play-quota';
 import { monthlyFeaturedPlays, monthlyPlays } from '@/lib/business/play-quota.server';
 import { premiumAccessSource } from '@/lib/business/premium-access.server';
@@ -186,7 +187,6 @@ export async function runSupportAgent(input: {
 }) {
   const { turns, user, emit, signal } = input;
   const now = input.now ?? new Date();
-  const latestQuestion = [...turns].reverse().find((turn) => turn.role === 'user')?.content ?? '';
   let emitted = false;
   const write = (text: string) => {
     if (!text) return;
@@ -196,7 +196,7 @@ export async function runSupportAgent(input: {
 
   const apiKey = anthropicApiKey();
   if (!keyUsable(apiKey, now.getTime())) {
-    write(await proxyAnswer(latestQuestion, signal));
+    write(await fallbackAnswer({ turns, user, signal, now }));
     return;
   }
 
@@ -275,13 +275,75 @@ export async function runSupportAgent(input: {
   } catch (error) {
     if (!apiKey) return;
     classifyAnthropicError(error, apiKey, now.getTime());
-    // Niente ancora scritto: la riserva (proxy Polsia) risponde alla sola ultima domanda.
+    // Niente ancora scritto: risponde la riserva (vedi fallbackAnswer).
     if (!emitted) {
-      write(await proxyAnswer(latestQuestion, signal));
+      write(await fallbackAnswer({ turns, user, signal, now }));
       return;
     }
     write(`\n\n${SUPPORT_TEMPORARY_ERROR}`);
   }
+}
+
+/**
+ * Senza Claude: prima la riserva AI interna di Solco (freellmapi, la stessa di /video), con la STESSA
+ * guida, le stesse regole e la conversazione; i dati di stato_account (che qui non è uno strumento)
+ * arrivano già letti nel prompt, solo per chi ha effettuato l'accesso. Se la riserva non è
+ * configurata o non risponde, il proxy Polsia di prima (una sola domanda). Mai throw.
+ */
+export async function fallbackAnswer(input: {
+  turns: SupportTurn[];
+  user: SupportUser;
+  signal?: AbortSignal;
+  now?: Date;
+  deps?: { reserveChat?: typeof freellmapiChat; reserveConfigured?: () => boolean };
+}): Promise<string> {
+  const { turns, user, signal } = input;
+  const reserveChat = input.deps?.reserveChat ?? freellmapiChat;
+  const reserveConfigured = input.deps?.reserveConfigured ?? (() => freellmapiConfigured());
+  const latestQuestion = [...turns].reverse().find((turn) => turn.role === 'user')?.content ?? '';
+  if (reserveConfigured()) {
+    try {
+      const account = await readAccountStatus(user, input.now).catch(() => null);
+      const answer = await reserveChat({
+        messages: [
+          { role: 'system', content: `${SUPPORT_AGENT_SYSTEM_PROMPT}\n\n${RESERVE_NOTE}` },
+          {
+            role: 'system',
+            content: `<stato_account>\n${
+              account ? JSON.stringify(account) : 'non disponibile in questo momento'
+            }\n</stato_account>`,
+          },
+          ...toClaudeMessages(turns).map((turn) => ({
+            role: turn.role,
+            content: typeof turn.content === 'string' ? turn.content : '',
+          })),
+        ],
+        temperature: 0.1,
+        maxTokens: 700,
+        signal,
+      });
+      const text = plainText(answer);
+      if (text) return text;
+    } catch (error) {
+      logAiFailure('support_reserve', error, undefined, 'warn');
+    }
+  }
+  return proxyAnswer(latestQuestion, signal);
+}
+
+/** Per la riserva: niente strumenti, i dati dell'account sono già nel messaggio stato_account. */
+const RESERVE_NOTE =
+  "Nota: in questa conversazione non hai strumenti. Il risultato di stato_account è già nel messaggio <stato_account> qui sotto: usalo per le domande sull'account di chi scrive (se dice connesso: false, la persona non ha effettuato l'accesso).";
+
+/** Toglie il Markdown che un modello aperto aggiunge comunque (asterischi, titoli, elenchi «-»). */
+export function plainText(text: string): string {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^\s*[-*]\s+/gm, '• ')
+    .replace(/`([^`]+)`/g, '$1')
+    .trim();
 }
 
 /** La riserva di prima: proxy Polsia, prompt fisso, una sola domanda. */
