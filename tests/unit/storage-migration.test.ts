@@ -161,24 +161,30 @@ describe('copyBlobBatch', () => {
     vi.unstubAllGlobals();
     expect(r.failures).toEqual([]);
     expect(r.copied).toBe(2);
-    expect(fetchMock).toHaveBeenCalledWith(mixed.blobs[0]?.url, {
-      cache: 'no-store',
-      redirect: 'error',
-    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      mixed.blobs[0]?.url,
+      expect.objectContaining({ cache: 'no-store', redirect: 'error', signal: expect.anything() }),
+    );
     expect(mocks.get).toHaveBeenCalledTimes(1);
-    expect(mocks.get).toHaveBeenCalledWith('Rock/A%20B.mp3', {
-      access: 'private',
-      token: ENV.BLOB_READ_WRITE_TOKEN,
-      useCache: false,
-    });
-    expect(mocks.gcsPut).toHaveBeenCalledWith('a.mp3', expect.any(Buffer), {
-      contentType: 'audio/mpeg',
-      allowOverwrite: true,
-    });
-    expect(mocks.gcsPut).toHaveBeenCalledWith('Rock/A B.mp3', expect.any(Buffer), {
-      contentType: 'audio/mp4',
-      allowOverwrite: true,
-    });
+    expect(mocks.get).toHaveBeenCalledWith(
+      'Rock/A%20B.mp3',
+      expect.objectContaining({
+        access: 'private',
+        token: ENV.BLOB_READ_WRITE_TOKEN,
+        useCache: false,
+        abortSignal: expect.anything(),
+      }),
+    );
+    expect(mocks.gcsPut).toHaveBeenCalledWith(
+      'a.mp3',
+      expect.any(Buffer),
+      expect.objectContaining({ contentType: 'audio/mpeg', allowOverwrite: true }),
+    );
+    expect(mocks.gcsPut).toHaveBeenCalledWith(
+      'Rock/A B.mp3',
+      expect.any(Buffer),
+      expect.objectContaining({ contentType: 'audio/mp4', allowOverwrite: true }),
+    );
   });
 
   it('scadenza a metà pagina: riparte dallo stesso cursore', async () => {
@@ -188,6 +194,8 @@ describe('copyBlobBatch', () => {
     const r = await copyBlobBatch({ dryRun: true, cursor: 'c1', deadlineMs: 2, now: () => t++ });
     expect(r.done).toBe(false);
     expect(r.cursor).toBe('c1');
+    // Almeno un file per lotto, anche con poco tempo: il lotto non resta mai fermo.
+    expect(r.scanned).toBe(1);
   });
 
   it('un errore su un file non ferma il lotto e non espone il token', async () => {
@@ -199,5 +207,6 @@ describe('copyBlobBatch', () => {
     vi.unstubAllGlobals();
     expect(r.failures).toHaveLength(2);
     expect(JSON.stringify(r.failures)).not.toContain('SEGRETO');
+    expect(r.failures[0]?.reason).toContain('lettura da Vercel Blob non riuscita');
   });
 });

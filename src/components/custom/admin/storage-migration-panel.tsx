@@ -18,6 +18,15 @@ import {
 
 const ENDPOINT = '/api/admin/storage/migrate';
 
+/** Il messaggio della route (apiFetch mette il corpo della risposta in `cause`). */
+function errorText(error: unknown, fallback: string): string {
+  const cause =
+    error instanceof Error ? (error.cause as { message?: unknown } | undefined) : undefined;
+  if (cause && typeof cause.message === 'string' && cause.message) return cause.message;
+  if (error instanceof Error && error.message) return `${fallback} (${error.message})`;
+  return fallback;
+}
+
 type Totals = {
   dryRun: boolean;
   batches: number;
@@ -40,6 +49,7 @@ export function StorageMigrationPanel() {
   const [totals, setTotals] = useState<Totals | null>(null);
   const [rewrite, setRewrite] = useState<StorageRewrite | null>(null);
   const [busy, setBusy] = useState(false);
+  const [lastError, setLastError] = useState<string | null>(null);
   const stop = useRef(false);
 
   const load = useCallback(async () => {
@@ -56,6 +66,7 @@ export function StorageMigrationPanel() {
 
   async function runCopy(dryRun: boolean) {
     setBusy(true);
+    setLastError(null);
     stop.current = false;
     const sum: Totals = {
       dryRun,
@@ -93,8 +104,10 @@ export function StorageMigrationPanel() {
             : `Copia finita: ${sum.copied} file copiati, ${sum.skipped} già presenti.`
           : 'Copia fermata: riprendi quando vuoi (i file già copiati si saltano).',
       );
-    } catch {
-      toast.error('Un lotto non è riuscito: riavvia, i file già copiati si saltano.');
+    } catch (error) {
+      const text = errorText(error, 'Un lotto non è riuscito');
+      setLastError(text);
+      toast.error(`${text} — riavvia: i file già copiati si saltano.`);
     } finally {
       setBusy(false);
       void load();
@@ -115,8 +128,10 @@ export function StorageMigrationPanel() {
           ? `Prova: ${result.uploads.rewritten} brani pronti, ${result.uploads.missing.length} ancora da copiare.`
           : `Riferimenti aggiornati: ${result.uploads.rewritten} brani.`,
       );
-    } catch {
-      toast.error('Aggiornamento dei riferimenti non riuscito.');
+    } catch (error) {
+      const text = errorText(error, 'Aggiornamento dei riferimenti non riuscito');
+      setLastError(text);
+      toast.error(text);
     } finally {
       setBusy(false);
       void load();
@@ -150,6 +165,15 @@ export function StorageMigrationPanel() {
           <p className="text-muted-foreground">Caricamento dello stato…</p>
         )}
       </article>
+
+      {lastError ? (
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive p-4 text-sm text-destructive"
+        >
+          Ultimo errore: {lastError}
+        </p>
+      ) : null}
 
       <article className="grid gap-3 rounded-xl border border-border bg-card p-5">
         <h2 className="font-semibold">1–2. Copia dei file</h2>

@@ -19,6 +19,7 @@ import {
   copyBlobBatch,
   MigrationNotConfigured,
   migrationStatus,
+  reasonOf,
   rewriteReferences,
 } from '@/lib/storage/migrate-blob-to-gcs.server';
 
@@ -70,6 +71,7 @@ export async function POST(request: Request) {
       return accountAdminError('not_configured', 503, error.message);
     }
     logAccountAdminError(`migrazione (${parsed.data.action}) non riuscita`, error);
-    return accountAdminError('migration_failed', 502, 'Lotto non riuscito: riprova dal cursore.');
+    // Il motivo (senza token né firme) torna all'admin: senza, un lotto fallito è indiagnosticabile.
+    return accountAdminError('migration_failed', 502, `Lotto non riuscito: ${reasonOf(error)}`);
   }
 }
