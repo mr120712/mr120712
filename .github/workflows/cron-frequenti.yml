@@ -1,0 +1,67 @@
+# @polsia:user-owned — i cron FREQUENTI di Solco, da GitHub Actions invece che da Vercel Cron.
+# Il piano Hobby di Vercel accetta solo cron giornalieri (e rifiuta TUTTO il deploy se ce n'è uno
+# più frequente), quindi qui girano:
+#   - Skynet, la sentinella (/api/cron/skynet)               ogni 5 minuti (il minimo di GitHub)
+#   - il risveglio del worker yt-dlp (/api/cron/ytdlp-keepwarm) ogni 10 minuti
+# In vercel.json le stesse rotte restano una volta al giorno, come riserva.
+#
+# PASSO OBBLIGATORIO (una volta): GitHub → Settings → Secrets and variables → Actions →
+# New repository secret «CRON_SECRET» con lo STESSO valore di CRON_SECRET su Vercel. Senza, i giri
+# finiscono con un avviso e non chiamano il sito. Facoltativa la variabile «SITE_URL» (predefinito
+# https://www.solcomusic.online).
+# Note: GitHub esegue i cron programmati solo sul branch predefinito (claude/new-session-e8afhd),
+# con qualche minuto di ritardo nei momenti di carico; disattiva i workflow programmati dei
+# repository senza attività per 60 giorni (si riattivano da Actions → Enable workflow).
+name: Cron frequenti (Skynet e worker)
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+    - cron: '3-59/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: cron-frequenti-${{ github.event.schedule || 'manuale' }}
+  cancel-in-progress: false
+
+jobs:
+  skynet:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '*/5 * * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Skynet (/api/cron/skynet)
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://www.solcomusic.online' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::warning::Manca il secret CRON_SECRET (stesso valore di Vercel): Skynet non chiamato."
+            exit 0
+          fi
+          # La risposta non si stampa: solo lo stato HTTP.
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 75 \
+            -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/skynet" || echo 000)
+          echo "Skynet: HTTP $code"
+          [ "$code" = 200 ] || [ "$code" = 202 ]
+
+  ytdlp-keepwarm:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '3-59/10 * * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Risveglio del worker (/api/cron/ytdlp-keepwarm)
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://www.solcomusic.online' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::warning::Manca il secret CRON_SECRET (stesso valore di Vercel): worker non svegliato."
+            exit 0
+          fi
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 45 \
+            -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/ytdlp-keepwarm" || echo 000)
+          echo "Keepwarm: HTTP $code"
+          [ "$code" = 200 ]
