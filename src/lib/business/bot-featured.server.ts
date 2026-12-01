@@ -445,6 +445,8 @@ export type EvidenzaOutcome =
       title: string;
       artist: string | null;
       byteLength: number;
+      /** Copertina incorporata nell'MP3 (la Home la mostra). */
+      cover: boolean;
       /** Problemi non bloccanti (titoli.json non aggiornato, catalogo non rinfrescato subito). */
       warnings: string[];
     }
@@ -608,6 +610,7 @@ export async function publishBotVideoAsFeatured(
     title: names.title,
     artist: names.artist,
     byteLength: mp3.bytes.byteLength,
+    cover: mp3.cover,
     warnings,
   };
 }

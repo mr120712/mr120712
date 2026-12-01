@@ -70,6 +70,62 @@ class AudioTest(unittest.TestCase):
         again = self.client.post("/audio", json={"file": name}, headers=AUTH)
         self.assertEqual(again.json()["file"], body["file"])
 
+    def _cover_info(self, mp3: Path) -> tuple[int, int, str] | None:
+        """(larghezza, altezza, colore medio «r,g,b») della copertina incorporata, o None."""
+        probe = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries",
+             "stream=width,height:stream_disposition=attached_pic", "-of", "csv=p=0", str(mp3)],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        if not probe:
+            return None
+        width, height, attached = probe.split(",")[:3]
+        self.assertEqual(attached, "1")
+        pixel = subprocess.run(
+            ["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(mp3), "-map", "0:v:0",
+             "-vf", "scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+            capture_output=True, check=True,
+        ).stdout
+        return int(width), int(height), ",".join(str(b) for b in pixel[:3])
+
+    def test_cover_from_video_frame(self):
+        name = self._clip()
+        mp3 = self.client.post("/audio", json={"file": name}, headers=AUTH).json()
+        self.assertTrue(mp3["cover"])
+        info = self._cover_info(worker.DOWNLOAD_DIR / mp3["file"])
+        self.assertIsNotNone(info)
+        self.assertEqual(info[:2], (600, 600))  # quadrata
+
+    def test_cover_prefers_downloaded_thumbnail_then_deletes_it(self):
+        name = self._clip()  # video nero
+        token = name.split(".")[0]
+        thumb = worker.DOWNLOAD_DIR / f"{token}.jpg"
+        subprocess.run(
+            ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+             "color=c=red:s=1280x720:d=1", "-frames:v", "1", str(thumb)],
+            check=True,
+        )
+        mp3 = self.client.post("/audio", json={"file": name}, headers=AUTH).json()
+        self.assertTrue(mp3["cover"])
+        width, height, rgb = self._cover_info(worker.DOWNLOAD_DIR / mp3["file"])
+        self.assertEqual((width, height), (600, 600))
+        r, g, b = (int(x) for x in rgb.split(","))
+        self.assertGreater(r, 200)  # rossa: è la miniatura, non il fotogramma nero
+        self.assertLess(g, 60)
+        self.assertFalse(thumb.exists())
+        self.assertFalse((worker.DOWNLOAD_DIR / f"{token}.cover.jpg").exists())
+
+    def test_audio_only_source_has_no_cover(self):
+        name = f"{uuid.uuid4().hex}.m4a"
+        subprocess.run(
+            ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+             "sine=frequency=440:duration=2", "-c:a", "aac", str(worker.DOWNLOAD_DIR / name)],
+            check=True,
+        )
+        mp3 = self.client.post("/audio", json={"file": name}, headers=AUTH).json()
+        self.assertFalse(mp3["cover"])
+        self.assertIsNone(self._cover_info(worker.DOWNLOAD_DIR / mp3["file"]))
+
     def test_rejects_names_outside_download_dir(self):
         for bad in ("../etc/passwd", "x.mp4", "/tmp/a.mp4", f"{uuid.uuid4().hex}/x.mp4"):
             r = self.client.post("/audio", json={"file": bad}, headers=AUTH)
