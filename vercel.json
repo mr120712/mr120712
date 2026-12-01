@@ -52,7 +52,7 @@
     },
     {
       "path": "/api/cron/skynet",
-      "schedule": "* * * * *"
+      "schedule": "11 6 * * *"
     },
     {
       "path": "/api/cron/telegram-webhook",
@@ -60,7 +60,7 @@
     },
     {
       "path": "/api/cron/ytdlp-keepwarm",
-      "schedule": "*/10 * * * *"
+      "schedule": "29 7 * * *"
     }
   ],
   "rewrites": [
