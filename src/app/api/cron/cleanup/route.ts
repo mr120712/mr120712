@@ -1,4 +1,4 @@
-// @polsia:user-owned — pulizia giornaliera (Vercel Cron, vedi vercel.json). Dati dell'API YouTube
+// @polsia:user-owned — pulizia giornaliera (GitHub Actions, vedi .github/workflows/cron-giornalieri.yml). Dati dell'API YouTube
 // (norme: cancellati o aggiornati entro 30 giorni da quando YouTube li ha inviati; qui con
 // margine, così tra due esecuzioni nulla supera circa 29 giorni): ricerche salvate oltre 28
 // giorni e classifiche oltre 24 ore, brani risolti scaduti o arrivati da YouTube oltre 28 giorni

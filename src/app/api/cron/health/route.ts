@@ -1,4 +1,4 @@
-// @polsia:user-owned — controllo automatico giornaliero (Vercel Cron, vedi vercel.json): esegue
+// @polsia:user-owned — controllo automatico giornaliero (GitHub Actions, vedi .github/workflows/cron-giornalieri.yml): esegue
 // tutti i controlli interni e salva l'esito. Vercel invia "Authorization: Bearer <CRON_SECRET>";
 // senza segreto valido risponde 401.
 import 'server-only';
