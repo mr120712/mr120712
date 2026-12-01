@@ -8,7 +8,12 @@
 import 'server-only';
 import { del, put } from '@vercel/blob';
 import { z } from 'zod';
-import { ytdlpServiceKey, ytdlpServiceUrl } from '@/lib/business/bot-video.server';
+import {
+  deleteWorkerFile,
+  workerFileName,
+  ytdlpServiceKey,
+  ytdlpServiceUrl,
+} from '@/lib/business/bot-video.server';
 import { prisma } from '@/lib/db';
 import { BOT_MP3_PREFIX } from '@/lib/music/public-uploads.server';
 
@@ -31,20 +36,12 @@ const AudioResponseSchema = z.object({
   filesize: z.number().int().nonnegative().max(10_000_000_000).nullish(),
 });
 
+export { workerFileName };
+
 export type BotMp3Outcome =
   | { status: 'ok'; uploadId: string; title: string; byteLength: number }
   | { status: 'skipped'; detail: string }
   | { status: 'failed'; detail: string };
-
-/** Nome del file sul worker dal suo link firmato (…/file/<nome>?exp&sig), o null. */
-export function workerFileName(mediaUrl: string): string | null {
-  try {
-    const match = /\/file\/([0-9a-f]{32}\.[A-Za-z0-9]{1,8})$/.exec(new URL(mediaUrl).pathname);
-    return match?.[1] ?? null;
-  } catch {
-    return null;
-  }
-}
 
 /** Interruttore: acceso di default; BOT_VIDEO_MP3=0 lo spegne. */
 export function botVideoMp3Enabled(env: Env = process.env): boolean {
@@ -186,6 +183,9 @@ export async function importBotVideoAsMp3(
     bytes = await res.arrayBuffer();
   } catch {
     return { status: 'failed', detail: 'download dell’MP3 non riuscito' };
+  } finally {
+    // L'MP3 sul worker non serve più (preso, o comunque non recuperabile): via subito dal disco.
+    await deleteWorkerFile(audio.file ?? workerFileName(audio.url), env, fetchImpl);
   }
   if (bytes.byteLength === 0) return { status: 'failed', detail: 'MP3 vuoto' };
   if (bytes.byteLength > BOT_MP3_MAX_BYTES)

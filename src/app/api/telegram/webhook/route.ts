@@ -26,8 +26,10 @@ import {
 } from '@/lib/business/artex-telegram';
 import {
   botVideoExperimentalEnabled,
+  deleteWorkerFile,
   requestBotVideo,
   videoCommandRegex,
+  workerFileName,
 } from '@/lib/business/bot-video.server';
 import { importBotVideoAsMp3 } from '@/lib/business/bot-video-mp3.server';
 import { askDeepseek } from '@/lib/business/deepseek-chat.server';
@@ -425,6 +427,9 @@ async function handleUpdate(
     }
     // Il tempo che resta dentro maxDuration (120 s), tolto quello già speso per il video.
     await saveBotVideoAsMp3(chatId, outcome.result, 100_000 - elapsedMs);
+    // Il video è già dentro Telegram (o nell'MP3 sul sito): via SUBITO dal disco del worker. Se è
+    // arrivato solo come LINK resta lì fino alla pulizia automatica, o il link smetterebbe di funzionare.
+    if (sent) await deleteWorkerFile(workerFileName(mediaUrl));
     return;
   }
 
