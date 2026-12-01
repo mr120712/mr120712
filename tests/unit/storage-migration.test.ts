@@ -125,32 +125,58 @@ describe('copyBlobBatch', () => {
     expect(mocks.get).not.toHaveBeenCalled();
   });
 
-  it('copia: stessa chiave e tipo, accesso giusto, verifica la dimensione', async () => {
-    mocks.list.mockResolvedValue(page);
-    let copied = false;
+  it('copia: pubblico dal CDN senza token, privato con get(pathname codificato)', async () => {
+    const mixed = {
+      blobs: [
+        { url: 'https://s.public.blob.vercel-storage.com/a.mp3', pathname: 'a.mp3', size: 3 },
+        {
+          url: 'https://s.private.blob.vercel-storage.com/Rock/A%20B.mp3',
+          pathname: 'Rock/A B.mp3',
+          size: 4,
+        },
+      ],
+      hasMore: false,
+    };
+    mocks.list.mockResolvedValue(mixed);
+    const copied = new Map<string, number>();
     mocks.gcsHead.mockImplementation(async (key: string) => {
-      if (key === 'diritti.json') return { size: 2 };
-      if (copied) return { size: 3 };
-      throw new BlobNotFoundError();
+      const size = copied.get(key);
+      if (size === undefined) throw new BlobNotFoundError();
+      return { size };
     });
+    const fetchMock = vi.fn(
+      async () => new Response('mp3', { headers: { 'content-type': 'audio/mpeg' } }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
     mocks.get.mockResolvedValue({
       statusCode: 200,
-      stream: new Response('mp3').body,
-      blob: { contentType: 'audio/mpeg', cacheControl: '' },
+      stream: new Response('priv').body,
+      blob: { contentType: 'audio/mp4', cacheControl: '' },
     });
-    mocks.gcsPut.mockImplementation(async (key: string) => {
-      copied = true;
+    mocks.gcsPut.mockImplementation(async (key: string, bytes: Buffer) => {
+      copied.set(key, bytes.length);
       return { pathname: key };
     });
     const r = await copyBlobBatch({ dryRun: false });
+    vi.unstubAllGlobals();
     expect(r.failures).toEqual([]);
-    expect(r.copied).toBe(1);
-    expect(mocks.get).toHaveBeenCalledWith(
-      page.blobs[0]?.url,
-      expect.objectContaining({ access: 'public' }),
-    );
+    expect(r.copied).toBe(2);
+    expect(fetchMock).toHaveBeenCalledWith(mixed.blobs[0]?.url, {
+      cache: 'no-store',
+      redirect: 'error',
+    });
+    expect(mocks.get).toHaveBeenCalledTimes(1);
+    expect(mocks.get).toHaveBeenCalledWith('Rock/A%20B.mp3', {
+      access: 'private',
+      token: ENV.BLOB_READ_WRITE_TOKEN,
+      useCache: false,
+    });
     expect(mocks.gcsPut).toHaveBeenCalledWith('a.mp3', expect.any(Buffer), {
       contentType: 'audio/mpeg',
+      allowOverwrite: true,
+    });
+    expect(mocks.gcsPut).toHaveBeenCalledWith('Rock/A B.mp3', expect.any(Buffer), {
+      contentType: 'audio/mp4',
       allowOverwrite: true,
     });
   });
@@ -168,7 +194,9 @@ describe('copyBlobBatch', () => {
     mocks.list.mockResolvedValue(page);
     mocks.gcsHead.mockRejectedValue(new BlobNotFoundError());
     mocks.get.mockRejectedValue(new Error('Access denied vercel_blob_rw_SEGRETO'));
+    vi.stubGlobal('fetch', async () => new Response('', { status: 403 }));
     const r = await copyBlobBatch({ dryRun: false });
+    vi.unstubAllGlobals();
     expect(r.failures).toHaveLength(2);
     expect(JSON.stringify(r.failures)).not.toContain('SEGRETO');
   });

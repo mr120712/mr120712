@@ -70,23 +70,78 @@ function reasonOf(error: unknown): string {
     .slice(0, 200);
 }
 
+/** Ogni cartella codificata, come fanno le route del sito che leggono gli stessi file. */
+function encodePathname(pathname: string): string {
+  return pathname.split('/').map(encodeURIComponent).join('/');
+}
+
+type ReadResult = { bytes: Buffer; contentType: string };
+
+async function viaGet(
+  target: string,
+  access: 'public' | 'private',
+  token: string,
+): Promise<ReadResult> {
+  const result = await vercelBlob.get(target, { access, token, useCache: false });
+  if (!result || result.statusCode !== 200 || !result.stream) {
+    throw new Error('lettura da Vercel Blob non riuscita');
+  }
+  return {
+    bytes: Buffer.from(await new Response(result.stream).arrayBuffer()),
+    contentType: result.blob.contentType ?? '',
+  };
+}
+
+async function viaCdn(url: string): Promise<ReadResult> {
+  const response = await fetch(url, { cache: 'no-store', redirect: 'error' });
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new Error(`CDN di Vercel Blob: HTTP ${response.status}`);
+  }
+  return {
+    bytes: Buffer.from(await response.arrayBuffer()),
+    contentType: response.headers.get('content-type') ?? '',
+  };
+}
+
+/**
+ * Legge un oggetto da Vercel Blob come fanno già le route del sito: un file PUBBLICO dal suo URL
+ * del CDN senza token, un file PRIVATO con get(pathname codificato, access 'private'). Se il
+ * primo modo fallisce prova gli altri (lo stesso store può avere oggetti pubblici e privati).
+ */
+async function readFromBlob(
+  token: string,
+  item: { url: string; pathname: string },
+): Promise<ReadResult> {
+  const encoded = encodePathname(item.pathname);
+  const attempts: (() => Promise<ReadResult>)[] = isPublicBlobUrl(item.url)
+    ? [() => viaCdn(item.url), () => viaGet(encoded, 'public', token)]
+    : [
+        () => viaGet(encoded, 'private', token),
+        () => viaGet(item.url, 'private', token),
+        () => viaCdn(item.url),
+      ];
+  let lastError: unknown = null;
+  for (const attempt of attempts) {
+    try {
+      return await attempt();
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError ?? new Error('lettura da Vercel Blob non riuscita');
+}
+
 async function copyOne(
   token: string,
   item: { url: string; pathname: string; size: number },
 ): Promise<void> {
-  const result = await vercelBlob.get(item.url, {
-    access: isPublicBlobUrl(item.url) ? 'public' : 'private',
-    token,
-    useCache: false,
-  });
-  if (!result || result.statusCode !== 200 || !result.stream) {
-    throw new Error('lettura da Vercel Blob non riuscita');
-  }
-  const bytes = Buffer.from(await new Response(result.stream).arrayBuffer());
-  if (bytes.length !== item.size)
+  const { bytes, contentType } = await readFromBlob(token, item);
+  if (bytes.length !== item.size) {
     throw new Error(`dimensione letta ${bytes.length} ≠ ${item.size}`);
+  }
   const saved = await gcs.put(item.pathname, bytes, {
-    contentType: result.blob.contentType || 'application/octet-stream',
+    contentType: contentType || 'application/octet-stream',
     allowOverwrite: true,
   });
   const size = await existingSize(saved.pathname);
