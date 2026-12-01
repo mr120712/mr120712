@@ -95,6 +95,11 @@ import {
   withLiveStatus,
   withSkynetScan,
 } from '@/lib/business/telegram-progress.server';
+import {
+  answerTelegramSupport,
+  SUPPORT_COMMAND,
+  TELEGRAM_SUPPORT_USAGE,
+} from '@/lib/business/telegram-support.server';
 import { InstagramFinderRequestSchema } from '@/lib/contracts/instagram-finder';
 import { SKYNET_CHAT_MAX_QUESTION, SKYNET_CHAT_SUGGESTIONS } from '@/lib/contracts/skynet-chat';
 import { prisma } from '@/lib/db';
@@ -119,7 +124,7 @@ export const maxDuration = 120;
 const CONNECT_HINT = 'Apri Solco per collegare il tuo account 👇';
 
 const HELP_TEXT =
-  '<b>Solco Music</b> 🎧\n\nEcco cosa posso fare:\n• /menu — il menu con i pulsanti\n• /invita — invita amici: Premium gratis per entrambi 🎁\n• /cerca parole — trova musica Creative Commons\n• /scarica — scarica i TUOI brani caricati su Solco\n• /codice — il tuo codice di invito\n• /app — apri Solco (Mini App)\n\nTocca <b>Apri Solco</b> per aprire l’app qui dentro, come Mini App.';
+  '<b>Solco Music</b> 🎧\n\nEcco cosa posso fare:\n• /menu — il menu con i pulsanti\n• /invita — invita amici: Premium gratis per entrambi 🎁\n• /cerca parole — trova musica Creative Commons\n• /scarica — scarica i TUOI brani caricati su Solco\n• /assistenza domanda — l’assistenza AI di Solco (o scrivimi e basta)\n• /codice — il tuo codice di invito\n• /app — apri Solco (Mini App)\n\nTocca <b>Apri Solco</b> per aprire l’app qui dentro, come Mini App.';
 
 const MENU_TEXT =
   '<b>Menu Solco</b> 🎧\nMusica gratis, radio e podcast.\n\n🎁 <b>Invita un amico</b>: quando si abbona, un mese di Premium gratis per <b>entrambi</b>.';
@@ -214,6 +219,22 @@ async function handleUpdate(
       parseMode: 'HTML',
       replyMarkup: miniAppKeyboard(chatType),
     });
+    return;
+  }
+
+  // /assistenza <domanda> (alias /aiuto, /supporto) → l'assistenza AI del sito. Solo in privato: lì
+  // l'agente può leggere piano e ascolti dell'account collegato, che in un gruppo vedrebbero tutti.
+  const support = SUPPORT_COMMAND.exec(text);
+  if (support) {
+    if (chatType !== 'private') {
+      await sendTelegramMessage(
+        chatId,
+        'Per l’assistenza scrivimi in privato: apri la chat col bot e fammi la tua domanda.',
+        { replyMarkup: miniAppKeyboard(chatType) },
+      );
+      return;
+    }
+    await replyWithSupport(chatId, support[1] ?? '', replyToText);
     return;
   }
 
@@ -740,11 +761,49 @@ async function handleUpdate(
     return;
   }
 
+  // Testo libero in privato (non un comando) → una domanda per l'assistenza AI.
+  if (chatType === 'private' && !text.startsWith('/')) {
+    await replyWithSupport(chatId, text, replyToText);
+    return;
+  }
+
   await sendTelegramMessage(
     chatId,
-    'Prova <b>/cerca lofi</b> per trovare musica, <b>/codice</b> per il tuo codice di invito, o <b>/help</b>.',
+    'Prova <b>/cerca lofi</b> per trovare musica, <b>/codice</b> per il tuo codice di invito, <b>/assistenza</b> per una domanda su Solco, o <b>/help</b>.',
     { parseMode: 'HTML', replyMarkup: miniAppKeyboard(chatType) },
   );
+}
+
+/** Risposta dell'assistenza AI in chat (testo semplice), con gli stessi limiti del widget del sito. */
+async function replyWithSupport(
+  chatId: string,
+  question: string,
+  replyToText: string | null,
+): Promise<void> {
+  if (!question.trim()) {
+    await sendTelegramMessage(chatId, TELEGRAM_SUPPORT_USAGE);
+    return;
+  }
+  const limited =
+    (await enforceRateLimit('solco.support', `tg:${chatId}`)) ??
+    (await enforceRateLimit('solco.support.global', 'global'));
+  if (limited) {
+    await sendTelegramMessage(
+      chatId,
+      'Hai fatto molte domande di fila: riprova tra qualche minuto, oppure leggi la guida su Solco (/guida).',
+    );
+    return;
+  }
+  const { value: answer, messageId } = await withLiveStatus(
+    chatId,
+    () => answerTelegramSupport({ chatId, question, replyToText }),
+    {
+      frame: (_ms, tick) => `💬 Sto scrivendo${'.'.repeat((tick % 3) + 1)}`,
+      waitingText: '💬 Sto scrivendo…',
+      action: 'typing',
+    },
+  );
+  await finishProgress(chatId, messageId, answer, { disableWebPagePreview: true });
 }
 
 /** Confronto del secret in tempo COSTANTE (niente timing leak sul segreto del webhook). */
