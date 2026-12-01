@@ -678,7 +678,7 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
       );
       const done = texts().find((t) => t.includes('nei brani in evidenza ('));
       expect(done).toContain('Queen – Bohemian Rhapsody');
-      expect(done).toContain('diritti.json ✅ (propria · Mario Rossi) · titoli.json ✅');
+      expect(done).toContain('diritti.json ✅ (propria · Mario Rossi · testo) · titoli.json ✅');
       expect(mocks.deleteWorkerFile).toHaveBeenCalledWith(`${'b'.repeat(32)}.mp4`);
     });
 
