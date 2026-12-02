@@ -50,6 +50,11 @@ import {
   deepseekTelegramMessages,
 } from '@/lib/business/deepseek-telegram';
 import {
+  applyFeaturedRepair,
+  previewFeaturedRepair,
+  type RepairPlan,
+} from '@/lib/business/featured-repair.server';
+import {
   findInstagramCreators,
   suggestInstagramCreatorsWithoutApi,
 } from '@/lib/business/instagram-finder.server';
@@ -984,6 +989,12 @@ async function saveBotVideoAsMp3(
 
 /** /evidenza: dal link (o descrizione) al brano in evidenza, con diritti.json e titoli.json. */
 async function handleEvidenza(chatId: string, raw: string): Promise<void> {
+  // /evidenza ripara [conferma] → pulizia dei brani in evidenza (anteprima, poi applica).
+  const repair = /^ripara(?:\s+(conferma))?$/i.exec(raw.trim());
+  if (repair) {
+    await handleFeaturedRepair(chatId, Boolean(repair[1]));
+    return;
+  }
   const parsed = parseEvidenzaArgs(raw);
   if (!parsed.ok) {
     await sendTelegramMessage(
@@ -1081,4 +1092,82 @@ async function handleEvidenza(chatId: string, raw: string): Promise<void> {
     parseMode: 'HTML',
     disableWebPagePreview: true,
   });
+}
+
+/** Riepilogo leggibile (HTML) del piano di pulizia dei brani in evidenza. */
+function repairSummary(plan: RepairPlan): string[] {
+  const lines = [
+    `<b>Brani in evidenza</b>: ${plan.tracks}`,
+    `diritti.json: <b>${escapeTelegramHtml(plan.rightsStatus)}</b> · dichiarati ${plan.declaredBefore}${
+      plan.declaredAfter !== null && plan.declaredAfter !== plan.declaredBefore
+        ? ` → ${plan.declaredAfter} dopo la riparazione`
+        : ''
+    }`,
+  ];
+  if (plan.rightsStatus !== 'valid') {
+    for (const r of plan.rightsReasons.slice(0, 3)) lines.push(`  • ${escapeTelegramHtml(r)}`);
+  }
+  if (plan.rights.status === 'ok') {
+    for (const c of plan.rights.changes) lines.push(`🛠 ${escapeTelegramHtml(c)}`);
+  } else if (plan.rights.status === 'unrepairable') {
+    lines.push(`⚠️ ${escapeTelegramHtml(plan.rights.reason)}`);
+  }
+  if (plan.duplicates.length) {
+    lines.push(`🗑 Doppioni da cancellare (${plan.duplicates.length}):`);
+    for (const d of plan.duplicates.slice(0, 10))
+      lines.push(`  • ${escapeTelegramHtml(d.pathname)}`);
+  }
+  if (plan.titles.length) {
+    lines.push(`✏️ Titoli da ripulire (${plan.titles.length}):`);
+    for (const t of plan.titles.slice(0, 10)) {
+      lines.push(`  • ${escapeTelegramHtml(t.from)} → ${escapeTelegramHtml(t.to)}`);
+    }
+  }
+  if (plan.titlesError) lines.push(`⚠️ ${escapeTelegramHtml(plan.titlesError)}`);
+  if (plan.undeclared.length) {
+    lines.push(
+      `ℹ️ ${plan.undeclared.length} brani restano senza diritti dichiarati: in Home si vedono, ma niente ricerca, condivisione né generi. Dichiarali (licenza e titolare) o toglili.`,
+    );
+  }
+  return lines;
+}
+
+async function handleFeaturedRepair(chatId: string, confirm: boolean): Promise<void> {
+  const format = { parseMode: 'HTML' as const, disableWebPagePreview: true };
+  if (!confirm) {
+    const plan = await previewFeaturedRepair();
+    if ('error' in plan) {
+      await sendTelegramMessage(chatId, `❌ ${escapeTelegramHtml(plan.error)}.`, format);
+      return;
+    }
+    const nothing =
+      plan.rights.status !== 'ok' && plan.duplicates.length === 0 && plan.titles.length === 0;
+    const lines = [
+      '🔎 <b>Anteprima della pulizia</b> (non ho cambiato niente)',
+      ...repairSummary(plan),
+      '',
+      nothing
+        ? 'Niente da riparare in automatico.'
+        : 'Per applicare scrivi <b>/evidenza ripara conferma</b>.',
+    ];
+    await sendTelegramMessage(chatId, lines.join('\n').slice(0, 3900), format);
+    return;
+  }
+  const result = await applyFeaturedRepair();
+  if ('error' in result) {
+    await sendTelegramMessage(chatId, `❌ ${escapeTelegramHtml(result.error)}.`, format);
+    return;
+  }
+  const lines = [
+    '🧹 <b>Pulizia fatta</b>',
+    ...result.done.map((d) => `✅ ${escapeTelegramHtml(d)}`),
+    ...result.failed.map((f) => `❌ ${escapeTelegramHtml(f)}`),
+  ];
+  if (result.done.length === 0 && result.failed.length === 0) lines.push('Niente da riparare.');
+  if (result.plan.undeclared.length) {
+    lines.push(
+      `ℹ️ ${result.plan.undeclared.length} brani restano senza diritti dichiarati: dichiarali o toglili.`,
+    );
+  }
+  await sendTelegramMessage(chatId, lines.join('\n').slice(0, 3900), format);
 }
