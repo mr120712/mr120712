@@ -273,6 +273,7 @@ export async function resolveVideoDownload(
   intent: VideoIntent,
   env: Env = process.env,
   fetchImpl: FetchLike = fetch,
+  timeoutMs: number = BOT_VIDEO_WORKER_TIMEOUT_MS,
 ): Promise<BotVideoOutcome> {
   const base = ytdlpServiceUrl(env);
   if (!base) return { status: 'not_configured' };
@@ -290,7 +291,7 @@ export async function resolveVideoDownload(
       },
       body: JSON.stringify({ ...payload, format: 'best' }),
       cache: 'no-store',
-      signal: AbortSignal.timeout(BOT_VIDEO_WORKER_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
     return { status: 'failed', detail: WORKER_TIMEOUT_DETAIL };
@@ -344,32 +345,71 @@ export function wakeVideoWorker(
 }
 
 /**
+ * Tempo totale entro cui requestBotVideo deve finire, anche riprovando: il webhook ha 120 s e dopo il
+ * video servono ancora l'invio su Telegram e l'MP3 per il sito.
+ */
+export const BOT_VIDEO_TOTAL_BUDGET_MS = 85_000;
+/** Sotto questo margine un secondo tentativo non ha senso: un download vero richiede qualche secondo. */
+export const BOT_VIDEO_MIN_RETRY_MS = 10_000;
+
+/**
  * Interpreta la richiesta e risolve il download in un solo passo (AI + worker). Mai throw. Mentre l'AI
- * interpreta, il worker viene svegliato in parallelo; se il download scade mentre il worker si stava
- * ancora avviando, il messaggio lo dice (e un nuovo tentativo, a worker sveglio, è veloce).
+ * interpreta, il worker viene svegliato in parallelo. Se il download scade mentre il worker si stava
+ * ancora avviando (piano gratuito di Render: dorme dopo 15 minuti), si aspetta che finisca di
+ * svegliarsi e si RIPROVA da soli una volta, nel tempo che resta; solo se neanche così basta, il
+ * messaggio chiede di riprovare.
  */
 export async function requestBotVideo(
   input: string,
   env: Env = process.env,
   fetchImpl: FetchLike = fetch,
+  budgetMs: number = BOT_VIDEO_TOTAL_BUDGET_MS,
 ): Promise<BotVideoOutcome> {
+  const started = Date.now();
+  const left = () => budgetMs - (Date.now() - started);
   const wake = wakeVideoWorker(env, fetchImpl);
   const intent = await interpretVideoRequest(input, env).catch(
     (): VideoIntent => ({ url: extractUrl(input), query: input, title: input }),
   );
-  const result = await resolveVideoDownload(intent, env, fetchImpl);
-  if (result.status === 'failed' && result.detail === WORKER_TIMEOUT_DETAIL) {
-    // Il risveglio è finito? Si aspetta al più un attimo: se è ancora in corso, il worker dormiva.
-    const pending = Symbol('pending');
-    const wakeMs = await Promise.race([
+  const result = await resolveVideoDownload(
+    intent,
+    env,
+    fetchImpl,
+    Math.min(BOT_VIDEO_WORKER_TIMEOUT_MS, Math.max(left(), BOT_VIDEO_MIN_RETRY_MS)),
+  );
+  if (result.status !== 'failed' || result.detail !== WORKER_TIMEOUT_DETAIL) return result;
+
+  // Il risveglio è finito? Si aspetta al più un attimo: se è ancora in corso, il worker dormiva.
+  const pending = Symbol('pending');
+  const wakeMs = await Promise.race([
+    wake,
+    new Promise<typeof pending>((r) => setTimeout(() => r(pending), 50)),
+  ]);
+  const wasCold = wakeMs === pending || wakeMs === null || wakeMs >= WORKER_COLD_START_MS;
+  if (!wasCold) return result; // il worker era sveglio: il timeout è del download stesso
+
+  // Si aspetta la fine del risveglio (senza sforare il budget), poi un secondo tentativo.
+  let awake = wakeMs !== pending && wakeMs !== null;
+  if (wakeMs === pending && left() > BOT_VIDEO_MIN_RETRY_MS) {
+    const timedOut = Symbol('timedOut');
+    const woke = await Promise.race([
       wake,
-      new Promise<typeof pending>((r) => setTimeout(() => r(pending), 50)),
+      new Promise<typeof timedOut>((r) =>
+        setTimeout(() => r(timedOut), Math.max(0, left() - BOT_VIDEO_MIN_RETRY_MS)),
+      ),
     ]);
-    if (wakeMs === pending || wakeMs === null || wakeMs >= WORKER_COLD_START_MS) {
-      return { status: 'failed', detail: WORKER_COLD_START_DETAIL };
-    }
+    awake = woke !== timedOut && woke !== null;
   }
-  return result;
+  if (awake && left() >= BOT_VIDEO_MIN_RETRY_MS) {
+    const retry = await resolveVideoDownload(
+      intent,
+      env,
+      fetchImpl,
+      Math.min(BOT_VIDEO_WORKER_TIMEOUT_MS, left()),
+    );
+    if (retry.status !== 'failed' || retry.detail !== WORKER_TIMEOUT_DETAIL) return retry;
+  }
+  return { status: 'failed', detail: WORKER_COLD_START_DETAIL };
 }
 
 /** Nome di un file del worker (quello del link …/file/<nome>), o null per ogni altro URL. */
