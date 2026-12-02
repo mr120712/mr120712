@@ -33,7 +33,7 @@ final class SolcoScreenshotTests: XCTestCase {
         app.launch()
         Thread.sleep(forTimeInterval: 3)
 
-        let names = ["01-discover", "02-community", "03-messages", "04-player", "05-account"]
+        let names = ["01-home", "02-search", "03-radio", "04-podcasts", "05-library"]
         let tabBar = app.tabBars.firstMatch
         if tabBar.waitForExistence(timeout: 20) {
             let count = tabBar.buttons.count
@@ -48,6 +48,19 @@ final class SolcoScreenshotTests: XCTestCase {
         } else {
             // iPad (NavigationSplitView): nessuna tab bar. Cattura comunque la schermata corrente.
             snapshot("01-main")
+        }
+        // Profilo (icona in alto a destra) e Premium.
+        let profile = app.navigationBars.buttons["Profilo"].firstMatch
+        if profile.waitForExistence(timeout: 5) {
+            profile.tap()
+            Thread.sleep(forTimeInterval: 2)
+            snapshot("06-profile")
+            let premium = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Premium'")).firstMatch
+            if premium.waitForExistence(timeout: 5) {
+                premium.tap()
+                Thread.sleep(forTimeInterval: 3)
+                snapshot("07-premium")
+            }
         }
     }
 }

@@ -408,13 +408,13 @@ struct AudiusAlbumDetailView: View {
                 Text(track.displayArtist)
                     .font(.solcoBody(.caption))
                     .foregroundStyle(SolcoPalette.muted)
-                Text(track.fullTrackAccess.localizedLabel)
+                Text(track.canPlayFullTrack ? track.fullTrackAccess.localizedLabel : "Free: conta nei 10 ascolti del mese · Premium illimitato")
                     .font(.solcoBody(.caption2, weight: .medium))
-                    .foregroundStyle(track.canPlayFullTrack ? SolcoPalette.aqua : SolcoPalette.muted)
+                    .foregroundStyle(track.withQuotaStream.isPlayable ? SolcoPalette.aqua : SolcoPalette.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 4)
-            if track.canPlayFullTrack {
+            if track.withQuotaStream.isPlayable {
                 Button {
                     Task {
                         if audio.currentTrack?.id == track.id && audio.currentTrack?.albumId == track.albumId {
