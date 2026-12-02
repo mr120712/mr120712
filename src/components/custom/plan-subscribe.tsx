@@ -198,7 +198,13 @@ export function PlanSubscribe({ plans }: { plans: PlanCard[] }) {
                       {period === 'month' ? 'mese' : 'anno'}. Disdici prima della fine della prova e
                       non paghi nulla.
                     </p>
-                  ) : null}
+                  ) : (
+                    <p className={styles.trialNote}>
+                      Paghi subito {euro.format(amount / 100)}/
+                      {period === 'month' ? 'mese' : 'anno'}. Disdici quando vuoi: l’accesso resta
+                      fino alla fine del periodo pagato.
+                    </p>
+                  )}
                   {state.enabled ? (
                     <Button
                       type="button"

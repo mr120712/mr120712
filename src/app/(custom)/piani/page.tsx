@@ -12,9 +12,9 @@ export const metadata: Metadata = {
   alternates: { canonical: '/piani' },
 };
 
-// I 40 ascolti Free valgono per brani Audius, brani di audio.com e podcast. Radio e video YouTube
+// I 10 ascolti Free valgono per brani Audius, brani di audio.com e podcast. Radio e video YouTube
 // sono senza limiti per tutti (non contano: vedi countsTowardFreeQuota), quindi non sono vantaggi
-// Premium. I brani in evidenza della Home hanno il loro conteggio Free (30 avvii al mese): si dice
+// Premium. I brani in evidenza della Home hanno il loro conteggio Free (5 avvii al mese): si dice
 // com'è, senza presentarli come un vantaggio Premium.
 const freeBenefits = [
   `${FREE_MONTHLY_PLAYS} ascolti al mese di brani Audius, audio.com e podcast con un account gratuito`,

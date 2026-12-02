@@ -25,14 +25,14 @@ struct CommunityView: View {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 7) {
                     Text("SOLCO · COMMUNITY")
-                        .font(.caption.weight(.bold))
+                        .font(.solcoBody(.caption, weight: .bold))
                         .tracking(2)
                         .foregroundStyle(SolcoPalette.aqua)
                     Text("Trova la tua community.")
-                        .font(.system(.largeTitle, design: .rounded).weight(.semibold))
+                        .font(.solcoDisplay(.largeTitle, weight: .semibold))
                         .foregroundStyle(SolcoPalette.foreground)
                     Text("Apri un profilo e scrivi in privato a fan e artisti.")
-                        .font(.subheadline)
+                        .font(.solcoBody(.subheadline))
                         .foregroundStyle(SolcoPalette.muted)
                 }
 
@@ -42,12 +42,12 @@ struct CommunityView: View {
                             role = item
                         } label: {
                             Text(item.title)
-                                .font(.subheadline.weight(.semibold))
+                                .font(.solcoBody(.subheadline, weight: .semibold))
                                 .foregroundStyle(role == item ? SolcoPalette.ink : SolcoPalette.muted)
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .background(
                                     role == item ? SolcoPalette.lime : SolcoPalette.surface,
-                                    in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    in: RoundedRectangle(cornerRadius: SolcoRadius.control, style: .continuous)
                                 )
                         }
                         .buttonStyle(.plain)
@@ -55,7 +55,7 @@ struct CommunityView: View {
                     }
                 }
                 .padding(5)
-                .background(SolcoPalette.elevated, in: RoundedRectangle(cornerRadius: 16))
+                .background(SolcoPalette.elevated, in: RoundedRectangle(cornerRadius: SolcoRadius.card))
 
                 if isLoading {
                     ProgressView("Caricamento profili…")
@@ -80,25 +80,25 @@ struct CommunityView: View {
                                     profileAvatar(profile.name)
                                     VStack(alignment: .leading, spacing: 5) {
                                         Text(profile.name)
-                                            .font(.subheadline.weight(.semibold))
+                                            .font(.solcoBody(.subheadline, weight: .semibold))
                                             .foregroundStyle(SolcoPalette.foreground)
                                             .lineLimit(1)
                                         Text(profile.roleLabel)
-                                            .font(.caption.weight(.medium))
+                                            .font(.solcoBody(.caption, weight: .medium))
                                             .foregroundStyle(SolcoPalette.muted)
                                     }
                                     Spacer(minLength: 4)
                                     Text("Messaggia")
-                                        .font(.caption.weight(.semibold))
+                                        .font(.solcoBody(.caption, weight: .semibold))
                                         .foregroundStyle(SolcoPalette.ink)
                                         .padding(.horizontal, 12)
                                         .frame(minHeight: 36)
                                         .background(SolcoPalette.lime, in: Capsule())
                                 }
                                 .padding(13)
-                                .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: 16))
-                                .overlay(RoundedRectangle(cornerRadius: 16).stroke(SolcoPalette.border, lineWidth: 1))
-                                .contentShape(RoundedRectangle(cornerRadius: 16))
+                                .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: SolcoRadius.card))
+                                .overlay(RoundedRectangle(cornerRadius: SolcoRadius.card).stroke(SolcoPalette.border, lineWidth: 1))
+                                .contentShape(RoundedRectangle(cornerRadius: SolcoRadius.card))
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Messaggia \(profile.name), \(profile.roleLabel)")
@@ -125,7 +125,7 @@ struct CommunityView: View {
             .frame(maxWidth: .infinity, alignment: .top)
         }
         .scrollIndicators(.hidden)
-        .background(SolcoPalette.background)
+        .solcoScreenBackground()
         .navigationTitle("nav.community")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: role) { await loadProfiles(append: false) }
@@ -183,7 +183,7 @@ struct MessagesInboxView: View {
                 signedOutView
             }
         }
-        .background(SolcoPalette.background)
+        .solcoScreenBackground()
         .navigationTitle("nav.messages")
         .navigationBarTitleDisplayMode(.inline)
         .task { await loadSession() }
@@ -194,14 +194,14 @@ struct MessagesInboxView: View {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 7) {
                     Text("SOLCO · PRIVATO")
-                        .font(.caption.weight(.bold))
+                        .font(.solcoBody(.caption, weight: .bold))
                         .tracking(2)
                         .foregroundStyle(SolcoPalette.aqua)
                     Text("I tuoi messaggi")
-                        .font(.system(.largeTitle, design: .rounded).weight(.semibold))
+                        .font(.solcoDisplay(.largeTitle, weight: .semibold))
                         .foregroundStyle(SolcoPalette.foreground)
                     Text("Conversazioni accessibili solo ai partecipanti.")
-                        .font(.subheadline)
+                        .font(.solcoBody(.subheadline))
                         .foregroundStyle(SolcoPalette.muted)
                 }
 
@@ -229,26 +229,26 @@ struct MessagesInboxView: View {
                                     VStack(alignment: .leading, spacing: 5) {
                                         HStack(alignment: .firstTextBaseline) {
                                             Text(conversation.participant.name)
-                                                .font(.subheadline.weight(.semibold))
+                                                .font(.solcoBody(.subheadline, weight: .semibold))
                                                 .foregroundStyle(SolcoPalette.foreground)
                                                 .lineLimit(1)
                                             Spacer(minLength: 5)
                                             Text(messageDate(conversation.lastMessage.createdAt))
-                                                .font(.caption2)
+                                                .font(.solcoBody(.caption2))
                                                 .foregroundStyle(SolcoPalette.muted)
                                         }
                                         Text(conversation.participant.roleLabel)
-                                            .font(.caption.weight(.medium))
+                                            .font(.solcoBody(.caption, weight: .medium))
                                             .foregroundStyle(SolcoPalette.aqua)
                                         Text(conversation.lastMessage.content)
-                                            .font(.caption)
+                                            .font(.solcoBody(.caption))
                                             .foregroundStyle(SolcoPalette.muted)
                                             .lineLimit(1)
                                     }
                                 }
                                 .padding(13)
-                                .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: 16))
-                                .overlay(RoundedRectangle(cornerRadius: 16).stroke(SolcoPalette.border, lineWidth: 1))
+                                .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: SolcoRadius.card))
+                                .overlay(RoundedRectangle(cornerRadius: SolcoRadius.card).stroke(SolcoPalette.border, lineWidth: 1))
                             }
                             .buttonStyle(.plain)
                         }
@@ -256,7 +256,7 @@ struct MessagesInboxView: View {
                 }
 
                 Text(user.name ?? user.email)
-                    .font(.caption2)
+                    .font(.solcoBody(.caption2))
                     .foregroundStyle(SolcoPalette.muted)
             }
             .frame(maxWidth: 720, alignment: .leading)
@@ -270,11 +270,11 @@ struct MessagesInboxView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("SOLCO · PRIVATO")
-                    .font(.caption.weight(.bold))
+                    .font(.solcoBody(.caption, weight: .bold))
                     .tracking(2)
                     .foregroundStyle(SolcoPalette.aqua)
                 Text("Accedi per aprire la tua inbox.")
-                    .font(.system(.largeTitle, design: .rounded).weight(.semibold))
+                    .font(.solcoDisplay(.largeTitle, weight: .semibold))
                     .foregroundStyle(SolcoPalette.foreground)
                     .fixedSize(horizontal: false, vertical: true)
                 AuthFormView { signedInUser in
@@ -338,10 +338,10 @@ private struct NewConversationSheet: View {
                         profileAvatar(profile.name)
                         VStack(alignment: .leading, spacing: 5) {
                             Text(profile.name)
-                                .font(.title3.weight(.semibold))
+                                .font(.solcoDisplay(.title3, weight: .semibold))
                                 .foregroundStyle(SolcoPalette.foreground)
                             Text(profile.roleLabel)
-                                .font(.caption.weight(.medium))
+                                .font(.solcoBody(.caption, weight: .medium))
                                 .foregroundStyle(SolcoPalette.aqua)
                         }
                     }
@@ -350,22 +350,22 @@ private struct NewConversationSheet: View {
                         ProgressView("Verifica accesso…").tint(SolcoPalette.lime)
                     } else if let user {
                         Text("Nuovo messaggio · \(user.name ?? user.email)")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.solcoBody(.subheadline, weight: .semibold))
                             .foregroundStyle(SolcoPalette.foreground)
                         TextEditor(text: $content)
                             .scrollContentBackground(.hidden)
                             .padding(10)
                             .frame(minHeight: 170)
-                            .background(SolcoPalette.elevated, in: RoundedRectangle(cornerRadius: 14))
-                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(SolcoPalette.border, lineWidth: 1))
+                            .background(SolcoPalette.elevated, in: RoundedRectangle(cornerRadius: SolcoRadius.card))
+                            .overlay(RoundedRectangle(cornerRadius: SolcoRadius.card).stroke(SolcoPalette.border, lineWidth: 1))
                             .foregroundStyle(SolcoPalette.foreground)
                             .accessibilityLabel("Il tuo messaggio")
                         Text("Solo tu e \(profile.name) potrete leggere questa chat.")
-                            .font(.caption)
+                            .font(.solcoBody(.caption))
                             .foregroundStyle(SolcoPalette.muted)
                         if let errorMessage {
                             Text(errorMessage)
-                                .font(.footnote)
+                                .font(.solcoBody(.footnote))
                                 .foregroundStyle(SolcoPalette.aqua)
                                 .accessibilityAddTraits(.updatesFrequently)
                         }
@@ -382,7 +382,7 @@ private struct NewConversationSheet: View {
                         .disabled(isSending || content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     } else {
                         Text("Accedi prima di mostrare o inviare messaggi.")
-                            .font(.subheadline)
+                            .font(.solcoBody(.subheadline))
                             .foregroundStyle(SolcoPalette.muted)
                         AuthFormView { signedInUser in
                             user = signedInUser
@@ -394,7 +394,7 @@ private struct NewConversationSheet: View {
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .top)
             }
-            .background(SolcoPalette.background)
+            .solcoScreenBackground()
             .navigationTitle("Nuovo messaggio")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -468,7 +468,7 @@ struct MessagesThreadView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(SolcoPalette.background)
+        .solcoScreenBackground()
         .navigationTitle(thread?.conversation.participant.name ?? "Messaggi")
         .navigationBarTitleDisplayMode(.inline)
         .task { await checkSession() }
@@ -478,7 +478,7 @@ struct MessagesThreadView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Accedi per leggere questa conversazione.")
-                    .font(.system(.title2, design: .rounded).weight(.semibold))
+                    .font(.solcoDisplay(.title2, weight: .semibold))
                     .foregroundStyle(SolcoPalette.foreground)
                 AuthFormView { signedInUser in
                     user = signedInUser
@@ -498,15 +498,15 @@ struct MessagesThreadView: View {
                 profileAvatar(thread.conversation.participant.name)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(thread.conversation.participant.name)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.solcoBody(.subheadline, weight: .semibold))
                         .foregroundStyle(SolcoPalette.foreground)
                     Text(thread.conversation.participant.roleLabel)
-                        .font(.caption)
+                        .font(.solcoBody(.caption))
                         .foregroundStyle(SolcoPalette.aqua)
                 }
                 Spacer()
                 Label("Privata", systemImage: "lock.fill")
-                    .font(.caption2.weight(.medium))
+                    .font(.solcoBody(.caption2, weight: .medium))
                     .foregroundStyle(SolcoPalette.muted)
             }
             .padding(14)
@@ -521,12 +521,12 @@ struct MessagesThreadView: View {
                                 if isOwn { Spacer(minLength: 34) }
                                 VStack(alignment: .trailing, spacing: 5) {
                                     Text(message.content)
-                                        .font(.body)
+                                        .font(.solcoBody(.body))
                                         .foregroundStyle(isOwn ? SolcoPalette.ink : SolcoPalette.foreground)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                         .fixedSize(horizontal: false, vertical: true)
                                     Text(messageDate(message.createdAt))
-                                        .font(.system(size: 9, weight: .medium))
+                                        .font(.solcoBody(.caption2, weight: .medium))
                                         .foregroundStyle(isOwn ? SolcoPalette.ink.opacity(0.7) : SolcoPalette.muted)
                                 }
                                 .padding(.horizontal, 13)
@@ -562,8 +562,8 @@ struct MessagesThreadView: View {
                         .focused($composerFocused)
                         .padding(.horizontal, 13)
                         .padding(.vertical, 11)
-                        .background(SolcoPalette.elevated, in: RoundedRectangle(cornerRadius: 15))
-                        .overlay(RoundedRectangle(cornerRadius: 15).stroke(SolcoPalette.border, lineWidth: 1))
+                        .background(SolcoPalette.elevated, in: RoundedRectangle(cornerRadius: SolcoRadius.card))
+                        .overlay(RoundedRectangle(cornerRadius: SolcoRadius.card).stroke(SolcoPalette.border, lineWidth: 1))
                         .foregroundStyle(SolcoPalette.foreground)
                         .accessibilityLabel("Scrivi un messaggio")
                     Button {
@@ -581,7 +581,7 @@ struct MessagesThreadView: View {
                 }
                 if let sendError {
                     Text(sendError)
-                        .font(.caption)
+                        .font(.solcoBody(.caption))
                         .foregroundStyle(SolcoPalette.aqua)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityAddTraits(.updatesFrequently)
@@ -589,7 +589,7 @@ struct MessagesThreadView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(SolcoPalette.background)
+            .solcoScreenBackground()
             .overlay(alignment: .top) { SolcoPalette.border.frame(height: 1) }
         }
         .onChange(of: thread.messages.count) { composerFocused = false }
@@ -652,7 +652,7 @@ private struct ConversationReference: Identifiable {
 
 private func profileAvatar(_ name: String) -> some View {
     Text(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1).uppercased())
-        .font(.system(.headline, design: .rounded).weight(.bold))
+        .font(.solcoDisplay(.headline, weight: .bold))
         .foregroundStyle(SolcoPalette.lime)
         .frame(width: 46, height: 46)
         .background(SolcoPalette.elevated, in: Circle())
@@ -668,10 +668,10 @@ private func messagingState(
 ) -> some View {
     VStack(alignment: .leading, spacing: 10) {
         Text(title)
-            .font(.headline)
+            .font(.solcoDisplay(.headline))
             .foregroundStyle(SolcoPalette.foreground)
         Text(message)
-            .font(.subheadline)
+            .font(.solcoBody(.subheadline))
             .foregroundStyle(SolcoPalette.muted)
             .fixedSize(horizontal: false, vertical: true)
         if let retry {
@@ -681,8 +681,8 @@ private func messagingState(
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(18)
-    .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: 16))
-    .overlay(RoundedRectangle(cornerRadius: 16).stroke(SolcoPalette.border, lineWidth: 1))
+    .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: SolcoRadius.card))
+    .overlay(RoundedRectangle(cornerRadius: SolcoRadius.card).stroke(SolcoPalette.border, lineWidth: 1))
 }
 
 private func messageDate(_ value: String) -> String {

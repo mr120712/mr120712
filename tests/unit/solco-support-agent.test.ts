@@ -103,7 +103,7 @@ describe('agente di assistenza Solco', () => {
     vi.resetAllMocks();
     mocks.keyUsable.mockReturnValue(true);
     mocks.premiumAccessSource.mockResolvedValue(null);
-    mocks.monthlyPlays.mockResolvedValue(12);
+    mocks.monthlyPlays.mockResolvedValue(6);
     mocks.monthlyFeaturedPlays.mockResolvedValue(3);
     mocks.listeningCount.mockResolvedValue(5);
   });
@@ -112,12 +112,12 @@ describe('agente di assistenza Solco', () => {
     fakeStreams([
       { deltas: ['Controllo il tuo account.'], message: toolUse },
       {
-        deltas: ['Ti restano ', '28 ascolti.'],
+        deltas: ['Ti restano ', '4 ascolti.'],
         message: { stop_reason: 'end_turn', content: [{ type: 'text', text: '…' }] },
       },
     ]);
 
-    expect(await answer()).toBe('Controllo il tuo account.\n\nTi restano 28 ascolti.');
+    expect(await answer()).toBe('Controllo il tuo account.\n\nTi restano 4 ascolti.');
     expect(mocks.premiumAccessSource).toHaveBeenCalledWith('user-1');
 
     const second = mocks.stream.mock.calls[1]?.[0];
@@ -128,8 +128,8 @@ describe('agente di assistenza Solco', () => {
     expect(JSON.parse(result.content)).toMatchObject({
       connesso: true,
       piano: 'Free',
-      ascolti_brani_e_podcast: { usati: 12, limite: 40, rimasti: 28 },
-      ascolti_brani_in_evidenza: { usati: 3, limite: 30, rimasti: 27 },
+      ascolti_brani_e_podcast: { usati: 6, limite: 10, rimasti: 4 },
+      ascolti_brani_in_evidenza: { usati: 3, limite: 5, rimasti: 2 },
       registrazioni_diario: { usate: 5, limite: 40, rimaste: 35 },
     });
   });

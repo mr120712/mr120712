@@ -77,6 +77,7 @@ export function PodcastDirectory({ initialQuery = '' }: { initialQuery?: string 
         <input
           id="podcast-query"
           type="search"
+          autoComplete="off"
           value={draft}
           maxLength={80}
           placeholder="Cerca un podcast"

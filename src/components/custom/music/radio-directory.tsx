@@ -117,6 +117,7 @@ export function RadioDirectory({ initialQuery = '' }: { initialQuery?: string })
         <input
           id="radio-query"
           type="search"
+          autoComplete="off"
           value={draft}
           maxLength={80}
           placeholder="Cerca una stazione"

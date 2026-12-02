@@ -19,6 +19,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tra
   if (!/^[0-9]{1,20}$/.test(trackId)) {
     return NextResponse.json({ allowed: false, reason: 'track_unavailable' }, { status: 404 });
   }
-  // Quota (Free: 40 plays a month, Premium unlimited) is enforced by the stream route.
+  // Quota (Free: 10 plays a month, Premium unlimited) is enforced by the stream route.
   return NextResponse.json({ allowed: true }, { headers: { 'Cache-Control': 'no-store' } });
 }

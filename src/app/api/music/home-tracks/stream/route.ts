@@ -8,7 +8,7 @@
 //   nel log del server le sole categorie delle intestazioni (mai IP, User-Agent, URL o cookie);
 // - limite per ACCOUNT sugli avvii (music.featured.stream: 60 ogni 10 minuti, 600 al giorno), non
 //   sui blocchi: seek e riproduzione a blocchi non contano;
-// - limite FREE dei brani in evidenza (FEATURED_FREE_MONTHLY_PLAYS, 30 avvii al mese; Premium
+// - limite FREE dei brani in evidenza (FEATURED_FREE_MONTHLY_PLAYS, 5 avvii al mese; Premium
 //   senza limite): la stessa decisione del permesso del player (play-quota.server), presa su OGNI
 //   richiesta prima di leggere un byte e registrata solo quando lo store ha risposto con l'audio.
 //   Riprendere o cercare nello stesso brano entro 30 minuti è ammesso e non conta (finestra di
@@ -151,7 +151,7 @@ export async function GET(request: Request) {
     }
   }
 
-  // Limite Free dei brani in evidenza (30 avvii al mese; Premium senza limite), con lo stesso id
+  // Limite Free dei brani in evidenza (5 avvii al mese; Premium senza limite), con lo stesso id
   // che usa il player (`upload:<pathname>`): verificato senza scrivere, prima di ogni byte. Un
   // account oltre il limite riceve il 402 del permesso; l'ascolto si registra sotto, con l'audio.
   const play = await checkStreamPlayFor(user, featuredQualifiedId(pathname));

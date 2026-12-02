@@ -68,15 +68,24 @@ export function renderEmail(options: RenderEmailOptions): { html: string; text: 
 
 // ─── Example templates — edit / add / remove to fit the app ───
 
-/** Welcome email for a new signup. */
-export function welcomeEmail(input: { name: string; ctaUrl?: string }): EmailContent {
+/**
+ * Email di benvenuto per un nuovo account Solco (in italiano). Come l'email di verifica, NON contiene
+ * mai il nome: è scelto da chi si registra (anche da un estraneo con l'indirizzo di qualcun altro) e
+ * finirebbe in un'email firmata Solco. Il CTA porta all'app; `appUrl` è l'origine pubblica del sito.
+ */
+export function welcomeEmail(input: { appUrl: string }): EmailContent {
   const { html, text } = renderEmail({
-    heading: `Welcome, ${input.name}!`,
-    body: ["Thanks for signing up — we're glad you're here."],
-    cta: input.ctaUrl ? { label: 'Get started', url: input.ctaUrl } : undefined,
-    footer: 'You received this because you created an account.',
+    heading: 'Benvenuto su Solco',
+    body: [
+      'Ciao, e grazie per esserti registrato su Solco: musica, radio dal vivo e podcast gratis in un unico player.',
+      'Da dove iniziare: cerca un brano, apri le classifiche, accendi una radio dal mondo o salva la tua prima playlist in Libreria.',
+      'Vuoi ascoltare anche senza connessione? Installa Solco come app su Android e iPhone.',
+    ],
+    cta: { label: 'Apri Solco', url: input.appUrl },
+    footer:
+      'Hai ricevuto questa email perché è stato creato un account su Solco con questo indirizzo. Ogni ascolto lascia un solco.',
   });
-  return { subject: 'Welcome aboard', html, text };
+  return { subject: 'Benvenuto su Solco 🎵', html, text };
 }
 
 /** Generic notification email. */

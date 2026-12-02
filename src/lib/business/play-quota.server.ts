@@ -1,5 +1,5 @@
-// @polsia:user-owned — conta e limita gli ascolti degli account free: 40 al mese per Audius, podcast
-// e audio.com, e un conteggio a parte di 30 avvii al mese per i brani in evidenza della Home.
+// @polsia:user-owned — conta e limita gli ascolti degli account free: 10 al mese per Audius, podcast
+// e audio.com, e un conteggio a parte di 5 avvii al mese per i brani in evidenza della Home.
 import 'server-only';
 import type { Prisma } from '@prisma/client';
 import {
@@ -21,7 +21,7 @@ import { jamendoEnabled } from '@/lib/music/jamendo-license';
 /** Client globale o transazione: le letture del limite sono le stesse nei due casi. */
 type MusicPlayClient = Pick<Prisma.TransactionClient, 'musicPlay'>;
 
-/** Un conteggio Free che può bloccare: catalogo (40) o brani in evidenza (30). */
+/** Un conteggio Free che può bloccare: catalogo (10) o brani in evidenza (5). */
 type CountedQuotaClass = Exclude<PlayQuotaClass, 'exempt'>;
 
 /** Tentativi della transazione che registra un ascolto Free (come `consumeRateLimit`). */
@@ -96,7 +96,7 @@ export async function monthlyFeaturedPlays(userId: string, now = new Date()) {
 /**
  * Il conteggio in cui entra il brano OGGI. Jamendo spento (manca la licenza commerciale, vedi
  * src/lib/music/jamendo-license.ts): nessun audio può partire, quindi un brano Jamendo salvato
- * (libreria, coda, cronologia) non deve consumare uno dei 40 ascolti Free.
+ * (libreria, coda, cronologia) non deve consumare uno dei 10 ascolti Free.
  */
 function quotaClassNow(qualifiedId: string): PlayQuotaClass {
   if (qualifiedId.startsWith('jamendo:') && !jamendoEnabled()) return 'exempt';
@@ -196,7 +196,7 @@ function isSerializationFailure(error: unknown) {
 /**
  * Letture (ascolti del mese, stesso brano nella finestra di ripresa) e scrittura nella stessa
  * transazione Serializable: due richieste concorrenti (Range in parallelo, prefetch + play, due
- * brani a 39/40) non possono più passare entrambe sulla stessa lettura. La perdente riceve un
+ * brani a 9/10) non possono più passare entrambe sulla stessa lettura. La perdente riceve un
  * errore di serializzazione e riprova vedendo la riga della vincitrice.
  */
 async function recordFreePlay(
@@ -255,7 +255,7 @@ export function playDeniedResponse(decision: Extract<PlayDecision, { allowed: fa
       allowed: false,
       reason: decision.reason,
       used: decision.used,
-      // Il tetto del conteggio in cui entra il brano: 40 per il catalogo, 30 per i brani in evidenza.
+      // Il tetto del conteggio in cui entra il brano: 10 per il catalogo, 5 per i brani in evidenza.
       limit: decision.limit,
     },
     {

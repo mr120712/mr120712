@@ -38,6 +38,16 @@ describe('pagina /app', () => {
     expect(download?.getAttribute('download')).toBe('solco.apk');
   });
 
+  it('Android: link alla scheda di Google Play del pacchetto dell’APK', () => {
+    const root = render(<InstallAppPage />);
+    const play = root.querySelector('#android a[href^="https://play.google.com/"]');
+    expect(play?.getAttribute('href')).toBe(
+      `https://play.google.com/store/apps/details?id=${ANDROID_APP_PACKAGE}`,
+    );
+    expect(play?.textContent).toContain('Google Play');
+    expect(play?.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
   it('iPhone: IPA pubblico da firmare con AltStore, poi il profilo senza installare nulla', () => {
     const root = render(<InstallAppPage />);
     const iphone = root.querySelector('#iphone');

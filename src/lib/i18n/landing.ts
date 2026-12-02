@@ -106,7 +106,7 @@ const it: LandingMessages = {
   plans: {
     free: {
       tagline: 'Per iniziare',
-      perks: ['40 ascolti al mese', 'Radio e YouTube senza limiti', 'Libreria e playlist'],
+      perks: ['10 ascolti al mese', 'Radio e YouTube senza limiti', 'Libreria e playlist'],
     },
     premium: {
       tagline: 'Il più scelto',
@@ -163,7 +163,7 @@ const en: LandingMessages = {
   plans: {
     free: {
       tagline: 'To get started',
-      perks: ['40 plays a month', 'Unlimited radio and YouTube', 'Library and playlists'],
+      perks: ['10 plays a month', 'Unlimited radio and YouTube', 'Library and playlists'],
     },
     premium: {
       tagline: 'Most popular',
@@ -466,35 +466,4 @@ export function pickLandingPlural(forms: LandingPlural, count: number, locale: L
   return new Intl.PluralRules(LANDING_NUMBER_LOCALES[locale]).select(count) === 'one'
     ? forms.one
     : forms.other;
-}
-
-/** Testi del contatore iscritti: numero, etichetta, nuovi (null se 0) e frase unica per i lettori. */
-export type LandingSignupsText = {
-  count: string;
-  label: string;
-  recent: string | null;
-  /** Numero ed etichetta (più i nuovi) in un'unica frase, letta così dai lettori di schermo. */
-  phrase: string;
-};
-
-export function landingSignupsText(
-  stats: { total: number; last7Days: number },
-  locale: LandingLocale,
-): LandingSignupsText {
-  const { label, recent } = LANDING_MESSAGES[locale].signups;
-  const count = formatLandingNumber(stats.total, locale);
-  const labelText = pickLandingPlural(label, stats.total, locale);
-  const recentText =
-    stats.last7Days > 0
-      ? pickLandingPlural(recent, stats.last7Days, locale).replace('{n}', () =>
-          formatLandingNumber(stats.last7Days, locale),
-        )
-      : null;
-  const base = `${count} ${labelText}`;
-  return {
-    count,
-    label: labelText,
-    recent: recentText,
-    phrase: recentText ? `${base}, ${recentText}` : base,
-  };
 }

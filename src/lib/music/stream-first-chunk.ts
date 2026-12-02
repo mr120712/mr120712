@@ -4,7 +4,7 @@
 // Una richiesta Range che inizia dentro il primo blocco ("bytes=0-", la sonda Safari "bytes=0-1",
 // il precaricamento del brano successivo, ma anche la ripresa "bytes=180000-" di un precaricamento
 // interrotto da una connessione instabile) riceve al massimo i byte fino a FIRST_CHUNK_BYTES - 1 e
-// NON registra l'ascolto: precaricare non consuma mai uno dei 40 ascolti Free. Tutto ciò che va
+// NON registra l'ascolto: precaricare non consuma mai uno dei 10 ascolti Free. Tutto ciò che va
 // oltre (continuazione dopo il primo blocco, seek oltre il blocco, suffisso, più intervalli,
 // richiesta senza Range) passa dal percorso di sempre e registra l'ascolto quando l'audio arriva
 // davvero. La parte gratuita resta quindi limitata ai primi ~20 s del brano, qualunque intervallo

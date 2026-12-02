@@ -11,6 +11,7 @@ import { useOptionalMusicPlayer } from '@/components/custom/music/music-player';
 import { subscribeLocalMusicChanged } from '@/components/custom/music/offline-download';
 import { Button } from '@/components/ui/button';
 import { isLocalMusicSupported, type LocalTrack, listTracks } from '@/lib/local-music';
+import { useDeviceLibraryAccess } from '@/lib/local-music/device-owner';
 import styles from './local-music-home-card.module.css';
 
 // Deve combaciare con l'id della sezione completa in Libreria (local-music-section.tsx): la
@@ -34,6 +35,8 @@ function countLabel(n: number): string {
 
 export function LocalMusicHomeCard() {
   const player = useOptionalMusicPlayer();
+  // I brani offline sono dell'account che usa il dispositivo: mai a un altro account o a un ospite.
+  const access = useDeviceLibraryAccess();
   // null = non ancora caricato (SSR e primo render client); poi la lista reale.
   const [tracks, setTracks] = useState<LocalTrack[] | null>(null);
 
@@ -55,6 +58,8 @@ export function LocalMusicHomeCard() {
 
   // Aggiorna se un download finisce altrove sulla pagina (es. da una playlist).
   useEffect(() => subscribeLocalMusicChanged(() => void refresh()), [refresh]);
+
+  if (access !== 'show') return null;
 
   const play = (order: readonly LocalTrack[]) => {
     const queue = order.map(localTrackToPlayerTrack);

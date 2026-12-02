@@ -22,7 +22,7 @@ export async function GET(
   if (!isValidPlayId(qualifiedId)) {
     return NextResponse.json({ error: 'track_unavailable' }, { status: 404 });
   }
-  // Free accounts: 40 full plays a month (sign-in required); Premium is unlimited.
+  // Free accounts: 10 full plays a month (sign-in required); Premium is unlimited.
   // Checked before any audio, without writing: a failed episode costs nothing.
   const play = await checkStreamPlay(qualifiedId);
   if (!play.decision.allowed) return playDeniedResponse(play.decision);
@@ -39,7 +39,7 @@ export async function GET(
     return NextResponse.json({ error: 'stream_unavailable' }, { status: 503 });
   }
   if (!recorded.allowed) return playDeniedResponse(recorded);
-  // Each counted play is the full track, in the background too (Free: 40 a month).
+  // Each counted play is the full track, in the background too (Free: 10 a month).
   return NextResponse.redirect(url, {
     status: 302,
     headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' },

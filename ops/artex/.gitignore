@@ -8,3 +8,9 @@ keys/
 pgdata/
 claude-bridge-data/
 claude-bridge-auth/
+# mTLS gate material — never commit keys or device bundles. client-ca.crt is
+# generated per-deployment and mounted into Caddy; keep it local too.
+client-ca.key
+client-ca.crt
+client-ca.srl
+*.p12

@@ -14,14 +14,14 @@ struct PlayerLandingView: View {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 7) {
                     Text("LA TUA MUSICA")
-                        .font(.caption.weight(.bold))
+                        .font(.solcoBody(.caption, weight: .bold))
                         .tracking(2)
                         .foregroundStyle(SolcoPalette.aqua)
                     Text("Raccolte")
-                        .font(.system(.largeTitle, design: .rounded).weight(.semibold))
+                        .font(.solcoDisplay(.largeTitle, weight: .semibold))
                         .foregroundStyle(SolcoPalette.foreground)
                     Text("Preferiti e playlist restano associati al tuo account. Le raccolte possono contenere Audius e YouTube.")
-                        .font(.subheadline)
+                        .font(.solcoBody(.subheadline))
                         .lineSpacing(4)
                         .foregroundStyle(SolcoPalette.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -31,7 +31,7 @@ struct PlayerLandingView: View {
 
                 if let message {
                     Text(message)
-                        .font(.footnote)
+                        .font(.solcoBody(.footnote))
                         .foregroundStyle(SolcoPalette.aqua)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -55,7 +55,7 @@ struct PlayerLandingView: View {
             .frame(maxWidth: .infinity, alignment: .top)
         }
         .scrollIndicators(.hidden)
-        .background(SolcoPalette.background)
+        .solcoScreenBackground()
         .navigationTitle("nav.player")
         .navigationBarTitleDisplayMode(.inline)
         .task { await reload() }
@@ -71,15 +71,15 @@ struct PlayerLandingView: View {
                 .textInputAutocapitalization(.sentences)
                 .padding(.horizontal, 13)
                 .frame(minHeight: 46)
-                .background(SolcoPalette.elevated, in: RoundedRectangle(cornerRadius: 12))
+                .background(SolcoPalette.elevated, in: RoundedRectangle(cornerRadius: SolcoRadius.control))
             Button {
                 Task { await submitNewPlaylist() }
             } label: {
                 Image(systemName: "plus")
-                    .font(.headline.weight(.bold))
+                    .font(.solcoDisplay(.headline, weight: .bold))
                     .foregroundStyle(SolcoPalette.ink)
                     .frame(width: 46, height: 46)
-                    .background(SolcoPalette.lime, in: RoundedRectangle(cornerRadius: 12))
+                    .background(SolcoPalette.lime, in: RoundedRectangle(cornerRadius: SolcoRadius.control))
             }
             .buttonStyle(.plain)
             .disabled(playlistName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -92,10 +92,10 @@ struct PlayerLandingView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(collection.name)
-                        .font(.system(.title3, design: .rounded).weight(.semibold))
+                        .font(.solcoDisplay(.title3, weight: .semibold))
                         .foregroundStyle(SolcoPalette.foreground)
                     Text(collection.kind == "favorites" ? "BRANI SALVATI" : "\(collection.items.count) ELEMENTI")
-                        .font(.caption.weight(.bold))
+                        .font(.solcoBody(.caption, weight: .bold))
                         .tracking(1.3)
                         .foregroundStyle(SolcoPalette.aqua)
                 }
@@ -114,7 +114,7 @@ struct PlayerLandingView: View {
 
             if collection.items.isEmpty {
                 Text("Questa raccolta non contiene ancora brani.")
-                    .font(.subheadline)
+                    .font(.solcoBody(.subheadline))
                     .foregroundStyle(SolcoPalette.muted)
                     .padding(.vertical, 8)
             } else {
@@ -125,8 +125,8 @@ struct PlayerLandingView: View {
         }
         .padding(15)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 17).stroke(SolcoPalette.border, lineWidth: 1))
+        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: SolcoRadius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: SolcoRadius.card).stroke(SolcoPalette.border, lineWidth: 1))
     }
 
     @ViewBuilder
@@ -136,20 +136,20 @@ struct PlayerLandingView: View {
                 cover(item.artworkUrl, title: item.title ?? "Video YouTube salvato")
                 VStack(alignment: .leading, spacing: 4) {
                     Text(item.source == "youtube" ? "YouTube" : "Solco · Audius")
-                        .font(.caption.weight(.bold))
+                        .font(.solcoBody(.caption, weight: .bold))
                         .foregroundStyle(SolcoPalette.aqua)
                     Text(item.title ?? "Video YouTube salvato")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.solcoBody(.subheadline, weight: .semibold))
                         .foregroundStyle(SolcoPalette.foreground)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(item.creatorName ?? (item.source == "youtube" ? "Metadati aggiornabili dalla ricerca" : Copy.unknownArtist))
-                        .font(.caption)
+                        .font(.solcoBody(.caption))
                         .foregroundStyle(SolcoPalette.muted)
                         .lineLimit(1)
                     if item.source == "audius", let artist = item.artistUrl, let url = URL(string: artist) {
                         Link("Profilo artista Audius", destination: url)
-                            .font(.caption.weight(.medium))
+                            .font(.solcoBody(.caption, weight: .medium))
                             .foregroundStyle(SolcoPalette.aqua)
                     }
                 }
@@ -167,7 +167,7 @@ struct PlayerLandingView: View {
 
             if item.source == "audius" {
                 Text("Le raccolte conservano i metadati. L’ascolto integrale parte dalla scheda album dopo le verifiche Solco Pro e dei diritti.")
-                    .font(.caption)
+                    .font(.solcoBody(.caption))
                     .foregroundStyle(SolcoPalette.muted)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -195,7 +195,7 @@ struct PlayerLandingView: View {
                             .frame(maxWidth: .infinity)
                     } else {
                         Text("Player YouTube sospeso quando Solco è in background.")
-                            .font(.footnote)
+                            .font(.solcoBody(.footnote))
                             .foregroundStyle(SolcoPalette.muted)
                     }
                 }
@@ -220,7 +220,7 @@ struct PlayerLandingView: View {
             }
         }
         .frame(width: 54, height: 54)
-        .clipShape(RoundedRectangle(cornerRadius: 11))
+        .clipShape(RoundedRectangle(cornerRadius: SolcoRadius.control))
         .accessibilityLabel(Text("Copertina: \(title)"))
     }
 
@@ -233,12 +233,12 @@ struct PlayerLandingView: View {
 
     private func stateCard(_ title: String, body: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.headline).foregroundStyle(SolcoPalette.foreground)
-            Text(body).font(.subheadline).foregroundStyle(SolcoPalette.muted)
+            Text(title).font(.solcoDisplay(.headline)).foregroundStyle(SolcoPalette.foreground)
+            Text(body).font(.solcoBody(.subheadline)).foregroundStyle(SolcoPalette.muted)
         }
         .padding(17)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: 16))
+        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: SolcoRadius.card))
     }
 
     @MainActor
@@ -333,24 +333,24 @@ struct AudiusAlbumDetailView: View {
                     albumArtwork(shownAlbum.artworkUrl)
                     VStack(alignment: .leading, spacing: 8) {
                         Text("ALBUM · AUDIUS")
-                            .font(.caption.weight(.bold))
+                            .font(.solcoBody(.caption, weight: .bold))
                             .tracking(1.7)
                             .foregroundStyle(SolcoPalette.aqua)
                         Text(shownAlbum.title)
-                            .font(.system(.title, design: .rounded).weight(.semibold))
+                            .font(.solcoDisplay(.title, weight: .semibold))
                             .foregroundStyle(SolcoPalette.foreground)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(shownAlbum.artistName ?? Copy.unknownArtist)
-                            .font(.subheadline)
+                            .font(.solcoBody(.subheadline))
                             .foregroundStyle(SolcoPalette.muted)
                         if let date = shownAlbum.releaseDate {
                             Text("Uscita · \(date)")
-                                .font(.caption)
+                                .font(.solcoBody(.caption))
                                 .foregroundStyle(SolcoPalette.muted)
                         }
                         if let url = URL(string: shownAlbum.albumUrl) {
                             Link("Scheda originale su Audius", destination: url)
-                                .font(.caption.weight(.medium))
+                                .font(.solcoBody(.caption, weight: .medium))
                                 .foregroundStyle(SolcoPalette.aqua)
                         }
                     }
@@ -359,11 +359,11 @@ struct AudiusAlbumDetailView: View {
 
                 HStack(alignment: .firstTextBaseline) {
                     Text("Tracklist")
-                        .font(.system(.title2, design: .rounded).weight(.semibold))
+                        .font(.solcoDisplay(.title2, weight: .semibold))
                         .foregroundStyle(SolcoPalette.foreground)
                     Spacer()
                     Text("Diritti ricontrollati a ogni ascolto")
-                        .font(.caption)
+                        .font(.solcoBody(.caption))
                         .foregroundStyle(SolcoPalette.muted)
                         .multilineTextAlignment(.trailing)
                 }
@@ -389,7 +389,7 @@ struct AudiusAlbumDetailView: View {
             .frame(maxWidth: .infinity, alignment: .top)
         }
         .scrollIndicators(.hidden)
-        .background(SolcoPalette.background)
+        .solcoScreenBackground()
         .navigationTitle(shownAlbum.title)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: album.id) { await loadAlbum() }
@@ -398,18 +398,18 @@ struct AudiusAlbumDetailView: View {
     private func trackRow(_ track: AudiusTrack, number: Int, queue: [AudiusTrack]) -> some View {
         HStack(spacing: 12) {
             Text(String(format: "%02d", number))
-                .font(.caption.monospacedDigit().weight(.semibold))
+                .font(.solcoBody(.caption, weight: .semibold).monospacedDigit())
                 .foregroundStyle(SolcoPalette.muted)
             VStack(alignment: .leading, spacing: 4) {
                 Text(track.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.solcoBody(.subheadline, weight: .semibold))
                     .foregroundStyle(SolcoPalette.foreground)
                     .lineLimit(2)
                 Text(track.displayArtist)
-                    .font(.caption)
+                    .font(.solcoBody(.caption))
                     .foregroundStyle(SolcoPalette.muted)
                 Text(track.fullTrackAccess.localizedLabel)
-                    .font(.caption2.weight(.medium))
+                    .font(.solcoBody(.caption2, weight: .medium))
                     .foregroundStyle(track.canPlayFullTrack ? SolcoPalette.aqua : SolcoPalette.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -437,8 +437,8 @@ struct AudiusAlbumDetailView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 15).stroke(SolcoPalette.border, lineWidth: 1))
+        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: SolcoRadius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: SolcoRadius.card).stroke(SolcoPalette.border, lineWidth: 1))
     }
 
     private func albumArtwork(_ urlString: String?) -> some View {
@@ -453,7 +453,7 @@ struct AudiusAlbumDetailView: View {
             }
         }
         .frame(width: 146, height: 146)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: SolcoRadius.card, style: .continuous))
         .accessibilityLabel(Text("Copertina di \(shownAlbum.title)"))
     }
 
@@ -467,12 +467,12 @@ struct AudiusAlbumDetailView: View {
 
     private func stateCard(_ title: String, body: String) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(title).font(.headline).foregroundStyle(SolcoPalette.foreground)
-            Text(body).font(.subheadline).foregroundStyle(SolcoPalette.muted)
+            Text(title).font(.solcoDisplay(.headline)).foregroundStyle(SolcoPalette.foreground)
+            Text(body).font(.solcoBody(.subheadline)).foregroundStyle(SolcoPalette.muted)
         }
         .padding(17)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: 16))
+        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: SolcoRadius.card))
     }
 
     @MainActor
