@@ -29,7 +29,7 @@ final class PremiumStore: ObservableObject {
     private init() {
         // Ascolta subito le transazioni (rinnovi, acquisti approvati più tardi, Ripristina).
         updatesTask = Task { [weak self] in
-            for await update in Transaction.updates {
+            for await update in StoreKit.Transaction.updates {
                 await self?.handle(update, showResult: false)
             }
         }
@@ -97,14 +97,14 @@ final class PremiumStore: ObservableObject {
             return
         }
         var found = false
-        for await entitlement in Transaction.currentEntitlements {
+        for await entitlement in StoreKit.Transaction.currentEntitlements {
             found = true
             await handle(entitlement, showResult: true)
         }
         if !found { message = "Nessun abbonamento da ripristinare su questo Apple ID." }
     }
 
-    private func handle(_ verification: VerificationResult<Transaction>, showResult: Bool) async {
+    private func handle(_ verification: VerificationResult<StoreKit.Transaction>, showResult: Bool) async {
         guard case .verified(let transaction) = verification else {
             if showResult { message = "Apple non ha confermato l’acquisto." }
             return
