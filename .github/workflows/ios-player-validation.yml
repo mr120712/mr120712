@@ -1,0 +1,14 @@
+name: iOS player validation (temporary)
+on:
+  push:
+    branches:
+      - codex/ios-podcast-radio-validation
+permissions:
+  contents: read
+jobs:
+  ios-simulator:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash ios/build.sh screenshots-tabs
