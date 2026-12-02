@@ -5,6 +5,7 @@
 'use client';
 
 import { signOut } from '@/lib/auth-client';
+import { DRAFT_STORAGE_KEY } from '@/lib/business/playlist-engine';
 
 /** Chiave della coda salvata del player (localStorage). */
 export const PLAYER_STORAGE_KEY = 'solco.player.v1';
@@ -32,6 +33,12 @@ export function stopPlayerAndForget(): void {
     window.localStorage.removeItem(PLAYER_STORAGE_KEY);
   } catch {
     // Storage non disponibile: niente da cancellare.
+  }
+  try {
+    // La bozza di «Crea playlist» (descrizione scritta e brani) non resta a chi entra dopo.
+    window.sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+  } catch {
+    // Storage non disponibile.
   }
   try {
     if ('mediaSession' in navigator) {

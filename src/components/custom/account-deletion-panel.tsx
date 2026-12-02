@@ -13,6 +13,7 @@ import {
   ACCOUNT_DELETION_CONFIRMATION,
   AccountDeletionResponseSchema,
 } from '@/lib/contracts/account-deletion';
+import { forgetDeviceLibrary } from '@/lib/local-music/device-owner';
 import { stopPlayerAndForget } from '@/lib/music/player-session';
 
 export function AccountDeletionPanel() {
@@ -29,6 +30,8 @@ export function AccountDeletionPanel() {
       });
       // Account eliminato (sessioni comprese): musica ferma e coda dimenticata, poi via.
       stopPlayerAndForget();
+      // I suoi brani offline su questo dispositivo spariscono con l'account.
+      await forgetDeviceLibrary();
       await signOut().catch(() => undefined);
       window.location.assign('/');
     } catch {
