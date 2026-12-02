@@ -693,20 +693,20 @@ struct AudiusMiniPlayer: View {
                             }
                         }
                         .frame(width: 44, height: 44)
-                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                        .clipShape(RoundedRectangle(cornerRadius: SolcoRadius.small))
 
                         VStack(alignment: .leading, spacing: 3) {
                             Text(track.title)
-                                .font(.subheadline.weight(.semibold))
+                                .font(.solcoBody(.subheadline, weight: .semibold))
                                 .foregroundStyle(SolcoPalette.foreground)
                                 .lineLimit(1)
                             Text(track.displayArtist)
-                                .font(.caption)
+                                .font(.solcoBody(.caption))
                                 .foregroundStyle(SolcoPalette.muted)
                                 .lineLimit(1)
                             if let artist = track.artistUrl, let url = URL(string: artist) {
                                 Link("Profilo Audius", destination: url)
-                                    .font(.caption2.weight(.medium))
+                                    .font(.solcoBody(.caption2, weight: .medium))
                                     .foregroundStyle(SolcoPalette.aqua)
                             }
                         }
@@ -749,7 +749,7 @@ struct AudiusMiniPlayer: View {
                         Spacer()
                         Text(playerTime(audio.durationSeconds))
                     }
-                    .font(.caption.monospacedDigit())
+                    .font(.solcoBody(.caption).monospacedDigit())
                     .foregroundStyle(SolcoPalette.muted)
                     DisclosureGroup("Coda · \(audio.queue.count)") {
                         ForEach(audio.queue) { queued in
@@ -769,7 +769,7 @@ struct AudiusMiniPlayer: View {
                                         }
                                     }
                                     .frame(width: 34, height: 34)
-                                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                                    .clipShape(RoundedRectangle(cornerRadius: SolcoRadius.small))
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(queued.title).lineLimit(1)
                                         Text(queued.displayArtist).lineLimit(1)
@@ -777,22 +777,22 @@ struct AudiusMiniPlayer: View {
                                     }
                                     Spacer(minLength: 4)
                                 }
-                                .font(.caption)
+                                .font(.solcoBody(.caption))
                                 .foregroundStyle(queued.id == audio.currentTrack?.id ? SolcoPalette.lime : SolcoPalette.muted)
                             }
                             .buttonStyle(.plain)
                             if let artist = queued.artistUrl, let url = URL(string: artist) {
                                 Link("Profilo artista Audius", destination: url)
-                                    .font(.caption2.weight(.medium))
+                                    .font(.solcoBody(.caption2, weight: .medium))
                                     .foregroundStyle(SolcoPalette.aqua)
                             }
                         }
                     }
-                    .font(.caption.weight(.medium))
+                    .font(.solcoBody(.caption, weight: .medium))
                     .foregroundStyle(SolcoPalette.foreground)
                     if let errorMessage = audio.errorMessage {
                         Text(errorMessage)
-                            .font(.caption)
+                            .font(.solcoBody(.caption))
                             .foregroundStyle(SolcoPalette.aqua)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
@@ -801,9 +801,16 @@ struct AudiusMiniPlayer: View {
                 .padding(.horizontal, 14)
                 .padding(.top, 9)
                 .padding(.bottom, 6)
-                .background(SolcoPalette.surface)
+                // Vetro caldo come la barra del sito, con il filo del gradiente del marchio in alto.
+                .background {
+                    ZStack {
+                        Rectangle().fill(.ultraThinMaterial)
+                        SolcoPalette.surface.opacity(0.78)
+                    }
+                    .environment(\.colorScheme, .dark)
+                }
                 .overlay(alignment: .top) {
-                    Rectangle().fill(SolcoPalette.border).frame(height: 1)
+                    Rectangle().fill(SolcoPalette.brandGradient).frame(height: 1).opacity(0.7)
                 }
                 .accessibilityElement(children: .contain)
             }
