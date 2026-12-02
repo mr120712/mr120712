@@ -164,13 +164,30 @@ final class AudiusMusicPlayer: ObservableObject {
         deactivateSession()
     }
 
+    var isLiveStream: Bool { currentTrack?.playback?.isLive == true }
+    var isPodcast: Bool { currentTrack?.playback?.kind == .podcast }
+    var canSeek: Bool {
+        !isLiveStream && !isLoading && durationSeconds.isFinite && durationSeconds > 0
+            && player?.currentItem != nil
+    }
+
+    private static let podcastSkipInterval: Double = 15
+
+    func skipPodcast(forward: Bool) {
+        guard isPodcast, canSeek else { return }
+        let offset = Self.podcastSkipInterval * (forward ? 1 : -1)
+        seek(to: currentSeconds + offset)
+    }
+
     func previousTrack() {
-        if currentSeconds > 3 || queueIndex <= 0 {
+        if isLiveStream {
+            guard queueIndex > 0 else { return }
+        } else if currentSeconds > 3 || queueIndex <= 0 {
             seek(to: 0)
-        } else {
-            queueIndex -= 1
-            Task { await playCurrent() }
+            return
         }
+        queueIndex -= 1
+        Task { await playCurrent() }
     }
 
     func nextTrack() {
@@ -187,12 +204,18 @@ final class AudiusMusicPlayer: ObservableObject {
     }
 
     func seek(to seconds: Double) {
-        guard seconds.isFinite else { return }
+        guard !isLiveStream, seconds.isFinite else { return }
         let bounded = max(0, min(seconds, durationSeconds > 0 ? durationSeconds : seconds))
         currentSeconds = bounded
-        player?.seek(to: CMTime(seconds: bounded, preferredTimescale: 600)) { [weak self] finished in
-            guard finished else { return }
-            Task { @MainActor in self?.syncWithPlayer() }
+        if let item = player?.currentItem {
+            let itemID = ObjectIdentifier(item)
+            player?.seek(to: CMTime(seconds: bounded, preferredTimescale: 600)) { [weak self] finished in
+                guard finished else { return }
+                Task { @MainActor in
+                    guard let self, self.isCurrentItem(itemID) else { return }
+                    self.syncWithPlayer()
+                }
+            }
         }
         updateNowPlaying()
     }
@@ -220,7 +243,12 @@ final class AudiusMusicPlayer: ObservableObject {
         errorMessage = nil
         loadArtwork(for: track)
         syncWithPlayer()
-        defer { if generation == loadGeneration { isLoading = false } }
+        defer {
+            if generation == loadGeneration {
+                isLoading = false
+                updateNowPlaying()
+            }
+        }
 
         let streamURL: URL
         do {
@@ -398,11 +426,11 @@ final class AudiusMusicPlayer: ObservableObject {
             queue: .main
         ) { [weak self] time in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.isCurrentItem(itemID) else { return }
                 if time.seconds.isFinite { self.currentSeconds = max(0, time.seconds) }
                 // Now Playing extrapolates the elapsed time from the rate: refresh it only when the real
                 // duration becomes known, not on every tick.
-                if let itemDuration = self.player?.currentItem?.duration.seconds,
+                if !self.isLiveStream, let itemDuration = self.player?.currentItem?.duration.seconds,
                    itemDuration.isFinite, itemDuration > 0,
                    abs(itemDuration - self.durationSeconds) > 0.5 {
                     self.durationSeconds = itemDuration
@@ -410,7 +438,7 @@ final class AudiusMusicPlayer: ObservableObject {
                 }
                 // Apple: request a background task "as early as possible", while the app still runs
                 // for its audio, not once the track has already gone silent.
-                if self.advanceAssertion == nil, self.playWhenReady, self.isCurrentItem(itemID),
+                if !self.isLiveStream, self.advanceAssertion == nil, self.playWhenReady,
                    self.queueIndex + 1 < self.queue.count,
                    self.durationSeconds > 0, time.seconds.isFinite,
                    self.durationSeconds - time.seconds < 10 {
@@ -609,6 +637,8 @@ final class AudiusMusicPlayer: ObservableObject {
             commands.nextTrackCommand.isEnabled = false
             commands.previousTrackCommand.isEnabled = false
             commands.changePlaybackPositionCommand.isEnabled = false
+            commands.skipBackwardCommand.isEnabled = false
+            commands.skipForwardCommand.isEnabled = false
             return
         }
         // On iOS the lock screen reads the state from the rate (playbackState is macOS-only); the
@@ -617,22 +647,25 @@ final class AudiusMusicPlayer: ObservableObject {
             MPMediaItemPropertyTitle: track.title,
             MPMediaItemPropertyArtist: track.displayArtist,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
-            MPNowPlayingInfoPropertyIsLiveStream: false,
+            MPNowPlayingInfoPropertyIsLiveStream: isLiveStream,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: currentSeconds,
             MPNowPlayingInfoPropertyPlaybackRate: player?.timeControlStatus == .playing ? 1.0 : 0.0,
             MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
             MPNowPlayingInfoPropertyPlaybackQueueIndex: max(queueIndex, 0),
             MPNowPlayingInfoPropertyPlaybackQueueCount: queue.count,
         ]
-        if durationSeconds > 0 { info[MPMediaItemPropertyPlaybackDuration] = durationSeconds }
+        if !isLiveStream, durationSeconds > 0 { info[MPMediaItemPropertyPlaybackDuration] = durationSeconds }
         if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         commands.playCommand.isEnabled = true
         commands.pauseCommand.isEnabled = true
         commands.togglePlayPauseCommand.isEnabled = true
-        commands.previousTrackCommand.isEnabled = true
-        commands.nextTrackCommand.isEnabled = queueIndex + 1 < queue.count
-        commands.changePlaybackPositionCommand.isEnabled = durationSeconds > 0 && player?.currentItem != nil
+        commands.previousTrackCommand.isEnabled = !isPodcast && (!isLiveStream || queueIndex > 0)
+        commands.nextTrackCommand.isEnabled = !isPodcast && queueIndex + 1 < queue.count
+        let isSeekable = !isLiveStream && durationSeconds > 0 && player?.currentItem != nil
+        commands.changePlaybackPositionCommand.isEnabled = isSeekable
+        commands.skipBackwardCommand.isEnabled = isPodcast && isSeekable
+        commands.skipForwardCommand.isEnabled = isPodcast && isSeekable
     }
 
     private func loadArtwork(for track: AudiusTrack) {
@@ -698,10 +731,18 @@ final class AudiusMusicPlayer: ObservableObject {
             Task { @MainActor in self?.seek(to: position) }
             return .success
         }
-        // Not offered: no podcast-style skips, scanning or speed control for music.
+        center.skipBackwardCommand.preferredIntervals = [NSNumber(value: Self.podcastSkipInterval)]
+        center.skipForwardCommand.preferredIntervals = [NSNumber(value: Self.podcastSkipInterval)]
+        center.skipBackwardCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.skipPodcast(forward: false) }
+            return .success
+        }
+        center.skipForwardCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.skipPodcast(forward: true) }
+            return .success
+        }
+        // Scanning and playback rate are not supported.
         let unsupported: [MPRemoteCommand] = [
-            center.skipForwardCommand,
-            center.skipBackwardCommand,
             center.seekForwardCommand,
             center.seekBackwardCommand,
             center.changePlaybackRateCommand,
@@ -802,10 +843,15 @@ struct AudiusMiniPlayer: View {
                             }
                             .accessibilityLabel(Text("Testo del brano"))
                         }
-                        Button(action: audio.previousTrack) {
-                            Image(systemName: "backward.end.fill")
+                        if audio.isPodcast {
+                            podcastSkip(forward: false)
+                        } else {
+                            Button(action: audio.previousTrack) {
+                                Image(systemName: "backward.end.fill")
+                            }
+                            .disabled(audio.isLiveStream && audio.queueIndex <= 0)
+                            .accessibilityLabel(Text(audio.isLiveStream ? "Stazione precedente" : "Brano precedente"))
                         }
-                        .accessibilityLabel(Text("Brano precedente"))
                         Button {
                             Task { await audio.togglePlayback() }
                         } label: {
@@ -818,30 +864,42 @@ struct AudiusMiniPlayer: View {
                             }
                         }
                         .accessibilityLabel(Text(audio.isPlaying || audio.isLoading ? "Pausa" : "Riprendi"))
-                        Button(action: audio.nextTrack) {
-                            Image(systemName: "forward.end.fill")
+                        if audio.isPodcast {
+                            podcastSkip(forward: true)
+                        } else {
+                            Button(action: audio.nextTrack) {
+                                Image(systemName: "forward.end.fill")
+                            }
+                            .disabled(audio.queueIndex + 1 >= audio.queue.count)
+                            .accessibilityLabel(Text(audio.isLiveStream ? "Stazione successiva" : "Brano successivo"))
                         }
-                        .disabled(audio.queueIndex + 1 >= audio.queue.count)
-                        .accessibilityLabel(Text("Brano successivo"))
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(SolcoPalette.lime)
-                    Slider(
-                        value: Binding(
-                            get: { audio.currentSeconds },
-                            set: { audio.seek(to: $0) }
-                        ),
-                        in: 0...max(audio.durationSeconds, 1)
-                    )
-                    .tint(SolcoPalette.lime)
-                    .accessibilityLabel(Text("Avanzamento del brano"))
-                    HStack {
-                        Text(playerTime(audio.currentSeconds))
-                        Spacer()
-                        Text(playerTime(audio.durationSeconds))
+                    if audio.isLiveStream {
+                        Label("In diretta", systemImage: "dot.radiowaves.left.and.right")
+                            .font(.solcoBody(.caption, weight: .semibold))
+                            .foregroundStyle(SolcoPalette.lime)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        Slider(
+                            value: Binding(
+                                get: { min(audio.currentSeconds, max(audio.durationSeconds, 1)) },
+                                set: { if audio.canSeek { audio.seek(to: $0) } }
+                            ),
+                            in: 0...max(audio.durationSeconds, 1)
+                        )
+                        .disabled(!audio.canSeek)
+                        .tint(SolcoPalette.lime)
+                        .accessibilityLabel(Text(audio.isPodcast ? "Avanzamento dell’episodio" : "Avanzamento del brano"))
+                        HStack {
+                            Text(playerTime(audio.currentSeconds))
+                            Spacer()
+                            Text(audio.durationSeconds > 0 ? playerTime(audio.durationSeconds) : "–")
+                        }
+                        .font(.solcoBody(.caption).monospacedDigit())
+                        .foregroundStyle(SolcoPalette.muted)
                     }
-                    .font(.solcoBody(.caption).monospacedDigit())
-                    .foregroundStyle(SolcoPalette.muted)
                     DisclosureGroup("Coda · \(audio.queue.count)") {
                         ForEach(audio.queue) { queued in
                             Button {
@@ -910,6 +968,18 @@ struct AudiusMiniPlayer: View {
             LyricsSheet(pathname: track.id, title: track.title)
                 .environmentObject(audio)
         }
+    }
+
+    private func podcastSkip(forward: Bool) -> some View {
+        Button {
+            audio.skipPodcast(forward: forward)
+        } label: {
+            Image(systemName: forward ? "goforward.15" : "gobackward.15")
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .disabled(!audio.canSeek)
+        .accessibilityLabel(Text(forward ? "Avanti di 15 secondi" : "Indietro di 15 secondi"))
     }
 
     private var coverFallback: some View {
