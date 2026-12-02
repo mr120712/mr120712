@@ -60,6 +60,46 @@ final class AudiusMusicPlayer: ObservableObject {
         updateNowPlaying()
     }
 
+    #if DEBUG
+    /// Diagnostic fixture on the validation branch only: no backend, account, or network audio.
+    func prepareValidationAudio(live: Bool) {
+        guard currentTrack == nil,
+              let format = AVAudioFormat(standardFormatWithSampleRate: 8_000, channels: 1),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480_000),
+              let samples = buffer.floatChannelData?[0] else { return }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("solco-player-validation.caf")
+        buffer.frameLength = 480_000
+        samples.update(repeating: 0, count: Int(buffer.frameLength))
+        do {
+            let file = try AVAudioFile(forWriting: url, settings: format.settings)
+            try file.write(from: buffer)
+        } catch { return }
+        let track = AudiusTrack.site(
+            id: "validation",
+            title: "Solco player validation",
+            artist: "Solco",
+            artworkUrl: nil,
+            durationSeconds: live ? nil : 60,
+            playback: TrackPlayback(
+                kind: live ? .radio : .podcast,
+                stream: url.absoluteString,
+                qualifiedId: "validation",
+                isLive: live
+            )
+        )
+        let item = AVPlayerItem(url: url)
+        let activePlayer = makePlayer()
+        player = activePlayer
+        queue = [track]
+        queueIndex = 0
+        currentTrack = track
+        durationSeconds = live ? 0 : 60
+        activePlayer.replaceCurrentItem(with: item)
+        observe(item: item, player: activePlayer)
+        syncWithPlayer()
+    }
+    #endif
+
     func play(track rawTrack: AudiusTrack, queue tracks: [AudiusTrack]) async {
         // Brani Audius senza album verificato: stream del sito con il limite Free (come il sito).
         let track = rawTrack.withQuotaStream
@@ -866,6 +906,7 @@ struct AudiusMiniPlayer: View {
                     .foregroundStyle(SolcoPalette.lime)
                     if audio.isLiveStream {
                         Label("In diretta", systemImage: "dot.radiowaves.left.and.right")
+                            .accessibilityIdentifier("solco.player.live")
                             .font(.solcoBody(.caption, weight: .semibold))
                             .foregroundStyle(SolcoPalette.lime)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -878,10 +919,12 @@ struct AudiusMiniPlayer: View {
                             in: 0...max(audio.durationSeconds, 1)
                         )
                         .disabled(!audio.canSeek)
+                        .accessibilityIdentifier("solco.player.progress")
                         .tint(SolcoPalette.lime)
                         .accessibilityLabel(Text(audio.isPodcast ? "Avanzamento dell’episodio" : "Avanzamento del brano"))
                         HStack {
                             Text(playerTime(audio.currentSeconds))
+                                .accessibilityIdentifier("solco.player.elapsed")
                             Spacer()
                             Text(audio.durationSeconds > 0 ? playerTime(audio.durationSeconds) : "–")
                         }
@@ -964,6 +1007,7 @@ struct AudiusMiniPlayer: View {
         }
         .disabled(!audio.canSeek)
         .accessibilityLabel(Text(forward ? "Avanti di 15 secondi" : "Indietro di 15 secondi"))
+        .accessibilityIdentifier(forward ? "solco.player.forward15" : "solco.player.back15")
     }
 
     private var coverFallback: some View {

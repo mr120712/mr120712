@@ -19,6 +19,13 @@ struct ContentView: View {
             }
         }
         .environmentObject(audioPlayer)
+        .task {
+            #if DEBUG
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("--solco-fixture-podcast") { audioPlayer.prepareValidationAudio(live: false) }
+            if args.contains("--solco-fixture-radio") { audioPlayer.prepareValidationAudio(live: true) }
+            #endif
+        }
         .solcoScreenBackground()
         // Limite Free finito: Premium in primo piano, come il blocco del player del sito.
         .sheet(isPresented: Binding(

@@ -20,6 +20,42 @@ final class SolcoScreenshotTests: XCTestCase {
         add(attachment)
     }
 
+    func testPodcastSkipUpdatesElapsedTimeAndClampsAtZero() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-solco.onboarding.completed", "YES", "--solco-fixture-podcast"]
+        app.launch()
+
+        let forward = app.buttons["solco.player.forward15"].firstMatch
+        let back = app.buttons["solco.player.back15"].firstMatch
+        let elapsed = app.staticTexts["solco.player.elapsed"].firstMatch
+        guard forward.waitForExistence(timeout: 10), back.exists, elapsed.exists else {
+            return XCTFail("Podcast controls not visible")
+        }
+
+        func expectTime(_ label: String) {
+            let wait = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: elapsed)
+            XCTAssertEqual(XCTWaiter.wait(for: [wait], timeout: 5), .completed, "Expected elapsed time \(label)")
+        }
+
+        expectTime("0:00")
+        forward.tap()
+        expectTime("0:15")
+        back.tap()
+        expectTime("0:00")
+        back.tap()
+        expectTime("0:00")
+    }
+
+    func testLiveRadioDoesNotExposeSeeking() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-solco.onboarding.completed", "YES", "--solco-fixture-radio"]
+        app.launch()
+
+        XCTAssertTrue(app.descendants(matching: .any)["solco.player.live"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.sliders["solco.player.progress"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["solco.player.forward15"].firstMatch.exists)
+    }
+
     func testCaptureScreens() {
         // 1) Onboarding: primo avvio, senza saltare nulla.
         let app = XCUIApplication()
