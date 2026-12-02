@@ -46,6 +46,31 @@ struct LibraryView: View {
                 }
                 .buttonStyle(.plain)
 
+                NavigationLink {
+                    OfflineView()
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: "arrow.down.circle")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(SolcoPalette.lime)
+                            .frame(width: 48, height: 48)
+                            .background(SolcoPalette.accent, in: RoundedRectangle(cornerRadius: SolcoRadius.control))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Scaricati")
+                                .font(.solcoDisplay(.headline))
+                                .foregroundStyle(SolcoPalette.foreground)
+                            Text("Ascolta senza connessione")
+                                .font(.solcoBody(.caption))
+                                .foregroundStyle(SolcoPalette.muted)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(SolcoPalette.muted)
+                    }
+                    .padding(14)
+                    .solcoCard()
+                }
+                .buttonStyle(.plain)
+
                 if signedOut {
                     SolcoEmptyState(
                         title: "Accedi per la tua Libreria",

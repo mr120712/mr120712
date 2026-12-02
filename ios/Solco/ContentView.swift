@@ -20,6 +20,14 @@ struct ContentView: View {
         }
         .environmentObject(audioPlayer)
         .solcoScreenBackground()
+        // I brani offline sono dell'account che li ha scaricati (come il sito). Solo con una risposta
+        // del server: senza rete non si cancella nulla.
+        .task {
+            do {
+                let user = try await APIClient.shared.currentSession()
+                OfflineStore.shared.claim(userID: user?.id)
+            } catch {}
+        }
         // Limite Free finito: Premium in primo piano, come il blocco del player del sito.
         .sheet(isPresented: Binding(
             get: { audioPlayer.paywallReason != nil },

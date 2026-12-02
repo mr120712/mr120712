@@ -32,6 +32,10 @@
 		A00000000000000000000043 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000043 /* LibraryView.swift */; };
 		A00000000000000000000044 /* PremiumView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000044 /* PremiumView.swift */; };
 		A00000000000000000000045 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000045 /* ProfileView.swift */; };
+		A00000000000000000000046 /* MoreModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000046 /* MoreModels.swift */; };
+		A00000000000000000000047 /* OfflineStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000047 /* OfflineStore.swift */; };
+		A00000000000000000000048 /* ExploreViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000048 /* ExploreViews.swift */; };
+		A00000000000000000000049 /* PersonalViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000049 /* PersonalViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -64,6 +68,10 @@
 		B00000000000000000000043 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		B00000000000000000000044 /* PremiumView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumView.swift; sourceTree = "<group>"; };
 		B00000000000000000000045 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
+		B00000000000000000000046 /* MoreModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoreModels.swift; sourceTree = "<group>"; };
+		B00000000000000000000047 /* OfflineStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineStore.swift; sourceTree = "<group>"; };
+		B00000000000000000000048 /* ExploreViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExploreViews.swift; sourceTree = "<group>"; };
+		B00000000000000000000049 /* PersonalViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -102,6 +110,10 @@
 			children = (
 				B00000000000000000000001 /* SolcoApp.swift */,
 				B00000000000000000000030 /* SolcoTheme.swift */,
+				B00000000000000000000046 /* MoreModels.swift */,
+				B00000000000000000000047 /* OfflineStore.swift */,
+				B00000000000000000000048 /* ExploreViews.swift */,
+				B00000000000000000000049 /* PersonalViews.swift */,
 				B00000000000000000000040 /* SiteModels.swift */,
 				B00000000000000000000041 /* HomeView.swift */,
 				B00000000000000000000042 /* RadioPodcastViews.swift */,
@@ -238,6 +250,10 @@
 			files = (
 				A00000000000000000000001 /* SolcoApp.swift in Sources */,
 				A00000000000000000000030 /* SolcoTheme.swift in Sources */,
+				A00000000000000000000046 /* MoreModels.swift in Sources */,
+				A00000000000000000000047 /* OfflineStore.swift in Sources */,
+				A00000000000000000000048 /* ExploreViews.swift in Sources */,
+				A00000000000000000000049 /* PersonalViews.swift in Sources */,
 				A00000000000000000000040 /* SiteModels.swift in Sources */,
 				A00000000000000000000041 /* HomeView.swift in Sources */,
 				A00000000000000000000042 /* RadioPodcastViews.swift in Sources */,

@@ -27,6 +27,15 @@ struct ProfileView: View {
                 ) {
                     PremiumView()
                 }
+                profileLink("Premi e inviti", detail: "Giorni di Premium gratis", symbol: "gift") {
+                    RewardsView()
+                }
+                profileLink("Statistiche", detail: "I tuoi ascolti in numeri", symbol: "chart.bar") {
+                    StatsView()
+                }
+                profileLink("Scaricati", detail: "Brani ed episodi offline", symbol: "arrow.down.circle") {
+                    OfflineView()
+                }
                 profileLink("Community", detail: "Artisti e ascoltatori", symbol: "person.2") {
                     CommunityView()
                 }
