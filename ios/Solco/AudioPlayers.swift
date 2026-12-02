@@ -224,7 +224,10 @@ final class AudiusMusicPlayer: ObservableObject {
 
         let streamURL: URL
         do {
-            if let playback = track.playback {
+            if let playback = track.playback, playback.kind == .offline {
+                // File scaricato su questo iPhone: nessuna rete, nessun limite.
+                streamURL = URL(fileURLWithPath: playback.stream)
+            } else if let playback = track.playback {
                 try await requestPermit(for: playback)
                 guard let url = APIClient.shared.resolvedURL(playback.stream) else { throw SolcoAPIError.invalidAddress }
                 streamURL = url
@@ -297,7 +300,7 @@ final class AudiusMusicPlayer: ObservableObject {
     private func recordHistory(_ track: AudiusTrack) {
         let mode: String
         switch track.playback?.kind {
-        case .featured: return
+        case .featured, .offline: return
         case .radio: mode = "radio"
         case .podcast: mode = "podcast"
         case .audius, .none: mode = "audius"
@@ -754,6 +757,7 @@ private final class BackgroundPlaybackAssertion {
 
 struct AudiusMiniPlayer: View {
     @EnvironmentObject private var audio: AudiusMusicPlayer
+    @State private var lyricsFor: AudiusTrack?
 
     var body: some View {
         Group {
@@ -790,6 +794,14 @@ struct AudiusMiniPlayer: View {
                             }
                         }
                         Spacer(minLength: 3)
+                        if track.playback?.kind == .featured {
+                            Button {
+                                lyricsFor = track
+                            } label: {
+                                Image(systemName: "quote.bubble")
+                            }
+                            .accessibilityLabel(Text("Testo del brano"))
+                        }
                         Button(action: audio.previousTrack) {
                             Image(systemName: "backward.end.fill")
                         }
@@ -893,6 +905,10 @@ struct AudiusMiniPlayer: View {
                 }
                 .accessibilityElement(children: .contain)
             }
+        }
+        .sheet(item: $lyricsFor) { track in
+            LyricsSheet(pathname: track.id, title: track.title)
+                .environmentObject(audio)
         }
     }
 

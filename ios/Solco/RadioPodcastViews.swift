@@ -243,19 +243,26 @@ struct PodcastDetailView: View {
                 } else {
                     LazyVStack(spacing: 10) {
                         ForEach(episodes) { episode in
-                            Button {
-                                let queue = episodes.map { AudiusTrack.podcast($0, of: podcast) }
-                                Task { await audio.play(track: .podcast(episode, of: podcast), queue: queue) }
-                            } label: {
-                                SolcoListRow(
-                                    title: episode.title,
-                                    subtitle: episodeSubtitle(episode),
-                                    artworkUrl: episode.artworkUrl ?? podcast.artworkUrl,
-                                    symbol: "mic",
-                                    isCurrent: audio.currentTrack?.id == "\(podcast.id)~\(episode.key)"
+                            HStack(spacing: 6) {
+                                Button {
+                                    let queue = episodes.map { AudiusTrack.podcast($0, of: podcast) }
+                                    Task { await audio.play(track: .podcast(episode, of: podcast), queue: queue) }
+                                } label: {
+                                    SolcoListRow(
+                                        title: episode.title,
+                                        subtitle: episodeSubtitle(episode),
+                                        artworkUrl: episode.artworkUrl ?? podcast.artworkUrl,
+                                        symbol: "mic",
+                                        isCurrent: audio.currentTrack?.id == "\(podcast.id)~\(episode.key)"
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                                DownloadButton(
+                                    key: "podcast:\(podcast.id)~\(episode.key)",
+                                    path: "/api/music/podcasts/\(podcast.id)/episodes/\(episode.key)/download",
+                                    artworkUrl: episode.artworkUrl ?? podcast.artworkUrl
                                 )
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }

@@ -184,6 +184,22 @@ final class APIClient {
         return (http.statusCode, data)
     }
 
+    /// Download di un file audio (POST senza corpo): stato, byte e intestazioni.
+    func download(path: String) async throws -> (Int, Data, [String: String]) {
+        var request = try makeRequest(path: path)
+        request.httpMethod = "POST"
+        request.setValue(originHeader, forHTTPHeaderField: "Origin")
+        request.setValue("*/*", forHTTPHeaderField: "Accept")
+        request.timeoutInterval = 120
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw SolcoAPIError.unavailable }
+        var headers: [String: String] = [:]
+        for (key, value) in http.allHeaderFields {
+            if let key = key as? String, let value = value as? String { headers[key.lowercased()] = value }
+        }
+        return (http.statusCode, data, headers)
+    }
+
     func decodeBody<Value: Decodable>(_ type: Value.Type, from data: Data) throws -> Value {
         try decode(type, from: data)
     }

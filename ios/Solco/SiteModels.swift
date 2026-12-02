@@ -194,7 +194,7 @@ struct IapVerifyResponse: Decodable {
 /// sessione) e id per il permesso del limite Free.
 struct TrackPlayback: Codable, Hashable {
     enum Kind: String, Codable {
-        case audius, featured, radio, podcast
+        case audius, featured, radio, podcast, offline
     }
 
     let kind: Kind

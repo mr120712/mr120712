@@ -15,6 +15,7 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 hero
+                MoodChipsRow()
                 if let access, !access.premium, access.signedIn {
                     quotaCard(access)
                 }
@@ -32,9 +33,11 @@ struct HomeView: View {
                         FeaturedSectionRow(section: section)
                     }
                 }
+                RecommendationsRow()
                 if !history.isEmpty {
                     recentRow
                 }
+                ExploreGrid()
             }
             .frame(maxWidth: 900, alignment: .leading)
             .padding(.horizontal, 20)
@@ -181,6 +184,19 @@ struct FeaturedSectionRow: View {
                             )
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            if let shareId = item.shareId {
+                                Button("Scarica per l’ascolto offline", systemImage: "arrow.down.circle") {
+                                    Task {
+                                        await OfflineStore.shared.download(
+                                            path: "/api/music/featured/tracks/\(shareId)/download",
+                                            key: "featured:\(shareId)",
+                                            artworkUrl: APIClient.shared.resolvedURLString(item.artworkUrl)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
