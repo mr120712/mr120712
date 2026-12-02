@@ -1,0 +1,20 @@
+name: iOS player combined validation
+on:
+  push:
+    branches:
+      - codex/ios-player-combined-validation
+permissions:
+  contents: read
+jobs:
+  ios-simulator:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash ios/build.sh screenshots-tabs
+      - name: Mostra i risultati dei singoli test
+        if: always()
+        run: |
+          if [ -f ios/build/screenshots-tabs.log ]; then
+            grep -E 'Test Case .* (passed|failed)|Executed .* tests|TEST (SUCCEEDED|FAILED)' ios/build/screenshots-tabs.log || true
+          fi

@@ -19,6 +19,13 @@ struct ContentView: View {
             }
         }
         .environmentObject(audioPlayer)
+        .task {
+            #if DEBUG
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("--solco-fixture-podcast") { audioPlayer.prepareValidationAudio(live: false) }
+            if args.contains("--solco-fixture-radio") { audioPlayer.prepareValidationAudio(live: true) }
+            #endif
+        }
         .solcoScreenBackground()
         // I brani offline sono dell'account che li ha scaricati (come il sito). Solo con una risposta
         // del server: senza rete non si cancella nulla.
