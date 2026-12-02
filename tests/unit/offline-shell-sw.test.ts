@@ -754,12 +754,15 @@ describe('vercel.json — /sw.js headers', () => {
     expect(workflows).toContain('/api/cron/$job');
   });
 
-  it('i giri frequenti di Skynet e del worker sono su GitHub Actions', () => {
+  it('Skynet e il worker girano su GitHub Actions al massimo una volta al giorno', () => {
     const workflow = readFileSync(
       new URL('../../.github/workflows/cron-frequenti.yml', import.meta.url),
       'utf-8',
     );
-    expect(workflow).toContain("cron: '*/5 * * * *'");
+    const crons = [...workflow.matchAll(/cron: '([^']+)'/g)].map((m) => m[1] ?? '');
+    expect(crons).toEqual(['11 2 * * *', '29 2 * * *']);
+    // Ogni pianificazione è giornaliera: minuto e ora fissi, nessun intervallo.
+    for (const cron of crons) expect(cron).toMatch(/^\d{1,2} \d{1,2} \* \* \*$/);
     expect(workflow).toContain('/api/cron/skynet');
     expect(workflow).toContain('/api/cron/ytdlp-keepwarm');
     expect(workflow).toContain('secrets.CRON_SECRET');

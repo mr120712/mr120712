@@ -1,4 +1,4 @@
-// @polsia:user-owned — controllo esterno di Solco, eseguito ogni ora da GitHub Actions
+// @polsia:user-owned — controllo esterno di Solco, eseguito una volta al giorno da GitHub Actions
 // (.github/workflows/monitor.yml). Un solo file autonomo, avviato con
 // `node scripts/monitor/check-site.ts` su Node 24 (type stripping integrato): solo TypeScript
 // cancellabile (niente enum, namespace, parameter properties), nessun import relativo, nessuna
@@ -1035,7 +1035,7 @@ export function evaluateTls(report: TlsInspection, now: Date): CheckOutcome {
 /**
  * Crittografia HTTPS vista da fuori: protocollo e cifratura negoziati, chiave e scadenza del
  * certificato, rifiuto di TLS 1.0/1.1, suite forti offerte, record CAA. Solo strette di mano TLS
- * (nessuna pagina richiesta) più una lettura DNS: pochi millisecondi ogni ora.
+ * (nessuna pagina richiesta) più una lettura DNS: pochi millisecondi a ogni giro.
  */
 export async function checkTls(deps: MonitorDeps): Promise<CheckOutcome> {
   const url = new URL(deps.baseUrl);
