@@ -16,6 +16,7 @@ private enum SearchContentState {
 }
 
 struct DiscoveryView: View {
+    @EnvironmentObject private var audio: AudiusMusicPlayer
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab: MusicTab = .audius
     @State private var query = ""
@@ -84,7 +85,7 @@ struct DiscoveryView: View {
                 .font(.solcoDisplay(.largeTitle, weight: .bold))
                 .tracking(-0.6)
                 .accessibilityAddTraits(.isHeader)
-            Text("Esplora il catalogo Audius e i video musicali YouTube. L’ascolto integrale su Solco richiede diritti verificati e Solco Pro attivo.")
+            Text("Cerca brani su Audius e video musicali su YouTube. Con il piano Free i brani contano nei 10 ascolti del mese; con Premium sono illimitati.")
                 .font(.solcoBody(.subheadline))
                 .foregroundStyle(SolcoPalette.foreground)
         }
@@ -340,10 +341,31 @@ struct DiscoveryView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Text("Apri album per verificare l’ascolto")
-                    .font(.solcoBody(.caption, weight: .medium))
-                    .foregroundStyle(SolcoPalette.muted)
-                    .multilineTextAlignment(.trailing)
+                if track.withQuotaStream.isPlayable {
+                    // Come il sito: ascolto completo, con Free nei 10 ascolti del mese.
+                    Button {
+                        Task {
+                            if audio.currentTrack?.id == track.id {
+                                await audio.togglePlayback()
+                            } else {
+                                await audio.play(track: track, queue: visibleTracks)
+                            }
+                        }
+                    } label: {
+                        Image(systemName: audio.currentTrack?.id == track.id && audio.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(SolcoPalette.ink)
+                            .frame(width: 44, height: 44)
+                            .background(SolcoPalette.brandGradient, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Ascolta \(track.title)"))
+                } else {
+                    Text("Non disponibile in Solco")
+                        .font(.solcoBody(.caption, weight: .medium))
+                        .foregroundStyle(SolcoPalette.muted)
+                        .multilineTextAlignment(.trailing)
+                }
             }
             HStack(spacing: 8) {
                 Button {

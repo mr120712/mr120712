@@ -4,8 +4,8 @@ import SwiftUI
 struct ContentView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage("solco.onboarding.completed") private var onboardingCompleted = false
-    @State private var phoneSection: SolcoSection = .discover
-    @State private var tabletSection: SolcoSection? = .discover
+    @State private var phoneSection: SolcoSection = .home
+    @State private var tabletSection: SolcoSection? = .home
     @StateObject private var audioPlayer = AudiusMusicPlayer()
 
     var body: some View {
@@ -20,15 +20,52 @@ struct ContentView: View {
         }
         .environmentObject(audioPlayer)
         .solcoScreenBackground()
+        // Limite Free finito: Premium in primo piano, come il blocco del player del sito.
+        .sheet(isPresented: Binding(
+            get: { audioPlayer.paywallReason != nil },
+            set: { if !$0 { audioPlayer.paywallReason = nil } }
+        )) {
+            NavigationStack {
+                PremiumView()
+                    .safeAreaInset(edge: .top) {
+                        if let reason = audioPlayer.paywallReason {
+                            Text(reason)
+                                .font(.solcoBody(.footnote, weight: .semibold))
+                                .foregroundStyle(SolcoPalette.ink)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(12)
+                                .background(SolcoPalette.brandGradient)
+                        }
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Chiudi") { audioPlayer.paywallReason = nil }
+                        }
+                    }
+            }
+            .environmentObject(audioPlayer)
+            .preferredColorScheme(.dark)
+        }
     }
 
     private var phoneNavigation: some View {
         TabView(selection: $phoneSection) {
-            ForEach(SolcoSection.allCases) { section in
+            ForEach(SolcoSection.tabs) { section in
                 NavigationStack {
                     sectionContent(section)
                         .safeAreaInset(edge: .bottom, spacing: 0) {
                             AudiusMiniPlayer()
+                        }
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                NavigationLink {
+                                    ProfileView()
+                                } label: {
+                                    Image(systemName: "person.crop.circle")
+                                        .foregroundStyle(SolcoPalette.lime)
+                                }
+                                .accessibilityLabel(Text("Profilo"))
+                            }
                         }
                 }
                 .tabItem {
@@ -62,7 +99,7 @@ struct ContentView: View {
             .navigationSplitViewColumnWidth(min: 230, ideal: 260)
         } detail: {
             NavigationStack {
-                sectionContent(tabletSection ?? .discover)
+                sectionContent(tabletSection ?? .home)
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         AudiusMiniPlayer()
                     }
@@ -73,16 +110,18 @@ struct ContentView: View {
     @ViewBuilder
     private func sectionContent(_ section: SolcoSection) -> some View {
         switch section {
+        case .home:
+            HomeView()
         case .discover:
             DiscoveryView()
-        case .community:
-            CommunityView()
-        case .messages:
-            MessagesInboxView()
-        case .player:
-            PlayerLandingView()
-        case .account:
-            AccountView()
+        case .radio:
+            RadioView()
+        case .podcasts:
+            PodcastsView()
+        case .library:
+            LibraryView()
+        case .profile:
+            ProfileView()
         }
     }
 }
