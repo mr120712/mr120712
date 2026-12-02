@@ -159,10 +159,13 @@ describe('player Solco Pro', () => {
     const queue = container.querySelector('details ol');
     expect(queue?.textContent).toContain('Artista Uno');
     expect(queue?.querySelector('a')?.getAttribute('href')).toBe(firstTrack.artistUrl);
-    expect(queue?.querySelector('[class*="queueArtwork"] img')?.getAttribute('src')).toBe(
-      firstTrack.artworkUrl,
-    );
-    expect(queue?.querySelectorAll('[class*="queueArtwork"] svg').length).toBeGreaterThan(0);
+    const covers = queue?.querySelectorAll('[class*="queueArtwork"]') ?? [];
+    expect(covers.length).toBe(2);
+    expect(covers[0]?.querySelector('img')?.getAttribute('src')).toBe(firstTrack.artworkUrl);
+    // Il brano in coda senza copertina mostra la copertina GENERATA (span con iniziali), non
+    // un'icona nuda: nessuna <img>, un <span> con del testo.
+    expect(covers[1]?.querySelector('img')).toBeNull();
+    expect((covers[1]?.querySelector('span')?.textContent ?? '').length).toBeGreaterThan(0);
 
     const pause = container.querySelector<HTMLButtonElement>(
       'button[aria-label="Metti in pausa Primo brano"]',

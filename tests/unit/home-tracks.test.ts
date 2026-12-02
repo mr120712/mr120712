@@ -26,6 +26,7 @@ import {
   listHomeTrackCatalog,
   listHomeTrackSections,
   listHomeTracks,
+  stripUploadTitleNoise,
   trackNameFromPathname,
 } from '@/lib/music/home-tracks.server';
 
@@ -148,6 +149,38 @@ describe('sezioni, artista e copertine', () => {
       title: 'Live',
     });
     expect(trackNameFromPathname('ciao-mondo.mp3')).toEqual({ title: 'Ciao mondo', artist: null });
+  });
+
+  it('toglie le scorie del titolo di un video scaricato ("(Music Video)", "(Official Video)"…)', () => {
+    // Il caso dallo screenshot: "$UICIDEBOY$ - 2 Hot 4 U (Music Video).mp3".
+    expect(trackNameFromPathname('$UICIDEBOY$ - 2 Hot 4 U (Music Video).mp3')).toEqual({
+      artist: '$UICIDEBOY$',
+      title: '2 Hot 4 U',
+    });
+    // Solo-titolo, più scorie in coda e maiuscole/accenti diversi.
+    expect(trackNameFromPathname('Alba (OFFICIAL VIDEO) [HD].mp3')).toEqual({
+      title: 'Alba',
+      artist: null,
+    });
+    expect(trackNameFromPathname('Artista - Canzone (Official Audio).mp3')).toEqual({
+      artist: 'Artista',
+      title: 'Canzone',
+    });
+  });
+
+  it('stripUploadTitleNoise: toglie SOLO le scorie in coda, mai i veri qualificatori', () => {
+    expect(stripUploadTitleNoise('2 Hot 4 U (Music Video)')).toBe('2 Hot 4 U');
+    expect(stripUploadTitleNoise('Brano (Official Video) [HD]')).toBe('Brano');
+    expect(stripUploadTitleNoise('Canzone (Lyric Video)')).toBe('Canzone');
+    expect(stripUploadTitleNoise('Titolo [Audio]')).toBe('Titolo');
+    // Qualificatori veri: restano intatti.
+    expect(stripUploadTitleNoise('Song (Remix)')).toBe('Song (Remix)');
+    expect(stripUploadTitleNoise('Live at Wembley (Live)')).toBe('Live at Wembley (Live)');
+    expect(stripUploadTitleNoise('Brano (feat. Tizio)')).toBe('Brano (feat. Tizio)');
+    // Una scoria NEL MEZZO (non in coda) non si tocca.
+    expect(stripUploadTitleNoise('Brano (Audio) dal vivo')).toBe('Brano (Audio) dal vivo');
+    // Un titolo fatto solo di scorie non sparisce: resta l'originale.
+    expect(stripUploadTitleNoise('(Official Video)')).toBe('(Official Video)');
   });
 
   it('una sezione per cartella: la radice ("In evidenza") prima, poi la cartella più recente', async () => {

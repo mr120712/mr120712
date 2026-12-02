@@ -56,6 +56,20 @@ const appleCredentials = appleOAuthCredentials(
 const MAX_USER_NAME_LENGTH = 80;
 
 /**
+ * Programma la welcome email transazionale senza rallentare la registrazione. Il modulo è caricato
+ * con un import DINAMICO di proposito: tiene la sua catena (email/site/db → env) FUORI dal grafo
+ * statico di auth-config, così caricare `authConfig` (anche nei test) non trascina quei moduli.
+ * Fire-and-forget dentro after(): ogni errore è ingoiato, non blocca mai l'autenticazione.
+ */
+function scheduleWelcomeEmail(user: { id: string; email: string; emailVerified?: boolean | null }) {
+  after(
+    import('@/lib/business/welcome-email.server')
+      .then((m) => m.sendWelcomeEmailOnce(user))
+      .catch(() => undefined),
+  );
+}
+
+/**
  * Dopo ogni creazione o modifica di un account (e dopo l'hook del framework che promuove
  * POLSIA_OWNER_EMAIL): admin SOLO per l'account designato con l'email verificata. Un altro account
  * con il ruolo admin torna subito utente normale.
@@ -217,6 +231,10 @@ export const authConfig: BetterAuthOptions = {
         }),
         after: async (user) => {
           await persistCanonicalRole(user);
+          // Welcome email transazionale: una sola volta, solo a email reale e verificata (Google/
+          // Apple la verificano alla creazione). Google/Apple la innescano qui; email+password la
+          // innesca in update.after alla verifica.
+          scheduleWelcomeEmail(user);
         },
       },
       update: {
@@ -224,6 +242,10 @@ export const authConfig: BetterAuthOptions = {
         // only after Better Auth has persisted the authoritative identity.
         after: async (user) => {
           await persistCanonicalRole(user);
+          // Copre la registrazione con email+password: la welcome parte quando l'email diventa
+          // verificata. Il registro WelcomeEmailLog garantisce l'invio unico anche se questo hook
+          // scatta su più aggiornamenti.
+          scheduleWelcomeEmail(user);
         },
       },
     },
