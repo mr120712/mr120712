@@ -196,7 +196,7 @@ describe('MoodFeed', () => {
     expect(
       tracks?.querySelectorAll('a[href="https://openaudiofoundation.org/open-music-license.pdf"]'),
     ).toHaveLength(2);
-    expect(tracks?.textContent).toContain('con Free contano nei 40');
+    expect(tracks?.textContent).toContain('con Free contano nei 10');
 
     const radio = sectionByHeading(container, 'Radio dal vivo');
     expect(radio?.querySelectorAll('article')).toHaveLength(2);

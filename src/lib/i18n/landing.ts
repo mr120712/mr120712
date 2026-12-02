@@ -106,7 +106,7 @@ const it: LandingMessages = {
   plans: {
     free: {
       tagline: 'Per iniziare',
-      perks: ['40 ascolti al mese', 'Radio e YouTube senza limiti', 'Libreria e playlist'],
+      perks: ['10 ascolti al mese', 'Radio e YouTube senza limiti', 'Libreria e playlist'],
     },
     premium: {
       tagline: 'Il più scelto',
@@ -163,7 +163,7 @@ const en: LandingMessages = {
   plans: {
     free: {
       tagline: 'To get started',
-      perks: ['40 plays a month', 'Unlimited radio and YouTube', 'Library and playlists'],
+      perks: ['10 plays a month', 'Unlimited radio and YouTube', 'Library and playlists'],
     },
     premium: {
       tagline: 'Most popular',

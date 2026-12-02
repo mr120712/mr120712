@@ -421,7 +421,7 @@ function RecommendationsRail({ personal }: { personal: boolean }) {
       {/* Per gli account Free l'avviso c'è già mentre carica: non sposta la pagina all'arrivo. */}
       {player.premium === false && (state.status === 'loading' || hasAudius) ? (
         <p className={styles.footnote}>
-          Account Free: ogni brano Audius conta nei 40 ascolti completi del mese, anche quelli che
+          Account Free: ogni brano Audius conta nei 10 ascolti completi del mese, anche quelli che
           partono da soli con «Riproduci tutti».
         </p>
       ) : null}

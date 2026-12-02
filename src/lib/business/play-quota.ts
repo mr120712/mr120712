@@ -3,13 +3,13 @@ import { romeDay } from '@/lib/business/rewards';
 import { AUDIOCOM_QUALIFIED_PREFIX, audioComIdFromQualifiedId } from '@/lib/music/audiocom-license';
 import { FEATURED_QUALIFIED_PREFIX, isFeaturedPlayId } from '@/lib/music/featured-track-id';
 
-export const FREE_MONTHLY_PLAYS = 40;
+export const FREE_MONTHLY_PLAYS = 10;
 /**
  * I "brani in evidenza" della Home (`upload:<pathname>`, vedi featured-track-id.ts) hanno un
- * conteggio Free A PARTE: al più 30 avvii al mese, che non intaccano i 40 ascolti di Audius,
+ * conteggio Free A PARTE: al più 5 avvii al mese, che non intaccano i 10 ascolti di Audius,
  * podcast e audio.com e non ne sono intaccati. Premium: nessun limite, come oggi.
  */
-export const FEATURED_FREE_MONTHLY_PLAYS = 30;
+export const FEATURED_FREE_MONTHLY_PLAYS = 5;
 /** Ripetere lo stesso brano entro 30 minuti (pausa, ripresa, ricarica) non conta come nuovo ascolto. */
 export const REPLAY_WINDOW_MS = 30 * 60 * 1000;
 
@@ -23,7 +23,7 @@ export type PlayDecision =
 
 /**
  * Le stesse regole per ogni conteggio Free; `limit` è il tetto del conteggio in cui entra il brano
- * (40 per il catalogo, 30 per i brani in evidenza: vedi freeMonthlyLimit).
+ * (10 per il catalogo, 5 per i brani in evidenza: vedi freeMonthlyLimit).
  */
 export function decidePlay(input: {
   signedIn: boolean;
@@ -53,7 +53,7 @@ export function decidePlay(input: {
 }
 
 /**
- * Fonti escluse dai 40 ascolti Free: non vengono mai contate né bloccate dal limite
+ * Fonti escluse dai 10 ascolti Free: non vengono mai contate né bloccate dal limite
  * (serve comunque l'accesso con un account).
  * - YouTube: le norme delle API YouTube vietano di limitare o far pagare l'accesso ai
  *   contenuti YouTube.

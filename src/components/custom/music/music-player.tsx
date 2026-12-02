@@ -38,7 +38,11 @@ import {
 import { ShareMenu } from '@/components/custom/share-menu';
 import { apiFetch } from '@/lib/api-client';
 import { useSession } from '@/lib/auth-client';
-import { FEATURED_FREE_MONTHLY_PLAYS, permitRecordsPlay } from '@/lib/business/play-quota';
+import {
+  FEATURED_FREE_MONTHLY_PLAYS,
+  FREE_MONTHLY_PLAYS,
+  permitRecordsPlay,
+} from '@/lib/business/play-quota';
 import {
   audiusTrackIdFromQualifiedId,
   songShareImagePath,
@@ -186,7 +190,7 @@ export type MusicPlaybackMode =
   // streamed directly from its CDN URL (track.streamUrl). See public-uploads.server.ts.
   // Anche i brani in evidenza della Home (qualifiedId upload:<pathname dello store>, vedi
   // featured-track-id.ts): stream dal proxy /api/music/home-tracks/stream, che richiede l'account e
-  // conta gli avvii nel limite Free dei brani in evidenza (30 al mese); il player chiede prima il
+  // conta gli avvii nel limite Free dei brani in evidenza (5 al mese); il player chiede prima il
   // permesso di /api/music/plays (solo verifica), come per Audius.
   // Anche i brani di audio.com (qualifiedId audiocom:<id>, solo licenze CC ammesse, mai cover):
   // stesso stream https diretto, ma con il permesso di /api/music/plays prima dell'audio (accesso
@@ -304,7 +308,7 @@ type MusicPlayerValue = {
   /** Velocità "slowed / sped up" (0.5–2×); 1 = normale. Cambia tono sugli stream HTML5. */
   playbackSpeed: number;
   expanded: boolean;
-  /** true: Premium, ascolti illimitati; false: Free, 40 ascolti completi al mese; null: verifica in corso. */
+  /** true: Premium, ascolti illimitati; false: Free, 10 ascolti completi al mese; null: verifica in corso. */
   premium: boolean | null;
   previewEnded: boolean;
   /** Motivo del blocco dell'ultimo avvio (account free / ospite), null se nessuno. */
@@ -722,7 +726,7 @@ type PlayPermit = {
   unconfirmed?: true;
 };
 
-/** Chiede al server il permesso di avviare un brano (limite di 40 ascolti al mese per i free). */
+/** Chiede al server il permesso di avviare un brano (limite di 10 ascolti al mese per i free). */
 /** Finds the YouTube video of an imported song; a ready-to-play track or a message. */
 async function resolveSongTrack(
   track: MusicPlayerTrack,
@@ -1108,7 +1112,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const [playBlock, setPlayBlock] = useState<PlayBlock | null>(null);
   const [playsUsed, setPlaysUsed] = useState<number | null>(null);
   const [playsLimit, setPlaysLimit] = useState<number | null>(null);
-  // Conteggio a parte dei brani in evidenza della Home (30 avvii al mese con Free).
+  // Conteggio a parte dei brani in evidenza della Home (5 avvii al mese con Free).
   const [featuredPlaysUsed, setFeaturedPlaysUsed] = useState<number | null>(null);
   const [featuredPlaysLimit, setFeaturedPlaysLimit] = useState<number | null>(null);
   const [previewEnded, setPreviewEnded] = useState(false);
@@ -1241,7 +1245,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   /**
    * Aggiorna il conteggio del brano a cui si riferisce il permesso: quello dei brani in evidenza
-   * (30 al mese) o quello del catalogo (40: Audius, podcast, audio.com; le fonti esenti ricevono
+   * (5 al mese) o quello del catalogo (10: Audius, podcast, audio.com; le fonti esenti ricevono
    * comunque i numeri del catalogo). I due conteggi restano separati anche nell'istantanea usata
    * per prevedere il brano successivo (predictPlayBlock).
    */
@@ -1490,7 +1494,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         // il limite non ne sentono nemmeno un istante. Come per Audius, il load() di releaseAudio
         // dentro il tocco ha già sbloccato l'elemento su iOS: play() dopo l'attesa funziona.
         // Anche i brani in evidenza aspettano il permesso (solo verifica: la loro route di stream
-        // rifiuterebbe comunque oltre i 30 avvii Free del mese), così il blocco si mostra subito,
+        // rifiuterebbe comunque oltre i 5 avvii Free del mese), così il blocco si mostra subito,
         // senza una richiesta di stream destinata al 402.
         if (
           !isOpenStream(track) ||
@@ -4185,8 +4189,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   // Testo: solo brani in evidenza, upload degli utenti e file del dispositivo (mai Audius,
   // YouTube, radio, podcast): il server decide poi se il brano ha davvero un testo autorizzato.
   const lyricsTarget = lyricsTargetFor(currentTrack);
-  // Un brano in evidenza della Home usa il suo conteggio (30 avvii al mese con Free): contatore e
-  // messaggio di blocco mostrano quei numeri, non i 40 del catalogo.
+  // Un brano in evidenza della Home usa il suo conteggio (5 avvii al mese con Free): contatore e
+  // messaggio di blocco mostrano quei numeri, non i 10 del catalogo.
   const featuredCurrent = currentTrack !== null && isFeaturedPlayId(currentTrack.qualifiedId);
   const counterUsed = featuredCurrent ? featuredPlaysUsed : playsUsed;
   const counterLimit = featuredCurrent ? featuredPlaysLimit : playsLimit;
@@ -4456,7 +4460,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
                   </>
                 ) : (
                   <>
-                    Hai usato i {playsLimit ?? 40} ascolti gratuiti di questo mese.{' '}
+                    Hai usato i {playsLimit ?? FREE_MONTHLY_PLAYS} ascolti gratuiti di questo mese.{' '}
                     <Link href="/piani">Passa a Premium per ascolti illimitati</Link>.
                   </>
                 )}

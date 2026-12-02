@@ -93,11 +93,11 @@ export function failureLink(
 }
 
 /**
- * The "Ascolti gratuiti …/40" counter belongs to items that use the Free quota: Audius (album
+ * The "Ascolti gratuiti …/10" counter belongs to items that use the Free quota: Audius (album
  * tracks included) and podcasts. Radio and YouTube never count, so they never show it.
  * Anche i brani di audio.com (id `audiocom:<id>`): suonano con lo stream 'upload' dei file
  * pubblici, che invece non contano, quindi qui decide l'id e non la modalità. E i brani in
- * evidenza della Home (`upload:<pathname>`), che hanno il loro conteggio di 30 avvii al mese.
+ * evidenza della Home (`upload:<pathname>`), che hanno il loro conteggio di 5 avvii al mese.
  */
 export function showsFreePlayCounter(mode: string | null | undefined, qualifiedId?: string | null) {
   if (typeof qualifiedId === 'string') {

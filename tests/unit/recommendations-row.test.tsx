@@ -413,7 +413,7 @@ describe('RecommendationsRow', () => {
     expect(mocks.calls).toHaveLength(1);
   });
 
-  it('account Free: avviso sui 40 ascolti del mese, già presente mentre carica', async () => {
+  it('account Free: avviso sui 10 ascolti del mese, già presente mentre carica', async () => {
     mocks.premium = false;
     let resolve: (value: unknown) => void = () => undefined;
     route({
@@ -423,10 +423,10 @@ describe('RecommendationsRow', () => {
         }),
     });
     const container = await mount();
-    expect(container.textContent).toContain('40 ascolti completi del mese');
+    expect(container.textContent).toContain('10 ascolti completi del mese');
     await act(async () => resolve(response([audius('13')])));
     await flush();
-    expect(container.textContent).toContain('40 ascolti completi del mese');
+    expect(container.textContent).toContain('10 ascolti completi del mese');
   });
 
   it('consigli spenti: titolo e sottotitolo «Popolari su Solco» già mentre carica', async () => {

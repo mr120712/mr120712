@@ -13,7 +13,7 @@ export type StreamPlayCheck = {
 
 /**
  * La decisione di `consumePlay` senza scrivere nulla (stessa funzione, `decidePlayFor`): ospiti e
- * account Free oltre il limite (40 ascolti del catalogo, 30 avvii dei brani in evidenza) vengono
+ * account Free oltre il limite (10 ascolti del catalogo, 5 avvii dei brani in evidenza) vengono
  * fermati qui, prima di qualsiasi richiesta alla fonte o byte audio, con la stessa risposta di
  * prima (`playDeniedResponse`). Usata anche dal permesso del player (POST /api/music/plays), che
  * quindi non consuma mai un ascolto, tranne per le fonti senza route di stream di Solco (audio.com,
