@@ -312,8 +312,56 @@ describe('requestBotVideo: il worker gratuito che dorme', () => {
       'https://youtu.be/abc',
       env,
       fetchMock as unknown as typeof fetch,
+      200, // budget minimo: niente secondo tentativo, il worker non si sveglia mai
     );
     expect(out).toEqual({ status: 'failed', detail: WORKER_COLD_START_DETAIL });
+  });
+
+  it('worker addormentato: aspetta il risveglio e riprova da solo il download', async () => {
+    vi.useFakeTimers();
+    try {
+      let downloads = 0;
+      const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
+        if (String(url).endsWith('/health')) {
+          // Il risveglio dura 20 s (avvio a freddo di Render).
+          return new Promise<Response>((r) => setTimeout(() => r(new Response('{}')), 20_000));
+        }
+        downloads += 1;
+        return downloads === 1 ? timeout() : done();
+      });
+      const pending = requestBotVideo(
+        'https://youtu.be/abc',
+        env,
+        fetchMock as unknown as typeof fetch,
+      );
+      await vi.advanceTimersByTimeAsync(25_000);
+      const out = await pending;
+      expect(out.status).toBe('ok');
+      expect(downloads).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('il secondo tentativo scade anche lui → messaggio di avvio a freddo', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn(async (url: RequestInfo | URL) =>
+        String(url).endsWith('/health')
+          ? new Promise<Response>((r) => setTimeout(() => r(new Response('{}')), 20_000))
+          : timeout(),
+      );
+      const pending = requestBotVideo(
+        'https://youtu.be/abc',
+        env,
+        fetchMock as unknown as typeof fetch,
+      );
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(await pending).toEqual({ status: 'failed', detail: WORKER_COLD_START_DETAIL });
+      expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/download'))).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('worker sveglio (health veloce) ma download scaduto → resta il messaggio di timeout', async () => {
