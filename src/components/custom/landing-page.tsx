@@ -7,6 +7,7 @@
 import { ArrowUpRight, Disc3, Mic, Radio } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { DiscoLights } from '@/components/custom/disco-lights';
 import { AiNeuralField } from '@/components/custom/landing/ai-neural-field';
 import { LanguageMenu } from '@/components/custom/landing/language-menu';
 import { getSolcoProPricing } from '@/lib/business/solco-pro-pricing';
@@ -156,6 +157,7 @@ export function LandingPage() {
             {/* Vinile con effetti «AI»: rete neurale animata, riflesso che gira come il disco, onde
                 sonore ed equalizzatore. Solo decorativo; fermo con «riduci movimento». */}
             <div className={styles.heroArt} aria-hidden="true">
+              <DiscoLights />
               <AiNeuralField className={styles.artNeural} />
               <span className={styles.artSheen} />
               <span className={styles.artRings}>
