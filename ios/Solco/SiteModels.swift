@@ -35,6 +35,12 @@ struct HomeTracksResponse: Decodable {
     let version: String?
 }
 
+/// GET /api/music/home-tracks/chart: ascolti degli ultimi 30 giorni per id del brano.
+struct HomeTracksChart: Decodable {
+    let windowDays: Int
+    let plays: [String: Int]
+}
+
 // MARK: - Accesso e limite Free (GET /api/music/access, POST /api/music/plays)
 
 struct MusicAccess: Decodable {

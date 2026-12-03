@@ -622,7 +622,8 @@ describe('Cerca unificata: brani in evidenza', () => {
     await act(async () => homeRoot.render(<HomeTracksSection />));
     await flush();
     await act(async () => {
-      button(home, 'Riproduci Caruso di Lucio Dalla')?.click();
+      // In Home il brano sta nella classifica «Brani più ascoltati»: l'etichetta dice la posizione.
+      button(home, 'Riproduci Caruso di Lucio Dalla, numero 1 in classifica')?.click();
     });
 
     const search = await mount('caruso');

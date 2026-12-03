@@ -385,7 +385,7 @@ describe('Home: «Mostra tutti (N)»', () => {
     return container;
   }
 
-  it('il link compare solo per le sezioni con sectionId e declaredCount > 0', async () => {
+  it('in Home le sezioni diventano un’unica classifica: nessun «Mostra tutti», tutti i brani', async () => {
     serveHome([
       {
         id: '',
@@ -401,32 +401,17 @@ describe('Home: «Mostra tutti (N)»', () => {
         sectionId: null,
         declaredCount: null,
       },
-      {
-        id: 'Zero',
-        title: 'Zero',
-        items: [homeItem('Zero/c.mp3', 'C')],
-        sectionId: OTHER_ID,
-        declaredCount: 0,
-      },
-      // Server meno recente: nessun campo.
       { id: 'Vecchio', title: 'Vecchio', items: [homeItem('Vecchio/d.mp3', 'D')] },
     ]);
     const container = await mountHome();
     const sections = [...container.querySelectorAll('section')];
-    expect(sections).toHaveLength(4);
-    const links = sections.map((section) =>
-      [...section.querySelectorAll<HTMLAnchorElement>('a')].filter((a) =>
-        a.textContent?.startsWith('Mostra tutti'),
-      ),
+    expect(sections).toHaveLength(1);
+    expect(sections[0]?.querySelector('h2')?.textContent).toBe('Brani più ascoltati');
+    expect(sections[0]?.querySelectorAll('ol li')).toHaveLength(3);
+    const links = [...container.querySelectorAll<HTMLAnchorElement>('a')].filter((a) =>
+      a.textContent?.startsWith('Mostra tutti'),
     );
-    expect(links.map((found) => found.length)).toEqual([1, 0, 0, 0]);
-    const link = links[0]?.[0];
-    expect(link?.getAttribute('href')).toBe(`/cartella/${SECTION_ID}`);
-    expect(link?.textContent).toBe('Mostra tutti (3)');
-    // Etichetta accessibile: inizia con il testo visibile e dice di quale sezione si tratta.
-    expect(link?.getAttribute('aria-label')).toBe('Mostra tutti (3): Ascolta ora');
-    // La sezione in Home resta com'è (un brano a schermo, anche se N è più grande).
-    expect(sections[0]?.querySelectorAll('ul li')).toHaveLength(1);
+    expect(links).toHaveLength(0);
   });
 
   it('per gli account Free il link «Mostra tutti» non compare', async () => {

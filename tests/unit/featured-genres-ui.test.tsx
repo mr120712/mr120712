@@ -148,8 +148,8 @@ describe('Home: fila «Per genere»', () => {
     expect(links[1]?.querySelector('img')).toBeNull();
     expect(links[1]?.textContent).toContain('P');
 
-    // La sezione dei brani resta com'era: un brano, nessun riquadro di genere.
-    expect(sections[1]?.querySelectorAll('ul li')).toHaveLength(1);
+    // La classifica dei brani: un brano, nessun riquadro di genere.
+    expect(sections[1]?.querySelectorAll('ol li')).toHaveLength(1);
     expect(sections[1]?.querySelector('a[href^="/cartella/"]')).toBeNull();
   });
 

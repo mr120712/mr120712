@@ -41,6 +41,8 @@ export type AccountDeletionTransaction = {
   listeningDay: UserOwnedRecords;
   userRewardProfile: UserOwnedRecords;
   musicPlay: UserOwnedRecords;
+  /** Ascolti per la classifica dei brani in evidenza. Optional as above. */
+  featuredTrackPlay?: UserOwnedRecords;
   aiMusicSearchCache: UserOwnedRecords;
   /**
    * Spotify tokens (no relation to User, so deleted explicitly). Optional only so callers built
@@ -142,6 +144,7 @@ export async function deleteAccountData(
   await transaction.listeningDay.deleteMany({ where: { userId } });
   await transaction.userRewardProfile.deleteMany({ where: { userId } });
   await transaction.musicPlay.deleteMany({ where: { userId } });
+  await transaction.featuredTrackPlay?.deleteMany({ where: { userId } });
   await transaction.aiMusicSearchCache.deleteMany({ where: { userId } });
   // Consigli personali («Potrebbe piacerti»): nessuna relazione con User, cancellati qui.
   await transaction.recommendationCache?.deleteMany({ where: { userId } });

@@ -195,3 +195,10 @@ export const HomeTracksVersionSchema = z.object({
   listedAt: z.string().datetime().optional(),
 });
 export type HomeTracksVersion = z.infer<typeof HomeTracksVersionSchema>;
+
+/** GET /api/music/home-tracks/chart: ascolti degli ultimi `windowDays` giorni per id del brano. */
+export const HomeTracksChartSchema = z.object({
+  windowDays: z.number().int().positive(),
+  plays: z.record(z.string(), z.number().int().nonnegative()),
+});
+export type HomeTracksChart = z.infer<typeof HomeTracksChartSchema>;
