@@ -13,6 +13,11 @@
 // sopra la copertina, nell'angolo opposto a «Condividi»: salva il brano in «La tua musica» (serve
 // l'accesso; la rotta ricontrolla il permesso a ogni download). Gli altri nessun pulsante.
 //
+// «Brani più ascoltati»: al posto delle sezioni per cartella, la Home mostra TUTTI i brani in
+// evidenza in un'unica classifica, i più ascoltati prima (ultimi 30 giorni, al massimo un ascolto al
+// giorno per persona: /api/music/home-tracks/chart, in cache sulla CDN). A parità di ascolti resta
+// l'ordine dell'elenco. Le sezioni restano nelle pagine delle cartelle (/cartella/<id>).
+//
 // «Per genere»: prima delle sezioni, una sola fila compatta di riquadri (mosaico delle copertine, nome
 // del genere, numero di brani), uno per ogni "genere" dei brani DICHIARATI in diritti.json; un
 // tocco apre la pagina /cartella/<id> del genere. La manda il server (`genres`) solo dall'indice
@@ -37,7 +42,7 @@
 
 import { Folder, Pause, Play } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FallbackArt } from '@/components/custom/music/fallback-art';
 import { FeaturedShareButton } from '@/components/custom/music/featured-share-button';
 import { useLibrary } from '@/components/custom/music/library-context';
@@ -46,28 +51,28 @@ import { useMusicPlayer } from '@/components/custom/music/music-player';
 import { featuredDownloadTarget } from '@/components/custom/music/offline-download';
 import { SingleOfflineDownloadButton } from '@/components/custom/music/offline-download-button';
 import { PlaylistMosaic } from '@/components/custom/music/playlist-mosaic';
-import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api-client';
 import {
   HOME_TRACKS_DEFAULT_SECTION,
   type HomeFeaturedGenre,
   type HomeTrack,
   type HomeTrackSection,
+  HomeTracksChartSchema,
   HomeTracksResponseSchema,
   type HomeTracksVersion,
   HomeTracksVersionSchema,
 } from '@/lib/contracts/home-tracks';
 import { featuredArtistPath } from '@/lib/music/featured-artists';
+import { playsLabel, rankFeaturedTracks } from '@/lib/music/featured-chart';
 import { featuredGenreCount } from '@/lib/music/featured-genres';
-import {
-  FEATURED_ROOT_SECTION_HEADING,
-  featuredSectionPath,
-  isFeaturedSectionId,
-} from '@/lib/music/featured-sections';
+import { featuredSectionPath, isFeaturedSectionId } from '@/lib/music/featured-sections';
 import styles from './home-tracks-section.module.css';
 
 const LISTING_ENDPOINT = '/api/music/home-tracks';
 const VERSION_ENDPOINT = '/api/music/home-tracks/version';
+const CHART_ENDPOINT = '/api/music/home-tracks/chart';
+/** La classifica si aggiorna di rado: la CDN la tiene 5 minuti. */
+const CHART_REFRESH_MS = 5 * 60_000;
 /** Controllo della versione mentre la scheda è aperta e visibile. */
 const VERSION_POLL_MS = 30_000;
 /** Intervallo minimo tra due controlli (focus + visibilitychange insieme, anti-martellamento). */
@@ -138,12 +143,10 @@ function listedTime(iso: string | undefined): number | null {
 
 export function HomeTracksSection() {
   const player = useMusicPlayer();
-  // «Mostra tutti» porta alla cartella con TUTTI i brani dichiarati: lo mostriamo solo ai Premium.
-  // Gli account Free restano ai brani già visibili nella sezione (al massimo 30), senza il link
-  // alla cartella intera.
-  const premium = player.premium === true;
   const { signedIn } = useLibrary();
   const [sections, setSections] = useState<HomeTrackSection[]>([]);
+  /** Ascolti degli ultimi 30 giorni per brano (classifica); vuoto = ordine dell'elenco. */
+  const [plays, setPlays] = useState<Record<string, number>>({});
   const [genres, setGenres] = useState<HomeFeaturedGenre[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   /** Inizio dell'ultimo controllo (versione o, in riserva, elenco). */
@@ -275,8 +278,37 @@ export function HomeTracksSection() {
 
   // Stesso avvio della ricerca globale (playHomeTrack). La coda è la sezione: si ascolta la
   // cartella, dal brano toccato in poi.
-  const play = (item: HomeTrack, section: HomeTrackSection) =>
-    playHomeTrack(player, item, section.items);
+  // Classifica: all'apertura e ogni 5 minuti mentre la scheda è visibile (la CDN la tiene 5 minuti).
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const deadline = requestDeadline(HOME_TRACKS_REQUEST_TIMEOUT_MS);
+      try {
+        const chart = await apiFetch(CHART_ENDPOINT, {
+          schema: HomeTracksChartSchema,
+          signal: deadline.signal,
+        });
+        if (!cancelled) setPlays(chart?.plays ?? {});
+      } catch {
+        // Classifica non disponibile: resta l'ordine dell'elenco.
+      } finally {
+        deadline.done();
+      }
+    };
+    void load();
+    const timer = window.setInterval(() => void load(), CHART_REFRESH_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const ranked = useMemo(() => rankFeaturedTracks(sections, plays), [sections, plays]);
+  const queue = useMemo(() => ranked.map((entry) => entry.track), [ranked]);
+
+  // Stesso avvio della ricerca globale (playHomeTrack). La coda è la classifica, nel suo ordine.
+  const play = (item: HomeTrack) => playHomeTrack(player, item, queue);
 
   // Si nasconde finché carica, in errore o se vuota: nessun ingombro in Home.
   if (state !== 'ready' || (sections.length === 0 && genres.length === 0)) return null;
@@ -323,106 +355,86 @@ export function HomeTracksSection() {
           </ul>
         </section>
       ) : null}
-      {sections.map((section, index) => {
-        const headingId = index === 0 ? 'in-evidenza-heading' : `in-evidenza-heading-${index}`;
-        // La radice dello store (id ''), non un titolo: una cartella chiamata "In evidenza" resta sé.
-        const isDefault = section.id === '';
-        const heading = isDefault ? FEATURED_ROOT_SECTION_HEADING : section.title;
-        const showAll = premium ? sectionShowAll(section) : null;
-        return (
-          <section
-            key={section.id || '__root'}
-            id={index === 0 ? 'in-evidenza' : undefined}
-            className={styles.section}
-            aria-labelledby={headingId}
-          >
-            <div className={showAll ? `${styles.head} ${styles.headWithMore}` : styles.head}>
-              <p className={styles.eyebrow}>{isDefault ? 'IN EVIDENZA' : 'IN EVIDENZA · SOLCO'}</p>
-              <h2 id={headingId} className={styles.title}>
-                {heading}
-              </h2>
-              {/* Solo i brani DICHIARATI della cartella (N): l'etichetta accessibile inizia con il
-                  testo visibile e aggiunge la sezione, così più link uguali restano distinguibili. */}
-              {showAll ? (
-                <Button asChild variant="link" size="sm" className={styles.showAll}>
-                  <Link
-                    href={showAll.href}
-                    aria-label={`Mostra tutti (${showAll.count}): ${heading}`}
+      {ranked.length > 0 ? (
+        <section id="in-evidenza" className={styles.section} aria-labelledby="in-evidenza-heading">
+          <div className={styles.head}>
+            <p className={styles.eyebrow}>CLASSIFICA · ULTIMI 30 GIORNI</p>
+            <h2 id="in-evidenza-heading" className={styles.title}>
+              Brani più ascoltati
+            </h2>
+          </div>
+          <ol className={styles.rail}>
+            {ranked.map(({ track: item, plays: count, rank }) => {
+              const qualifiedId = `upload:${item.id}`;
+              const isCurrent = player.currentTrack?.qualifiedId === qualifiedId;
+              const playing = isCurrent && player.status === 'playing';
+              const byline = item.artist ?? 'Solco';
+              const download = featuredDownloadTarget(item);
+              const listens = playsLabel(count);
+              return (
+                <li key={item.id} className={styles.card} data-current={isCurrent || undefined}>
+                  <button
+                    type="button"
+                    className={styles.cardButton}
+                    onClick={() => play(item)}
+                    aria-label={
+                      playing
+                        ? `Metti in pausa ${item.title} di ${byline}, numero ${rank} in classifica`
+                        : `Riproduci ${item.title} di ${byline}, numero ${rank} in classifica`
+                    }
+                    aria-pressed={isCurrent ? playing : undefined}
                   >
-                    Mostra tutti ({showAll.count})
-                  </Link>
-                </Button>
-              ) : null}
-            </div>
-            <ul className={styles.rail}>
-              {section.items.map((item) => {
-                const qualifiedId = `upload:${item.id}`;
-                const isCurrent = player.currentTrack?.qualifiedId === qualifiedId;
-                const playing = isCurrent && player.status === 'playing';
-                const byline = item.artist ?? 'Solco';
-                const download = featuredDownloadTarget(item);
-                return (
-                  <li key={item.id} className={styles.card} data-current={isCurrent || undefined}>
-                    <button
-                      type="button"
-                      className={styles.cardButton}
-                      onClick={() => play(item, section)}
-                      aria-label={
-                        playing
-                          ? `Metti in pausa ${item.title} di ${byline}`
-                          : `Riproduci ${item.title} di ${byline}`
-                      }
-                      aria-pressed={isCurrent ? playing : undefined}
+                    <span className={styles.art}>
+                      <FallbackArt src={item.artworkUrl} label={item.title} size={160} />
+                      <span className={styles.rank} aria-hidden="true">
+                        {rank}
+                      </span>
+                      <span className={styles.playBadge} aria-hidden="true">
+                        {playing ? <Pause /> : <Play />}
+                      </span>
+                    </span>
+                    <strong className={styles.cardTitle} title={item.title}>
+                      {item.title}
+                    </strong>
+                    {/* Senza pagina d'artista il nome resta DENTRO il pulsante: anche un tocco sul
+                        nome fa partire il brano (area di tocco intera su mobile). */}
+                    {item.artistSlug ? null : <span className={styles.meta}>{byline}</span>}
+                    {listens ? <span className={styles.plays}>{listens}</span> : null}
+                  </button>
+                  {/* Con la pagina d'artista il nome è un link, quindi fuori dal pulsante. */}
+                  {item.artistSlug ? (
+                    <Link
+                      href={featuredArtistPath(item.artistSlug)}
+                      className={`${styles.meta} ${styles.artistLink}`}
+                      title={`Pagina di ${byline}`}
                     >
-                      <span className={styles.art}>
-                        <FallbackArt src={item.artworkUrl} label={item.title} size={160} />
-                        <span className={styles.playBadge} aria-hidden="true">
-                          {playing ? <Pause /> : <Play />}
-                        </span>
-                      </span>
-                      <strong className={styles.cardTitle} title={item.title}>
-                        {item.title}
-                      </strong>
-                      {/* Senza pagina d'artista il nome resta DENTRO il pulsante, come prima: anche
-                          un tocco sul nome fa partire il brano (area di tocco intera su mobile). */}
-                      {item.artistSlug ? null : <span className={styles.meta}>{byline}</span>}
-                    </button>
-                    {/* Con la pagina d'artista il nome è un link, quindi fuori dal pulsante (un link
-                        non va dentro un pulsante). */}
-                    {item.artistSlug ? (
-                      <Link
-                        href={featuredArtistPath(item.artistSlug)}
-                        className={`${styles.meta} ${styles.artistLink}`}
-                        title={`Pagina di ${byline}`}
-                      >
-                        {byline}
-                      </Link>
-                    ) : null}
-                    {/* Solo per i brani dichiarati: sopra la copertina, ma fuori dal pulsante. */}
-                    <FeaturedShareButton
-                      track={item}
-                      className={styles.share}
-                      buttonClassName={OVERLAY_SHARE_BUTTON}
-                    />
-                    {/* Solo con la copia offline consentita: angolo opposto, fuori dal pulsante. */}
-                    {download ? (
-                      <span className={styles.download}>
-                        <SingleOfflineDownloadButton
-                          target={download}
-                          signedIn={signedIn}
-                          variant="ghost"
-                          iconOnly
-                          className={OVERLAY_DOWNLOAD_BUTTON}
-                        />
-                      </span>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
+                      {byline}
+                    </Link>
+                  ) : null}
+                  {/* Solo per i brani dichiarati: sopra la copertina, ma fuori dal pulsante. */}
+                  <FeaturedShareButton
+                    track={item}
+                    className={styles.share}
+                    buttonClassName={OVERLAY_SHARE_BUTTON}
+                  />
+                  {/* Solo con la copia offline consentita: angolo opposto, fuori dal pulsante. */}
+                  {download ? (
+                    <span className={styles.download}>
+                      <SingleOfflineDownloadButton
+                        target={download}
+                        signedIn={signedIn}
+                        variant="ghost"
+                        iconOnly
+                        className={OVERLAY_DOWNLOAD_BUTTON}
+                      />
+                    </span>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      ) : null}
     </>
   );
 }

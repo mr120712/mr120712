@@ -6,6 +6,8 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject private var audio: AudiusMusicPlayer
     @State private var sections: [HomeTrackSection] = []
+    /// Classifica «Brani più ascoltati» (come la Home del sito): tutti i brani, i più ascoltati prima.
+    @State private var ranked: [(track: HomeTrack, plays: Int)] = []
     @State private var access: MusicAccess?
     @State private var history: [HistoryEntry] = []
     @State private var loading = true
@@ -23,15 +25,13 @@ struct HomeView: View {
                     ProgressView("Caricamento dei brani in evidenza…")
                         .tint(SolcoPalette.lime)
                         .frame(maxWidth: .infinity, minHeight: 140)
-                } else if failed && sections.isEmpty {
+                } else if failed && ranked.isEmpty {
                     SolcoEmptyState(
                         title: "Brani in evidenza non disponibili",
                         message: "Controlla la connessione e riprova."
                     )
                 } else {
-                    ForEach(sections) { section in
-                        FeaturedSectionRow(section: section)
-                    }
+                    FeaturedChartRow(ranked: ranked)
                 }
                 RecommendationsRow()
                 if !history.isEmpty {
@@ -131,7 +131,8 @@ struct HomeView: View {
         async let tracks = try? APIClient.shared.get(HomeTracksResponse.self, path: "/api/music/home-tracks")
         async let accessResult = try? APIClient.shared.get(MusicAccess.self, path: "/api/music/access")
         async let library = try? APIClient.shared.get(LibraryResponse.self, path: "/api/music/library")
-        let (loadedTracks, loadedAccess, loadedLibrary) = await (tracks, accessResult, library)
+        async let chart = try? APIClient.shared.get(HomeTracksChart.self, path: "/api/music/home-tracks/chart")
+        let (loadedTracks, loadedAccess, loadedLibrary, loadedChart) = await (tracks, accessResult, library, chart)
         if let loadedTracks {
             let filled = loadedTracks.sections.filter { !$0.items.isEmpty }
             sections = filled.isEmpty && !loadedTracks.items.isEmpty
@@ -141,6 +142,16 @@ struct HomeView: View {
         } else {
             failed = true
         }
+        // Ogni brano una volta, i più ascoltati prima; a parità l'ordine dell'elenco.
+        var seen = Set<String>()
+        let all = sections.flatMap(\.items).filter { seen.insert($0.id).inserted }
+        let plays = loadedChart?.plays ?? [:]
+        ranked = all.enumerated()
+            .sorted { lhs, rhs in
+                let a = plays[lhs.element.id] ?? 0, b = plays[rhs.element.id] ?? 0
+                return a != b ? a > b : lhs.offset < rhs.offset
+            }
+            .map { (track: $0.element, plays: max(0, plays[$0.element.id] ?? 0)) }
         access = loadedAccess
         history = loadedLibrary?.history ?? []
     }
@@ -201,6 +212,59 @@ struct FeaturedSectionRow: View {
                 }
             }
             .scrollIndicators(.hidden)
+        }
+    }
+}
+
+/// «Brani più ascoltati»: la classifica dei brani in evidenza (ultimi 30 giorni, al massimo un
+/// ascolto al giorno per persona, calcolata dal sito). La coda è la classifica, nel suo ordine.
+struct FeaturedChartRow: View {
+    @EnvironmentObject private var audio: AudiusMusicPlayer
+    let ranked: [(track: HomeTrack, plays: Int)]
+
+    var body: some View {
+        if !ranked.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SolcoKicker("Classifica · ultimi 30 giorni")
+                SolcoSectionHeader(title: "Brani più ascoltati")
+                LazyVStack(spacing: 10) {
+                    ForEach(Array(ranked.enumerated()), id: \.element.track.id) { index, entry in
+                        Button {
+                            let queue = ranked.map { AudiusTrack.featured($0.track) }
+                            Task { await audio.play(track: .featured(entry.track), queue: queue) }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Text("\(index + 1)")
+                                    .font(.solcoDisplay(.title2, weight: .bold).monospacedDigit())
+                                    .foregroundStyle(index < 3 ? AnyShapeStyle(SolcoPalette.brandGradient) : AnyShapeStyle(SolcoPalette.muted))
+                                    .frame(minWidth: 34)
+                                SolcoListRow(
+                                    title: entry.track.title,
+                                    subtitle: [entry.track.artist ?? "Solco", entry.plays > 0 ? (entry.plays == 1 ? "1 ascolto" : "\(entry.plays) ascolti") : nil]
+                                        .compactMap { $0 }.joined(separator: " · "),
+                                    artworkUrl: entry.track.artworkUrl,
+                                    isCurrent: audio.currentTrack?.id == entry.track.id
+                                )
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("Numero \(index + 1): \(entry.track.title)"))
+                        .contextMenu {
+                            if let shareId = entry.track.shareId {
+                                Button("Scarica per l’ascolto offline", systemImage: "arrow.down.circle") {
+                                    Task {
+                                        await OfflineStore.shared.download(
+                                            path: "/api/music/featured/tracks/\(shareId)/download",
+                                            key: "featured:\(shareId)",
+                                            artworkUrl: APIClient.shared.resolvedURLString(entry.track.artworkUrl)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

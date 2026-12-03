@@ -2,6 +2,9 @@
 // reindirizza le altre rotte). Compatta: titolo, accesso ben visibile e piani subito sotto, senza
 // video. In alto il menu "Lingua" (italiano, inglese, spagnolo, francese, tedesco, portoghese), una
 // tendina animata (landing/language-menu.tsx); sul vinile animazioni «AI» solo decorative.
+// Animazioni React (landing/landing-motion.tsx, motion/react): barra di scorrimento, alone che segue
+// il puntatore, titolo cinetico, vinile e piani in 3D, pulsante «magnetico» e nastro di parole che
+// accelera con lo scorrimento. Tutte decorative; ferme con «riduci movimento» e sui touch.
 'use client';
 
 import { ArrowUpRight, Disc3, Mic, Radio } from 'lucide-react';
@@ -9,6 +12,14 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { DiscoLights } from '@/components/custom/disco-lights';
 import { AiNeuralField } from '@/components/custom/landing/ai-neural-field';
+import {
+  BeatMarquee,
+  KineticWords,
+  Magnetic,
+  ScrollProgress,
+  Spotlight,
+  TiltCard,
+} from '@/components/custom/landing/landing-motion';
 import { LanguageMenu } from '@/components/custom/landing/language-menu';
 import { getSolcoProPricing } from '@/lib/business/solco-pro-pricing';
 import {
@@ -106,6 +117,7 @@ export function LandingPage() {
 
   return (
     <main className={styles.page}>
+      <ScrollProgress />
       <section aria-labelledby="landing-title">
         <div className={styles.heroContent}>
           <header className={styles.topbar}>
@@ -126,18 +138,22 @@ export function LandingPage() {
             </div>
           </header>
 
-          <div className={styles.spread}>
+          <Spotlight className={styles.spread}>
             <div className={styles.copy}>
               <h1 id="landing-title" className={styles.title}>
-                {t.titleLine1}
+                <KineticWords text={t.titleLine1} />
                 <br />
+                {/* La seconda riga ha il riflesso animato sul testo (background-clip: text): resta
+                    intera, le parole separate lo spezzerebbero. */}
                 <span className={styles.titleAccent}>{t.titleLine2}</span>
               </h1>
               <p className={styles.lead}>{t.lead}</p>
               <div className={styles.actions}>
-                <Link className={styles.secondary} href="/login">
-                  {t.ctaLogin}
-                </Link>
+                <Magnetic>
+                  <Link className={styles.secondary} href="/login">
+                    {t.ctaLogin}
+                  </Link>
+                </Magnetic>
               </div>
               <p className={styles.legal}>
                 {t.legal.before}
@@ -156,26 +172,28 @@ export function LandingPage() {
             </div>
             {/* Vinile con effetti «AI»: rete neurale animata, riflesso che gira come il disco, onde
                 sonore ed equalizzatore. Solo decorativo; fermo con «riduci movimento». */}
-            <div className={styles.heroArt} aria-hidden="true">
-              <DiscoLights />
-              <AiNeuralField className={styles.artNeural} />
-              <span className={styles.artSheen} />
-              <span className={styles.artRings}>
-                <i />
-                <i />
-                <i />
-              </span>
-              <span className={styles.artEq}>
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-              </span>
-            </div>
-          </div>
+            <TiltCard className={styles.heroArtTilt} max={7}>
+              <div className={styles.heroArt} aria-hidden="true">
+                <DiscoLights />
+                <AiNeuralField className={styles.artNeural} />
+                <span className={styles.artSheen} />
+                <span className={styles.artRings}>
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className={styles.artEq}>
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              </div>
+            </TiltCard>
+          </Spotlight>
           <nav className={styles.listeningLinks} aria-label={t.kicker}>
             {listeningLinks.map(({ href, key, icon: Icon }) => (
               <Link key={href} href={href}>
@@ -185,6 +203,8 @@ export function LandingPage() {
               </Link>
             ))}
           </nav>
+          {/* Nastro decorativo con le parole del kicker (nella lingua scelta). */}
+          <BeatMarquee words={t.kicker.split(' · ')} />
         </div>
       </section>
 
@@ -205,8 +225,9 @@ export function LandingPage() {
               const featured = plan.id === FEATURED_PLAN;
               const free = plan.monthlyEuroCents === 0;
               return (
-                <div
+                <TiltCard
                   key={plan.id}
+                  max={5}
                   className={
                     featured ? `${styles.planCard} ${styles.planFeatured}` : styles.planCard
                   }
@@ -233,7 +254,7 @@ export function LandingPage() {
                   <Link className={featured ? styles.planCtaPrimary : styles.planCta} href="/login">
                     {free ? t.planCtaFree : t.planCtaPaid}
                   </Link>
-                </div>
+                </TiltCard>
               );
             })}
           </div>

@@ -150,7 +150,7 @@ describe('Home: «Condividi» solo sui brani dichiarati', () => {
     // La scheda invece suona ancora il brano.
     await act(async () => {
       container
-        .querySelector<HTMLButtonElement>('button[aria-label="Riproduci Caruso di Lucio Dalla"]')
+        .querySelector<HTMLButtonElement>('button[aria-label^="Riproduci Caruso di Lucio Dalla,"]')
         ?.click();
     });
     expect(mocks.playTrack).toHaveBeenCalledTimes(1);

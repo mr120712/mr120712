@@ -18,12 +18,13 @@
 // blob pubblico si legge dal suo URL del CDN, trovato nell'elenco condiviso dello store (nessuna
 // list() in più), e si ritrasmette allo stesso modo. Risposte mai in cache condivisa.
 import 'server-only';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import type { PlayDecision } from '@/lib/business/play-quota';
 import { playDeniedResponse } from '@/lib/business/play-quota.server';
 import { enforceRateLimit } from '@/lib/business/rate-limit.server';
 import { env } from '@/lib/env';
 import { loadFeaturedCatalogState } from '@/lib/music/featured-catalog.server';
+import { recordFeaturedChartPlay } from '@/lib/music/featured-chart.server';
 import { isFeaturedPlayerRequest, isFeaturedStreamStart } from '@/lib/music/featured-stream-access';
 import { featuredQualifiedId } from '@/lib/music/featured-track-id';
 import {
@@ -157,6 +158,19 @@ export async function GET(request: Request) {
   const play = await checkStreamPlayFor(user, featuredQualifiedId(pathname));
   if (!play.decision.allowed) return playDeniedResponse(play.decision);
 
+  // Classifica «Brani più ascoltati»: un avvio (non i blocchi del Range) di un ascolto consentito e
+  // servito, Free o Premium, al massimo uno al giorno per persona. Dopo la risposta: nessun ritardo.
+  const countForChart = () => {
+    if (!isFeaturedStreamStart(range)) return;
+    const record = () => recordFeaturedChartPlay(pathname, user.id).catch(() => undefined);
+    try {
+      after(record);
+    } catch {
+      // Fuori dal contesto di una richiesta (test, runtime senza after): subito, senza attendere.
+      void record();
+    }
+  };
+
   // File pubblico: dal CDN, con lo stesso Range.
   const publicUrl = await publicBlobUrlOf(pathname);
   if (publicUrl) {
@@ -178,6 +192,7 @@ export async function GET(request: Request) {
     }
     const refused = await recordOrRefuse(play, body);
     if (refused) return refused;
+    countForChart();
     return relay(body, response.headers, response.headers.get('content-type'));
   }
 
@@ -199,5 +214,6 @@ export async function GET(request: Request) {
   }
   const refused = await recordOrRefuse(play, result.stream);
   if (refused) return refused;
+  countForChart();
   return relay(result.stream, result.headers, result.blob.contentType);
 }

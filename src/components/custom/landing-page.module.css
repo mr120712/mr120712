@@ -986,3 +986,13 @@
     transform: none;
   }
 }
+
+/* Contenitore 3D del vinile (TiltCard): occupa il posto del vinile nella griglia dell'hero. L'entrata
+   (landing-art-in) resta sul vinile, l'inclinazione sul contenitore: le due trasformazioni non si
+   pestano i piedi. */
+.heroArtTilt {
+  display: grid;
+  align-self: stretch;
+  min-width: 0;
+  border-radius: 12px;
+}

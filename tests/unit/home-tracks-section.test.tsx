@@ -87,8 +87,11 @@ function versioned(items: unknown[]) {
   };
 }
 
+// La classifica (/api/music/home-tracks/chart) ha il suo ritmo: fuori dal conto dell'elenco.
 function calls() {
-  return mocks.apiFetch.mock.calls.map(([url]) => String(url));
+  return mocks.apiFetch.mock.calls
+    .map(([url]) => String(url))
+    .filter((url) => url !== '/api/music/home-tracks/chart');
 }
 function versionCalls() {
   return calls().filter((url) => url === VERSION_URL);
@@ -129,7 +132,7 @@ describe('HomeTracksSection: aggiornamento automatico per versione', () => {
     const text = container.textContent ?? '';
     expect(text).toContain('Primo');
     expect(text).toContain('Secondo');
-    expect(text).toContain('IN EVIDENZA');
+    expect(text).toContain('Brani più ascoltati');
   });
 
   it('controlla la versione ogni 30 secondi e riscarica l’elenco SOLO quando cambia', async () => {
@@ -297,7 +300,7 @@ describe('HomeTracksSection: aggiornamento automatico per versione', () => {
     await flush();
     act(() =>
       container
-        .querySelector<HTMLButtonElement>('button[aria-label="Riproduci Primo di Solco"]')
+        .querySelector<HTMLButtonElement>('button[aria-label^="Riproduci Primo di Solco,"]')
         ?.click(),
     );
     expect(mocks.playTrack).toHaveBeenCalledTimes(1);
@@ -447,7 +450,7 @@ describe('HomeTracksSection: aggiornamento automatico per versione', () => {
 });
 
 describe('HomeTracksSection: sezioni e copertine', () => {
-  it('una sezione per cartella, con copertina, artista e coda della sola sezione', async () => {
+  it('una sola classifica con tutti i brani, copertina, artista e coda nell’ordine della classifica', async () => {
     const rock = [
       {
         ...item('Rock/Vasco - Uno.mp3', 'Uno'),
@@ -467,14 +470,14 @@ describe('HomeTracksSection: sezioni e copertine', () => {
     render();
     await flush();
     const headings = [...container.querySelectorAll('h2')].map((h) => h.textContent);
-    expect(headings).toEqual(['Ascolta ora', 'Rock']);
+    expect(headings).toEqual(['Brani più ascoltati']);
     expect(container.querySelector('#in-evidenza')).not.toBeNull();
     const cover = container.querySelector<HTMLImageElement>('img');
     expect(cover?.getAttribute('src')).toBe(
       'https://store.public.blob.vercel-storage.com/Rock/cover.jpg',
     );
     const play = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Riproduci Uno di Vasco"]',
+      'button[aria-label^="Riproduci Uno di Vasco,"]',
     );
     expect(play).not.toBeNull();
     act(() => play?.click());
@@ -485,7 +488,12 @@ describe('HomeTracksSection: sezioni e copertine', () => {
       artistName: 'Vasco',
       artworkUrl: 'https://store.public.blob.vercel-storage.com/Rock/cover.jpg',
     });
-    expect((queue as Array<{ title: string }>).map((entry) => entry.title)).toEqual(['Uno', 'Due']);
+    // Senza ascolti: l'ordine dell'elenco (sezioni come in Home), ogni brano una volta sola.
+    expect((queue as Array<{ title: string }>).map((entry) => entry.title)).toEqual([
+      'Radice',
+      'Uno',
+      'Due',
+    ]);
   });
 
   it('il nome dell’artista è un link alla sua pagina SOLO con artistSlug', async () => {
@@ -523,18 +531,52 @@ describe('HomeTracksSection: sezioni e copertine', () => {
     // Il tocco sulla copertina suona ancora il brano.
     act(() =>
       container
-        .querySelector<HTMLButtonElement>('button[aria-label="Riproduci Caruso di Lucio Dalla"]')
+        .querySelector<HTMLButtonElement>('button[aria-label^="Riproduci Caruso di Lucio Dalla,"]')
         ?.click(),
     );
     expect(mocks.playTrack).toHaveBeenCalledTimes(1);
   });
 
-  it('risposta senza sezioni (server meno recente): una sola sezione "In evidenza"', async () => {
+  it('risposta senza sezioni (server meno recente): la classifica con i brani dell’elenco', async () => {
     serve({ items: [item('a.mp3', 'Primo')] });
     render();
     await flush();
     expect([...container.querySelectorAll('h2')].map((h) => h.textContent)).toEqual([
-      'Ascolta ora',
+      'Brani più ascoltati',
+    ]);
+    expect(container.textContent).toContain('Primo');
+  });
+
+  it('classifica: i più ascoltati prima, con posizione e numero di ascolti', async () => {
+    const items = [item('a.mp3', 'Primo'), item('b.mp3', 'Secondo'), item('c.mp3', 'Terzo')];
+    serve({ items, sections: [{ id: '', title: 'In evidenza', items }] });
+    const listing = mocks.apiFetch.getMockImplementation();
+    mocks.apiFetch.mockImplementation(async (url: string, init?: unknown) =>
+      url === '/api/music/home-tracks/chart'
+        ? { windowDays: 30, plays: { 'c.mp3': 7, 'a.mp3': 1 } }
+        : listing?.(url, init),
+    );
+    render();
+    await flush();
+    const order = [...container.querySelectorAll('li strong')].map((node) => node.textContent);
+    expect(order).toEqual(['Terzo', 'Primo', 'Secondo']);
+    expect(container.textContent).toContain('7 ascolti');
+    expect(container.textContent).toContain('1 ascolto');
+    expect(
+      container.querySelector(
+        'button[aria-label="Riproduci Terzo di Solco, numero 1 in classifica"]',
+      ),
+    ).not.toBeNull();
+    act(() =>
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label^="Riproduci Secondo di Solco,"]')
+        ?.click(),
+    );
+    const [, , queue] = mocks.playTrack.mock.calls[0] ?? [];
+    expect((queue as Array<{ title: string }>).map((entry) => entry.title)).toEqual([
+      'Terzo',
+      'Primo',
+      'Secondo',
     ]);
   });
 });
