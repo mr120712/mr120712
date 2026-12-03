@@ -3,6 +3,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AuthPageGate } from '@/components/custom/auth-page-gate';
+import { DiscoLights } from '@/components/custom/disco-lights';
 import { PhoneSignIn } from '@/components/custom/phone-sign-in';
 import { SignInForm } from '@/components/custom/sign-in-form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -36,6 +37,7 @@ export default async function LoginPage({
   return (
     <AuthPageGate>
       <main className={styles.page}>
+        <DiscoLights surface="login" />
         <div className={styles.grid}>
           <section className={styles.story} aria-labelledby="login-title">
             <p className={styles.kicker}>IL TUO DIARIO D’ASCOLTO</p>
