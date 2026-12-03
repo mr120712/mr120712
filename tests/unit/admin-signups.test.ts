@@ -431,14 +431,14 @@ describe('getSignupStats: query aggregate parametrizzate', () => {
       {
         distinct: ['userId'],
         orderBy: [{ userId: 'asc' }, { createdAt: 'desc' }],
-        select: { userId: true, status: true, currentPeriodEnd: true },
+        select: { userId: true, status: true, currentPeriodEnd: true, period: true },
       },
     ]);
     expect(delegateCalls.paypal).toEqual([
       {
         distinct: ['userId'],
         orderBy: [{ userId: 'asc' }, { createdAt: 'desc' }],
-        select: { userId: true, status: true },
+        select: { userId: true, status: true, nextBillingAt: true, createdAt: true },
       },
     ]);
     expect(delegateCalls.inApp).toEqual([

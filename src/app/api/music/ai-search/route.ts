@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error: 'premium_required',
-        message: 'La ricerca con l’AI è inclusa in Premium. Provala gratis per 10 giorni.',
+        message: 'La ricerca con l’AI è inclusa in Premium. Scopri i piani.',
       },
       { status: 402, headers: privateHeaders },
     );

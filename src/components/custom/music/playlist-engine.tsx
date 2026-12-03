@@ -606,7 +606,7 @@ export function PlaylistEngine() {
       ) : status?.ai && status.signedIn ? (
         <p className={styles.hint}>
           Con Premium l’AI aggiunge anche brani famosi simili, pure di artisti che non sono su
-          Audius. <Link href="/piani">Provalo gratis per 10 giorni</Link>.
+          Audius. <Link href="/piani">Scopri Premium</Link>.
         </p>
       ) : null
     ) : null;
@@ -697,7 +697,7 @@ export function PlaylistEngine() {
                     : 'Le proposte con l’AI sono incluse in Premium.'}{' '}
                   {status.ai && !status.premium ? (
                     <>
-                      <Link href="/piani">Provalo gratis per 10 giorni</Link>, oppure{' '}
+                      <Link href="/piani">Scopri Premium</Link>, oppure{' '}
                     </>
                   ) : (
                     'Intanto puoi '

@@ -115,21 +115,21 @@ export const PREMIUM_SOURCES: Readonly<Record<AdminPremiumSource, PremiumSource>
       const rows = await db.solcoSubscription.findMany({
         distinct: ['userId'],
         orderBy: [{ userId: 'asc' }, LATEST_STRIPE_SUBSCRIPTION_ORDER],
-        select: { userId: true, status: true, currentPeriodEnd: true },
+        select: { userId: true, status: true, currentPeriodEnd: true, period: true },
       });
       return userIdsWhere(rows, (row) => isSubscriptionActive(row, now));
     },
   },
   paypal: {
     table: 'PayPalSubscription',
-    async userIds(db) {
+    async userIds(db, now) {
       // Come getUserPayPalSubscription: per ogni utente conta solo l'ultimo abbonamento creato.
       const rows = await db.payPalSubscription.findMany({
         distinct: ['userId'],
         orderBy: [{ userId: 'asc' }, LATEST_PAYPAL_SUBSCRIPTION_ORDER],
-        select: { userId: true, status: true },
+        select: { userId: true, status: true, nextBillingAt: true, createdAt: true },
       });
-      return userIdsWhere(rows, (row) => isPayPalSubscriptionActive(row));
+      return userIdsWhere(rows, (row) => isPayPalSubscriptionActive(row, now));
     },
   },
   inApp: {
