@@ -1,0 +1,46 @@
+name: Solcomusic iOS IPA archive
+on:
+  push:
+    branches:
+      - codex/ios-player-ipa-build
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode and verify SDK
+        run: |
+          if [ -d /Applications/Xcode_26.3.app/Contents/Developer ]; then
+            echo 'DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer' >> "$GITHUB_ENV"
+            export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+          fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+      - name: Build unsigned device IPA
+        run: bash ios/build.sh ipa-unsigned
+      - name: Validate archive and write checksum
+        working-directory: ios/build
+        run: |
+          set -euo pipefail
+          unzip -tq Solco-unsigned.ipa
+          root="$(mktemp -d)"
+          unzip -q Solco-unsigned.ipa -d "$root"
+          app="$root/Payload/Solco.app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = online.solcomusic.solco
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist"
+          file "$app/Solco" | grep 'arm64'
+          test ! -e "$app/_CodeSignature"
+          shasum -a 256 Solco-unsigned.ipa | tee Solco-unsigned.ipa.sha256
+          wc -c Solco-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Solcomusic-iOS-unsigned
+          path: |
+            ios/build/Solco-unsigned.ipa
+            ios/build/Solco-unsigned.ipa.sha256
+          if-no-files-found: error
+          retention-days: 14
