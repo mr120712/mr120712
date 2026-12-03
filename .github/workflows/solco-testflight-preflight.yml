@@ -1,0 +1,50 @@
+name: Solco TestFlight API preflight
+on:
+  push:
+    branches: [codex/solco-testflight-preflight]
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check signing inputs and find Solco in App Store Connect
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          import {createPrivateKey, sign} from 'node:crypto';
+          const env = process.env;
+          const fields = ['APPLE_TEAM_ID','APP_STORE_CONNECT_KEY_ID','APP_STORE_CONNECT_ISSUER_ID','APP_STORE_CONNECT_PRIVATE_KEY'];
+          const missing = fields.filter(x => !env[x]);
+          if (missing.length) {
+            console.log('Missing GitHub Actions inputs: ' + missing.join(', '));
+            if (missing.some(x => x !== 'APPLE_TEAM_ID')) process.exit(1);
+            process.exitCode = 1;
+          }
+          try {
+            const b64 = x => Buffer.from(JSON.stringify(x)).toString('base64url');
+            const now = Math.floor(Date.now()/1000);
+            const key = createPrivateKey(Buffer.from(env.APP_STORE_CONNECT_PRIVATE_KEY, 'base64'));
+            const bundle = 'online.solcomusic.solco';
+            const token = b64({alg:'ES256', kid:env.APP_STORE_CONNECT_KEY_ID,typ:'JWT'}) + '.' +
+              b64({iss:env.APP_STORE_CONNECT_ISSUER_ID,iat:now,exp:now+300,aud:'appstoreconnect-v1'});
+            const signature = sign('sha256',Buffer.from(token),{key,dsaEncoding:'ieee-p1363'}).toString('base64url');
+            const url = new URL('https://api.appstoreconnect.apple.com/v1/apps');
+            url.searchParams.set('filter[bundleId]', bundle);
+            url.searchParams.set('fields[apps]', 'bundleId');
+            const response = await fetch(url,{headers:{Authorization:'Bearer '+token+'.'+signature},signal:AbortSignal.timeout(20000),redirect:'error'});
+            console.log('App Store Connect API HTTP ' + response.status);
+            if (!response.ok) process.exit(1);
+            const json = await response.json();
+            const found = json.data.some(app => app.attributes.bundleId === bundle);
+            console.log(found ? 'Matching Solco app found.' : 'No matching Solco app visible to this key.');
+            if (!found) process.exitCode = 1;
+          } catch {
+            console.log('Could not authenticate or complete the request.');
+            process.exitCode = 1;
+          }
+          JS
