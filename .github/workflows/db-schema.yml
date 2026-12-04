@@ -1,7 +1,7 @@
 # @polsia:user-owned — schema del database SEPARATO dal deploy (guida: docs/database-schema.md).
 #
-# Vercel non tocca più il database durante la build (vercel.json esegue solo next build e
-# next build). Lo schema arriva al database solo da qui:
+# Vercel non tocca più il database durante la build (vercel.json esegue solo next build).
+# Lo schema arriva al database solo da qui:
 #
 #   • collaudo (automatico, su ogni PR che tocca prisma/schema e a mano): applica lo schema due
 #     volte a un PostgreSQL 16 USA E GETTA nel runner e controlla che resti allineato. Nessun
