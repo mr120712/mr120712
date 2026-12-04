@@ -18,6 +18,7 @@ const db = vi.hoisted(() => {
         }),
       },
       payPalSubscription: {
+        findUnique: vi.fn(async () => stored.row),
         upsert: vi.fn(async ({ create }: { create: Record<string, unknown> }) => {
           stored.row = { id: 'pp-row', firstPaidAt: null, ...create };
           return stored.row;

@@ -37,8 +37,8 @@ const proBenefits = [
 
 const faq = [
   {
-    q: 'Come funziona la prova gratuita di 10 giorni?',
-    a: 'Al primo abbonamento hai 10 giorni di Premium gratis. Inserisci subito carta o PayPal, ma il primo addebito arriva solo alla fine della prova; se disdici prima non paghi nulla. La prova vale una sola volta per account.',
+    q: 'Quando viene addebitato l’abbonamento?',
+    a: 'Il primo addebito avviene subito, all’iscrizione; poi ogni mese o ogni anno, nello stesso giorno. Puoi disdire quando vuoi: Premium resta attivo fino alla fine del periodo già pagato. Per avere Premium gratis puoi invitare amici dalla pagina Premi.',
   },
   {
     q: 'Come vengo addebitato?',
