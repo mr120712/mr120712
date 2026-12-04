@@ -1,6 +1,6 @@
 # Schema del database: separato dal deploy
 
-**Vercel non modifica mai il database.** La build esegue solo `prisma generate` e `next build`
+**Vercel non modifica mai il database.** La build esegue solo `next build` (il client Prisma viene generato dal `postinstall`)
 (`vercel.json`). Un test (`tests/unit/vercel-build-db-safety.test.ts`) fallisce se qualcuno rimette
 `db push` o `migrate` nella build.
 
