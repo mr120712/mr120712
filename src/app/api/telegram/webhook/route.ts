@@ -9,7 +9,7 @@
 //   /ig | /instagram <descrizione> → trova creator Instagram (API ufficiale di Meta): owner, in privato
 import 'server-only';
 import { timingSafeEqual } from 'node:crypto';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { artexPauseTask, artexStatus, askArtex } from '@/lib/business/artex-client.server';
 import {
   ARTEX_CALLBACK_CONT,
@@ -873,7 +873,7 @@ export async function POST(request: Request) {
       typeof callback.message?.chat?.type === 'string' ? callback.message.chat.type : null;
     const username = typeof callback.from?.username === 'string' ? callback.from.username : null;
     const data = typeof callback.data === 'string' ? callback.data : '';
-    try {
+    inBackground(async () => {
       const limited = await enforceRateLimit('telegram.webhook', `tg:${chatId}`);
       if (!limited) {
         await answerTelegramCallback(callbackId);
@@ -898,9 +898,7 @@ export async function POST(request: Request) {
           if (command) await handleUpdate(chatId, command, username, chatType);
         }
       }
-    } catch {
-      // Mai propagare verso Telegram.
-    }
+    });
     return NextResponse.json({ ok: true });
   }
 
@@ -918,15 +916,29 @@ export async function POST(request: Request) {
   const replyToText =
     typeof message?.reply_to_message?.text === 'string' ? message.reply_to_message.text : null;
 
-  try {
+  inBackground(async () => {
     // Anti-spam per chat: oltre la soglia si scarta in silenzio (200, nessun retry di Telegram,
     // niente scritture DB né invii). Fail-open su errore del limiter.
     const limited = await enforceRateLimit('telegram.webhook', `tg:${chatId}`);
     if (!limited) await handleUpdate(chatId, text, username, chatType, replyToText);
-  } catch {
-    // Mai propagare verso Telegram.
-  }
+  });
   return NextResponse.json({ ok: true });
+}
+
+/**
+ * Telegram aspetta la risposta al webhook solo per un tempo limitato: se il lavoro (video, AI,
+ * ricerca) dura di più, registra «Read timeout expired» e RIMANDA lo stesso aggiornamento, che
+ * verrebbe eseguito due volte. Quindi rispondiamo 200 subito e facciamo il lavoro dopo la risposta
+ * con after(): la funzione resta viva fino a maxDuration (120 s). Mai propagare errori.
+ */
+function inBackground(task: () => Promise<void>): void {
+  after(async () => {
+    try {
+      await task();
+    } catch {
+      // Mai propagare: la risposta a Telegram è già partita.
+    }
+  });
 }
 
 /**
