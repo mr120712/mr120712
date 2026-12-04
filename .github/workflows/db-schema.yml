@@ -1,0 +1,125 @@
+# @polsia:user-owned — schema del database SEPARATO dal deploy (guida: docs/database-schema.md).
+#
+# Vercel non tocca più il database durante la build (vercel.json esegue solo prisma generate e
+# next build). Lo schema arriva al database solo da qui:
+#
+#   • collaudo (automatico, su ogni PR che tocca prisma/schema e a mano): applica lo schema due
+#     volte a un PostgreSQL 16 USA E GETTA nel runner e controlla che resti allineato. Nessun
+#     database reale.
+#   • produzione (SOLO a mano: Actions → «Schema database» → Run workflow): mostra l'anteprima SQL
+#     delle differenze col database reale; applica solo se scegli «applica = true». Mai
+#     --accept-data-loss: una modifica che cancellerebbe dati viene rifiutata da Prisma.
+#
+# Secret richiesto per la produzione (Settings → Environments → «database-produzione»):
+#   DATABASE_URL_PRODUZIONE = connessione DIRETTA (non pooled) al database Neon di produzione.
+# Consigliato: nell'environment «database-produzione» aggiungi te stesso come «Required reviewer».
+name: Schema database
+
+on:
+  pull_request:
+    paths:
+      - 'prisma/schema/**'
+      - 'prisma.config.ts'
+      - '.github/workflows/db-schema.yml'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'collaudo = solo database usa e getta; produzione = anteprima sul database reale'
+        type: choice
+        options: [collaudo, produzione]
+        default: collaudo
+      applica:
+        description: 'Solo per produzione: applica davvero le modifiche (senza: solo anteprima)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-schema-${{ github.event_name == 'workflow_dispatch' && inputs.target || 'pr' }}
+  cancel-in-progress: false
+
+jobs:
+  collaudo:
+    if: github.event_name == 'pull_request' || inputs.target == 'collaudo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: collaudo
+          POSTGRES_DB: solco_collaudo
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:collaudo@127.0.0.1:5432/solco_collaudo?schema=public
+      CHECKPOINT_DISABLE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Dipendenze
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Schema su database vuoto
+        run: npx --no-install prisma db push --skip-generate
+      - name: Seconda applicazione (deve essere già allineato)
+        run: |
+          npx --no-install prisma db push --skip-generate
+          npx --no-install prisma migrate diff --from-url "$DATABASE_URL" \
+            --to-schema-datamodel prisma/schema --exit-code
+
+  produzione:
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'produzione'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: database-produzione
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL_PRODUZIONE }}
+      CHECKPOINT_DISABLE: '1'
+    steps:
+      - name: Secret presente?
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Manca il secret DATABASE_URL_PRODUZIONE nell'environment database-produzione."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Dipendenze
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Anteprima delle differenze (nessuna scrittura)
+        id: anteprima
+        run: |
+          set +e
+          npx --no-install prisma migrate diff --from-url "$DATABASE_URL" \
+            --to-schema-datamodel prisma/schema --script --exit-code > anteprima.sql
+          code=$?
+          set -e
+          {
+            echo '## Anteprima schema database di produzione'
+            echo
+            if [ "$code" = 0 ]; then echo 'Database già allineato allo schema: niente da fare.';
+            elif [ "$code" = 2 ]; then echo '```sql'; cat anteprima.sql; echo '```';
+            else echo 'Anteprima non riuscita (vedi il log).'; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if grep -qiE '\bDROP\b' anteprima.sql; then
+            echo "::warning::L'anteprima contiene DROP: Prisma rifiuterà le modifiche che cancellano dati."
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" = 0 ] || [ "$code" = 2 ]
+      - name: Applica (solo con «applica = true»; mai --accept-data-loss)
+        if: inputs.applica && steps.anteprima.outputs.code == '2'
+        run: npx --no-install prisma db push --skip-generate

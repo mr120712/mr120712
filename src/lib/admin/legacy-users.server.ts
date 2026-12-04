@@ -114,6 +114,10 @@ function logFailure(stage: string, error: unknown) {
 
 /** Apre un client per un vecchio database, applica la scadenza e lo chiude SEMPRE. */
 async function withLegacyClient<T>(url: string, run: (client: PrismaClient) => Promise<T>) {
+  // Le anteprime e lo sviluppo su Vercel non aprono MAI connessioni ai vecchi database reali.
+  if (process.env.VERCEL === '1' && process.env.VERCEL_ENV !== 'production') {
+    throw new Error('Accesso ai vecchi database disattivato fuori dalla produzione.');
+  }
   const client = new PrismaClient({ datasourceUrl: url, log: [] });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_, reject) => {
