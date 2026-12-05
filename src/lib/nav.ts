@@ -47,12 +47,10 @@ const PUBLIC_LIBRARY_ITEM: NavItem = {
 export const navItems: NavItem[] = [
   { label: 'Cerca', href: '/search', group: 'primary', order: 0, requiresAuth: true },
   { label: 'Bot', href: '/bot', group: 'primary', order: 0 },
-  { label: 'Confronto AI', href: '/compare', group: 'primary', order: 0 },
   { label: 'Generi', href: '/generi', group: 'primary', order: 1, requiresAuth: true },
   { label: 'Radio', href: '/radio', group: 'primary', order: 1, requiresAuth: true },
   { label: 'Podcast', href: '/podcasts', group: 'primary', order: 2, requiresAuth: true },
   { label: 'Libreria', href: '/library', group: 'primary', order: 3, requiresAuth: true },
-  { label: 'Statistiche', href: '/statistiche', group: 'primary', requiresAuth: true, order: 3 },
   // «Crea playlist»: la creazione guidata (descrizione, brano di partenza o atmosfera). Solo con
   // l'accesso: la pagina salva nella Libreria.
   {
@@ -69,8 +67,6 @@ export const navItems: NavItem[] = [
   { label: 'Piani', href: '/piani', group: 'primary', order: 5, requiresAuth: true },
   { label: 'Invita amici', href: '/premi', group: 'primary', order: 5, requiresAuth: true },
   { label: 'Messaggi', href: '/messages', group: 'secondary', requiresAuth: true, order: 0 },
-  { label: 'Installa l’app', href: '/app', group: 'primary', order: 6, requiresAuth: true },
-  { label: 'Flashcard', href: '/flashcards', group: 'primary', order: 7, requiresAuth: true },
   // Guida per chi inizia: in fondo al menu (su desktop dentro «Altro», nel menu del telefono) e nel
   // piè di pagina. Ordine alto: non occupa un posto nella barra in alto.
   { label: 'Guida', href: '/guida', group: 'primary', order: 8 },
@@ -83,6 +79,12 @@ export const navItems: NavItem[] = [
   { label: 'Stato', href: '/stato', group: 'footer', order: 3 },
   { label: 'Scarica da URL', href: '/scarica', group: 'footer', requiresAuth: true, order: 4 },
   { label: 'Impostazioni', href: '/impostazioni', group: 'footer', order: 5 },
+  // Pagine secondarie spostate dal menu al piè di pagina: il menu (soprattutto sul telefono) resta
+  // corto, le pagine restano raggiungibili e nella sitemap.
+  { label: 'Statistiche', href: '/statistiche', group: 'footer', requiresAuth: true, order: 6 },
+  { label: 'Flashcard', href: '/flashcards', group: 'footer', requiresAuth: true, order: 7 },
+  { label: 'Installa l’app', href: '/app', group: 'footer', requiresAuth: true, order: 8 },
+  { label: 'Confronto AI', href: '/compare', group: 'footer', order: 9 },
 ];
 
 /** Schede della barra in basso (mobile), nello stile delle app di streaming. */
