@@ -37,7 +37,7 @@ export function VinylDissolve({ label }: { label: string }) {
         y: Math.sin(angle) * radius,
         phase: ((index * 0.618034) % 1) * TAU,
         size: index % 17 === 0 ? 2 : 0.65 + (index % 7) * 0.13,
-        color: PARTICLE_COLORS[index % PARTICLE_COLORS.length],
+        color: PARTICLE_COLORS[index % PARTICLE_COLORS.length] ?? PARTICLE_COLORS[0],
       };
     });
 
