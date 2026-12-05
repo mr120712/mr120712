@@ -94,12 +94,6 @@ import { parseVideoTitle, videoTitleSong } from '@/lib/music/background-match';
 import { setDataSaver, useDataSaver } from '@/lib/music/data-saver';
 import { isFeaturedPlayId } from '@/lib/music/featured-track-id';
 import {
-  createListeningClock,
-  observeListening,
-  restartListeningSample,
-  restoreListening,
-} from '@/lib/music/listening-time';
-import {
   type ActionPlan,
   applyPositionState,
   MEDIA_SESSION_ACTIONS,
@@ -1107,7 +1101,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const fullCollapseRef = useRef<HTMLButtonElement>(null);
   const [ytRequest, setYtRequest] = useState(0);
   const [premium, setPremium] = useState<boolean | null>(null);
-  const [signedIn, setSignedIn] = useState(false);
+  const [, setSignedIn] = useState(false);
   const [playBlock, setPlayBlock] = useState<PlayBlock | null>(null);
   const [playsUsed, setPlaysUsed] = useState<number | null>(null);
   const [playsLimit, setPlaysLimit] = useState<number | null>(null);
@@ -1145,7 +1139,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   // resta 'paused' finché play() non parte, ma un errore in quell'attesa non è «in pausa» (vedi
   // handleError). Vale per la richiesta di avvio in cui è stata fatta; una pausa la annulla.
   const resumeRequestRef = useRef<number | null>(null);
-  const listeningRef = useRef(createListeningClock());
   const nowPlayingRef = useRef<string | null>(null);
   const [buffering, setBuffering] = useState(false);
   // The listener's own files ("La tua musica"): object URLs of the audio stored in IndexedDB, by
@@ -1437,7 +1430,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       setDurationSeconds(isLiveTrack(track) ? 0 : (track.durationSeconds ?? 0));
       mediaRetryRef.current = 0;
       retryPositionRef.current = 0;
-      restartListeningSample(listeningRef.current);
       audio.pause();
       audio.preload = 'none';
       if (isLocalTrack(track)) {
@@ -2008,25 +2000,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     dismiss: dismissReturnNotice,
   } = useReturnNotice(currentVideoId);
 
-  /** Rewards: one minute per POST, measured on the media clock (see listening-time.ts). */
-  const sendListening = (seconds: number) => {
-    const clock = listeningRef.current;
-    // The listener's own files never earn rewards (the body names no item: only this check).
-    const playing = currentTrackRef.current;
-    if (playing && isDeviceOnly(playing)) return;
-    try {
-      fetch('/api/rewards', {
-        method: 'POST',
-        credentials: 'same-origin',
-        // Completes even if the page is frozen or closed right after (locked phone, app switch).
-        keepalive: true,
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'listen', seconds }),
-      }).catch(() => restoreListening(clock, seconds));
-    } catch {
-      restoreListening(clock, seconds);
-    }
-  };
 
   const forgetLocalTracks = useCallback(
     (ids: readonly string[] | 'all') => {
@@ -2283,15 +2256,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       recordedRef.current = currentTrack.qualifiedId;
       recordPlay(currentTrack);
     }
-    // Listening time for rewards (invites and "ascolta e guadagna"), from the seconds actually
-    // played. YouTube videos never earn rewards: YouTube's policies forbid rewarding viewing.
-    if (signedIn && currentTrack && !local && !isYouTubeTrack(currentTrack) && !audio.paused) {
-      const seconds = observeListening(listeningRef.current, {
-        position: audio.currentTime,
-        nowMs: Date.now(),
-      });
-      if (seconds > 0) sendListening(seconds);
-    }
     if (
       currentTrack &&
       shouldPrefetchNext({
@@ -2359,7 +2323,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     // (never for a local file: nothing is counted and nothing is asked of the server). Per
     // audio.com lo conta il permesso inviato qui sotto insieme all'audio.
     refreshOnPlayingRef.current = !isLocalTrack(next);
-    restartListeningSample(listeningRef.current);
     declarePlaybackSession();
     audio.src = src;
     audio.load();
@@ -2416,7 +2379,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     pendingSeekRef.current = null;
     // The continuation of the stream counts the play on the server: refresh the counter once it plays.
     refreshOnPlayingRef.current = !isLocalTrack(next);
-    restartListeningSample(listeningRef.current);
     declarePlaybackSession();
     // Only one deck is ever audible: a skip in the middle of a track silences it first.
     old.pause();
@@ -3114,7 +3076,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   const handlePause = () => {
     const audio = decks.current;
-    restartListeningSample(listeningRef.current);
     setBuffering(false);
     clearTimer(stallTimerRef);
     // Una pausa (anche di sistema) annulla la ripresa chiesta prima (vedi resumeRequestRef).
@@ -4214,7 +4175,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         watchLiveStall();
       })}
       onStalled={onActiveDeck(watchLiveStall)}
-      onSeeking={onActiveDeck(() => restartListeningSample(listeningRef.current))}
       onSeeked={onActiveDeck(syncPositionState)}
       onRateChange={onActiveDeck(syncPositionState)}
       onTimeUpdate={onActiveDeck(handleTimeUpdate)}

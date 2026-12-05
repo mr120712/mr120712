@@ -45,14 +45,7 @@ export function GuidePlans() {
     <GuideSection
       id="piani"
       icon={Crown}
-      actions={
-        <>
-          <GuideAction href="/piani">Vedi i piani</GuideAction>
-          <GuideAction href="/premi" variant="outline">
-            Invita amici
-          </GuideAction>
-        </>
-      }
+      actions={<GuideAction href="/piani">Vedi i piani</GuideAction>}
     >
       <p>
         Solco ha un piano gratuito (<Ui>Free</Ui>) e piani a pagamento (<Ui>Premium</Ui>). Non paghi
@@ -135,18 +128,6 @@ export function GuidePlans() {
         più nulla.
       </p>
 
-      <h3>Premium gratis</h3>
-      <Points>
-        <li>
-          In <Ui>Invita amici</Ui> trovi il tuo link personale. Quando un amico si registra con il
-          tuo link e paga il suo primo abbonamento Premium, ricevete 30 giorni di Premium gratis a
-          testa.
-        </li>
-        <li>
-          Nella stessa pagina: ogni 10 giorni in cui ascolti almeno 10 minuti ricevi 1 giorno di
-          Premium.
-        </li>
-      </Points>
     </GuideSection>
   );
 }

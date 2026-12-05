@@ -7,7 +7,6 @@ import {
   Crown,
   Disc3,
   Download,
-  Gift,
   Globe2,
   GraduationCap,
   Laugh,
@@ -71,7 +70,6 @@ const allShortcuts = [
   { href: '#la-tua-musica', label: 'Musica offline', icon: Download },
   { href: '/pubblica', label: 'Pubblica', icon: Globe2 },
   { href: '/piani', label: 'Premium', icon: Crown },
-  { href: '/premi#invita', label: 'Invita amici', icon: Gift },
   { href: '/flashcards', label: 'Flashcard', icon: GraduationCap },
   { href: '/app', label: 'Installa l’app', icon: Smartphone },
 ];

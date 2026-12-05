@@ -37,8 +37,7 @@ export const llmsConfig: LlmsConfig = {
       'Generi musicali (anche underground), playlist a tema e playlist divertenti di Solco come «Piede comodino».',
     '/radio': 'Migliaia di radio dal vivo, gratis per tutti.',
     '/podcasts': 'Podcast in italiano e da tutto il mondo.',
-    '/piani': 'Piani Free e Premium, con prova gratuita di 10 giorni.',
-    '/premi': 'Invita amici e ottieni Premium gratis.',
+    '/piani': 'Piani Free e Premium.',
     '/app': 'Installa Solco su Android e iPhone.',
     '/guida':
       'Guida per chi inizia: account, ricerca, ascolto, Libreria, app sul telefono e piani, passo per passo.',

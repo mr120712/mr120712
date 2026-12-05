@@ -65,7 +65,6 @@ export const navItems: NavItem[] = [
   ...(publicUploadsEnabled() ? [PUBLIC_LIBRARY_ITEM] : []),
   { label: 'Community', href: '/community', group: 'primary', order: 4, requiresAuth: true },
   { label: 'Piani', href: '/piani', group: 'primary', order: 5, requiresAuth: true },
-  { label: 'Invita amici', href: '/premi', group: 'primary', order: 5, requiresAuth: true },
   { label: 'Messaggi', href: '/messages', group: 'secondary', requiresAuth: true, order: 0 },
   // Guida per chi inizia: in fondo al menu (su desktop dentro «Altro», nel menu del telefono) e nel
   // piè di pagina. Ordine alto: non occupa un posto nella barra in alto.

@@ -72,7 +72,7 @@ describe('POST /api/solco-pro/iap/verify', () => {
     expect(res.status).toBe(400);
   });
 
-  it('conferma un acquisto valido e assegna le ricompense al primo pagamento', async () => {
+  it('conferma un acquisto valido (i premi sono stati tolti: nessuna ricompensa)', async () => {
     mocks.verifyAndPersistIapPurchase.mockResolvedValue({
       confirmed: true,
       active: true,
@@ -88,7 +88,7 @@ describe('POST /api/solco-pro/iap/verify', () => {
       validUntil: '2026-07-01T00:00:00.000Z',
       planId: 'premium',
     });
-    expect(mocks.evaluateRewards).toHaveBeenCalledWith('user-1');
+    expect(mocks.evaluateRewards).not.toHaveBeenCalled();
   });
 
   it('non assegna ricompense se non è il primo pagamento', async () => {

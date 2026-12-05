@@ -1,6 +1,5 @@
 // @polsia:user-owned — pagina dei piani Solco (Free, Premium, Premium Plus, Family).
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { PlanSubscribe } from '@/components/custom/plan-subscribe';
 import { FEATURED_FREE_MONTHLY_PLAYS, FREE_MONTHLY_PLAYS } from '@/lib/business/play-quota';
 import { getSolcoProPricing } from '@/lib/business/solco-pro-pricing';
@@ -89,11 +88,6 @@ export default function PlansPage() {
               : ['Tutto quello che c’è in Free', ...proBenefits],
         }))}
       />
-
-      <p className={styles.lead}>
-        Vuoi Premium gratis? <Link href="/premi#invita">Invita amici, ottieni Premium gratis</Link>:
-        30 giorni a entrambi per ogni amico che si abbona, fino a 12 mesi.
-      </p>
 
       <section className={styles.faq} aria-labelledby="faq-heading">
         <h2 id="faq-heading">Domande frequenti</h2>

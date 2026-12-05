@@ -1,8 +1,8 @@
 // @polsia:user-owned — webhook del bot Telegram. Telegram POSTa qui gli aggiornamenti; si autentica
 // con il secret header impostato in setWebhook (niente cookie/same-origin). Risposte moderne: testo
-// in HTML e tastiere inline (Apri Solco come Mini App, condividi l'invito, premi). Comandi:
-//   /start <token>  → collega l'account Solco (dal deep-link) e consegna il codice di invito
-//   /start | /codice | /invito → se già collegato, rimanda il codice; altrimenti spiega come collegare
+// in HTML e tastiere inline (Apri Solco come Mini App, cerca, i tuoi brani). Comandi:
+//   /start <token>  → collega l'account Solco (dal deep-link) e mostra il menu
+//   /start → se già collegato, il menu; altrimenti spiega come collegare
 //   /help → cosa fa il bot
 //   /skynet <domanda> → la chat di Skynet (sicurezza del sito): solo il proprietario, solo in privato
 //   /deepseek | /ds <messaggio> → DeepSeek sul server dell'owner (via worker yt-dlp): owner, in privato
@@ -70,13 +70,10 @@ import {
 } from '@/lib/business/instagram-telegram';
 import { enforceRateLimit } from '@/lib/business/rate-limit.server';
 import { readJsonLimited } from '@/lib/business/request-body.server';
-import { ensureReferralCode } from '@/lib/business/rewards.server';
 import {
   answerTelegramCallback,
   editTelegramMessage,
   escapeTelegramHtml,
-  inviteKeyboard,
-  inviteLinkForCode,
   isTelegramBotConfigured,
   menuKeyboard,
   miniAppKeyboard,
@@ -130,10 +127,10 @@ export const maxDuration = 120;
 const CONNECT_HINT = 'Apri Solco per collegare il tuo account 👇';
 
 const HELP_TEXT =
-  '<b>Solco Music</b> 🎧\n\nEcco cosa posso fare:\n• /menu — il menu con i pulsanti\n• /invita — invita amici: Premium gratis per entrambi 🎁\n• /cerca parole — trova musica Creative Commons\n• /scarica — scarica i TUOI brani caricati su Solco\n• /assistenza domanda — l’assistenza AI di Solco (o scrivimi e basta)\n• /codice — il tuo codice di invito\n• /app — apri Solco (Mini App)\n\nTocca <b>Apri Solco</b> per aprire l’app qui dentro, come Mini App.';
+  '<b>Solco Music</b> 🎧\n\nEcco cosa posso fare:\n• /menu — il menu con i pulsanti\n• /cerca parole — trova musica Creative Commons\n• /scarica — scarica i TUOI brani caricati su Solco\n• /assistenza domanda — l’assistenza AI di Solco (o scrivimi e basta)\n• /app — apri Solco (Mini App)\n\nTocca <b>Apri Solco</b> per aprire l’app qui dentro, come Mini App.';
 
 const MENU_TEXT =
-  '<b>Menu Solco</b> 🎧\nMusica gratis, radio e podcast.\n\n🎁 <b>Invita un amico</b>: quando si abbona, un mese di Premium gratis per <b>entrambi</b>.';
+  '<b>Menu Solco</b> 🎧\nMusica gratis, radio e podcast.';
 
 /** Titolo/artista troncati: i campi Audius non hanno limite di lunghezza nello schema, e 5 righe
  *  intere potrebbero sforare il tetto di 4096 caratteri di sendMessage (→ 400, risposta persa). */
@@ -160,21 +157,6 @@ function formatSearchResults(
     return `${n}. …`;
   });
   return `🔎 <b>${escapeTelegramHtml(query)}</b>\n\n${lines.join('\n')}\n\nTutti con licenza Creative Commons. Tocca <b>Ascolta su Solco</b> per riprodurli. 🎧`;
-}
-
-async function sendCode(
-  chatId: string,
-  userId: string,
-  prefix: string,
-  chatType: string | null,
-): Promise<void> {
-  const code = await ensureReferralCode(userId);
-  const link = inviteLinkForCode(code);
-  await sendTelegramMessage(
-    chatId,
-    `${prefix}Il tuo codice di invito è <b>${escapeTelegramHtml(code)}</b>\nCondividilo con questo link:\n${escapeTelegramHtml(link)}\n\nPer ogni amico che si abbona, Premium gratis per entrambi. 💜`,
-    { parseMode: 'HTML', disableWebPagePreview: true, replyMarkup: inviteKeyboard(link, chatType) },
-  );
 }
 
 async function handleUpdate(
@@ -215,7 +197,10 @@ async function handleUpdate(
       create: { userId, telegramChatId: chatId, telegramUsername: username },
       update: { telegramChatId: chatId, telegramUsername: username },
     });
-    await sendCode(chatId, userId, 'Account collegato! ', chatType);
+    await sendTelegramMessage(chatId, `Account collegato! ✅\n\n${MENU_TEXT}`, {
+      parseMode: 'HTML',
+      replyMarkup: menuKeyboard(chatType),
+    });
     return;
   }
 
@@ -765,13 +750,16 @@ async function handleUpdate(
     return;
   }
 
-  // /start (senza token), /codice, /invito, o testo vuoto → rimanda il codice se già collegato.
-  if (text === '' || /^\/(start|codice|invito|invita)(@\w+)?$/.test(text)) {
+  // /start (senza token) o testo vuoto → il menu se già collegato, altrimenti come collegarsi.
+  if (text === '' || /^\/start(@\w+)?$/.test(text)) {
     const link = await prisma.telegramAccountLink.findUnique({
       where: { telegramChatId: chatId },
     });
     if (link) {
-      await sendCode(chatId, link.userId, '', chatType);
+      await sendTelegramMessage(chatId, MENU_TEXT, {
+        parseMode: 'HTML',
+        replyMarkup: menuKeyboard(chatType),
+      });
       return;
     }
     await sendTelegramMessage(chatId, CONNECT_HINT, { replyMarkup: miniAppKeyboard(chatType) });
@@ -786,7 +774,7 @@ async function handleUpdate(
 
   await sendTelegramMessage(
     chatId,
-    'Prova <b>/cerca lofi</b> per trovare musica, <b>/codice</b> per il tuo codice di invito, <b>/assistenza</b> per una domanda su Solco, o <b>/help</b>.',
+    'Prova <b>/cerca lofi</b> per trovare musica, <b>/assistenza</b> per una domanda su Solco, o <b>/help</b>.',
     { parseMode: 'HTML', replyMarkup: miniAppKeyboard(chatType) },
   );
 }
