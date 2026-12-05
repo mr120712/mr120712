@@ -2000,7 +2000,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     dismiss: dismissReturnNotice,
   } = useReturnNotice(currentVideoId);
 
-
   const forgetLocalTracks = useCallback(
     (ids: readonly string[] | 'all') => {
       const forgets = (qualifiedId: string) => {

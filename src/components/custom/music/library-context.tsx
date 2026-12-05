@@ -89,7 +89,6 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, [refresh]);
 
-
   const mutate = useCallback(
     async (action: LibraryMutation, successMessage?: string) => {
       if (!signedIn) {

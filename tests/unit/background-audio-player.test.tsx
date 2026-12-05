@@ -723,4 +723,3 @@ describe('sessione audio e riconnessioni', () => {
     expect(container.textContent).not.toContain('non è disponibile');
   });
 });
-

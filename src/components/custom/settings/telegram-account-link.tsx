@@ -168,8 +168,8 @@ export function TelegramAccountLink() {
       ) : (
         <>
           <p className="text-sm text-muted-foreground">
-            Collega il tuo account al bot Telegram di Solco per ricevere i tuoi brani direttamente in
-            chat.
+            Collega il tuo account al bot Telegram di Solco per ricevere i tuoi brani direttamente
+            in chat.
           </p>
           <p className="text-xs text-muted-foreground">
             🔒 Collegamento sicuro: generiamo un <strong>codice monouso</strong> che scade in 15

@@ -127,7 +127,6 @@ export function GuidePlans() {
         Dopo la disdetta Premium resta attivo fino alla fine del periodo già pagato, poi non paghi
         più nulla.
       </p>
-
     </GuideSection>
   );
 }
