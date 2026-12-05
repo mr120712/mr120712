@@ -1,20 +1,20 @@
 /* @polsia:user-owned — landing pubblica compatta: titolo + accesso, menu lingua, poi i piani. */
 
 .page {
-  --background: #f4eee4;
-  --foreground: #221810;
-  --card: #fffbf4;
-  --muted: #ece2d5;
-  --muted-foreground: #665548;
-  --primary: #8f3518;
-  --primary-foreground: #fff9f2;
-  --border: #d3c0ae;
-  --ring: #8f3518;
+  --background: #080808;
+  --foreground: #f5f5f5;
+  --card: #141414;
+  --muted: #202020;
+  --muted-foreground: #bcbcbc;
+  --primary: #dedede;
+  --primary-foreground: #0a0a0a;
+  --border: #404040;
+  --ring: #dedede;
   --landing-width: min(calc(100% - 2 * clamp(16px, 5vw, 64px)), 1240px);
   min-height: 100dvh;
   background: var(--background);
   color: var(--foreground);
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 .heroContent,
@@ -46,8 +46,8 @@
   overflow: hidden;
   border-radius: 12px;
   background:
-    radial-gradient(ellipse at 62% 36%, rgb(255 168 113 / 16%), transparent 58%),
-    radial-gradient(ellipse at 50% 100%, #100c0a, transparent 70%), #1c130d;
+    radial-gradient(ellipse at 62% 36%, rgb(209 209 209 / 16%), transparent 58%),
+    radial-gradient(ellipse at 50% 100%, #050505, transparent 70%), #111111;
   animation: landing-art-in 1100ms 150ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
 }
 
@@ -257,7 +257,7 @@
 }
 
 .primary:hover {
-  background: #74290f;
+  background: #ffffff;
 }
 
 .primary:focus-visible,
@@ -645,7 +645,7 @@
 }
 
 /* ---------------------------------------------------------------------------------------------
- * Animazioni «AI» della landing (stessi colori: crema, bruno, arancio del vinile).
+ * Animazioni «AI» della landing (stessi colori: nero, grafite e argento).
  * Tutte decorative e ferme con prefers-reduced-motion.
  * ------------------------------------------------------------------------------------------- */
 
@@ -656,9 +656,9 @@
   background: conic-gradient(
     from 155deg at 25% 0%,
     transparent 0deg,
-    rgb(255 177 124 / 36%) 11deg,
+    rgb(240 240 240 / 36%) 11deg,
     transparent 16deg,
-    rgb(255 168 113 / 24%) 25deg,
+    rgb(209 209 209 / 24%) 25deg,
     transparent 31deg 360deg
   );
   filter: blur(13px);
@@ -674,11 +674,11 @@
 .titleAccent {
   background: linear-gradient(
     100deg,
-    #8f3518 0%,
-    #8f3518 38%,
-    #d9743f 50%,
-    #8f3518 62%,
-    #8f3518 100%
+    #dedede 0%,
+    #dedede 38%,
+    #ffffff 50%,
+    #dedede 62%,
+    #dedede 100%
   );
   background-size: 260% 100%;
   background-clip: text;
@@ -744,7 +744,7 @@
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--primary) 10%, var(--card)), var(--card))
     padding-box,
-    conic-gradient(from var(--plan-angle), var(--primary), #d9743f, var(--border), var(--primary))
+    conic-gradient(from var(--plan-angle), var(--primary), #ffffff, var(--border), var(--primary))
     border-box;
   box-shadow: 0 24px 60px -36px var(--primary);
   animation: landing-plan-spin 6s linear infinite;
@@ -757,7 +757,7 @@
 }
 
 .planCard:hover {
-  box-shadow: 0 22px 50px -32px rgb(60 30 10 / 55%);
+  box-shadow: 0 22px 50px -32px rgb(0 0 0 / 55%);
   transform: translateY(-4px);
 }
 
@@ -871,4 +871,8 @@
   align-self: stretch;
   min-width: 0;
   border-radius: 12px;
+}
+
+.page [data-landing-particles] {
+  position: relative;
 }

@@ -6,12 +6,12 @@
   z-index: 60;
   height: 3px;
   transform-origin: 0 50%;
-  background: linear-gradient(90deg, var(--primary), #d9874f, #f3c184);
+  background: linear-gradient(90deg, var(--primary), #b5b5b5, #ffffff);
   pointer-events: none;
 }
 
 .spotlightHost {
-  --spotlight-color: rgb(217 135 79 / 16%);
+  --spotlight-color: rgb(215 215 215 / 16%);
   position: relative;
   isolation: isolate;
 }

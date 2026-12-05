@@ -13,7 +13,7 @@
   inset: auto 16% 12%;
   height: 14%;
   border-radius: 50%;
-  background: #100c0a;
+  background: #050505;
   filter: blur(18px);
   content: "";
 }
@@ -22,31 +22,31 @@
   position: absolute;
   width: 68%;
   height: 58%;
-  border: 1px solid #6a5141;
+  border: 1px solid #525252;
   border-radius: 50%;
   background:
     radial-gradient(
       circle,
-      #100c0a 0 2%,
-      #ffa871 2.5% 8%,
-      #ffac72 8.5% 9%,
-      #ffb17c 10% 23%,
+      #050505 0 2%,
+      #c6c6c6 2.5% 8%,
+      #eeeeee 8.5% 9%,
+      #d7d7d7 10% 23%,
       transparent 24%
-    ), repeating-radial-gradient(circle, transparent 0 2px, rgb(255 177 124 / 10%) 3px 4px),
+    ), repeating-radial-gradient(circle, transparent 0 2px, rgb(215 215 215 / 10%) 3px 4px),
     conic-gradient(
       from 25deg,
-      #191310,
-      #6a5141 14%,
-      #211c19 29%,
-      #100c0a 48%,
-      #6a5141 67%,
-      #191310 83%
-    ), #191310;
+      #111111,
+      #525252 14%,
+      #202020 29%,
+      #050505 48%,
+      #525252 67%,
+      #111111 83%
+    ), #111111;
   box-shadow:
-    inset 0 0 18px #100c0a,
-    0 4px 0 #211c19,
-    0 5px 0 #6a5141,
-    0 18px 34px rgb(16 12 10 / 80%);
+    inset 0 0 18px #050505,
+    0 4px 0 #202020,
+    0 5px 0 #525252,
+    0 18px 34px rgb(0 0 0 / 80%);
   transform: rotate(-14.3deg);
   transition:
     opacity 620ms ease-in-out,
@@ -64,7 +64,7 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
-  filter: drop-shadow(0 0 5px #ffa871);
+  filter: drop-shadow(0 0 5px #c6c6c6);
 }
 
 .trigger {
@@ -78,7 +78,7 @@
 }
 
 .trigger:focus-visible {
-  outline: 2px solid #ffac72;
+  outline: 2px solid #eeeeee;
   outline-offset: 6px;
 }
 

@@ -1,4 +1,4 @@
-/* @polsia:user-owned — tendina «Lingua» della landing: palette della landing (crema, bruno, #8f3518). */
+/* @polsia:user-owned — tendina «Lingua» della landing: palette della landing (nero, grafite e argento). */
 @property --lang-angle {
   syntax: "<angle>";
   inherits: false;
@@ -110,12 +110,12 @@
       var(--border),
       var(--primary),
       var(--border),
-      #d98a5a,
+      #e6e6e6,
       var(--border)
     )
     border-box;
   box-shadow:
-    0 26px 60px -24px rgb(60 30 10 / 45%),
+    0 26px 60px -24px rgb(0 0 0 / 45%),
     0 0 40px -26px var(--primary);
   transform-origin: top right;
   animation:
@@ -126,7 +126,7 @@
 .panel:focus-visible {
   box-shadow:
     0 0 0 2px var(--ring),
-    0 26px 60px -24px rgb(60 30 10 / 45%);
+    0 26px 60px -24px rgb(0 0 0 / 45%);
 }
 
 .option {

@@ -13,6 +13,7 @@ import {
   TiltCard,
 } from '@/components/custom/landing/landing-motion';
 import { LanguageMenu } from '@/components/custom/landing/language-menu';
+import { SectionParticles } from '@/components/custom/landing/section-particles';
 import { VinylDissolve } from '@/components/custom/landing/vinyl-dissolve';
 import { getSolcoProPricing } from '@/lib/business/solco-pro-pricing';
 import {
@@ -132,7 +133,8 @@ export function LandingPage() {
           </header>
 
           <Spotlight className={styles.spread}>
-            <div className={styles.copy}>
+            <div className={styles.copy} data-landing-particles="">
+              <SectionParticles />
               <h1 id="landing-title" className={styles.title}>
                 <KineticWords text={t.titleLine1} />
                 <br />
@@ -171,7 +173,8 @@ export function LandingPage() {
           </Spotlight>
           <nav className={styles.listeningLinks} aria-label={t.kicker}>
             {listeningLinks.map(({ href, key, icon: Icon }) => (
-              <Link key={href} href={href}>
+              <Link key={href} href={href} data-landing-particles="">
+                <SectionParticles />
                 <Icon aria-hidden="true" />
                 <span>{t.listening[key]}</span>
                 <ArrowUpRight aria-hidden="true" />
@@ -185,7 +188,8 @@ export function LandingPage() {
 
       <div className={styles.inner}>
         <section className={styles.plans} aria-labelledby="landing-plans-heading">
-          <div className={styles.plansHead}>
+          <div className={styles.plansHead} data-landing-particles="">
+            <SectionParticles />
             <p className={styles.eyebrow}>{t.plansEyebrow}</p>
             <h2 id="landing-plans-heading" className={styles.plansTitle}>
               {t.plansTitle}
@@ -207,6 +211,7 @@ export function LandingPage() {
                     featured ? `${styles.planCard} ${styles.planFeatured}` : styles.planCard
                   }
                 >
+                  <SectionParticles />
                   {featured ? <span className={styles.planBadge}>{t.recommended}</span> : null}
                   <p className={styles.planName}>{plan.name}</p>
                   {summary?.tagline ? (

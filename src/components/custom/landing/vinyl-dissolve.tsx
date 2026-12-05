@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import styles from './vinyl-dissolve.module.css';
 
-const PARTICLE_COLORS = ['#ffa871', '#ffb17c', '#ffe0c8'] as const;
+const PARTICLE_COLORS = ['#bdbdbd', '#dddddd', '#ffffff'] as const;
 const PARTICLE_COUNT = 1250;
 const TAU = 2 * Math.PI;
 
