@@ -119,17 +119,12 @@ export function LandingPage() {
               <Disc3 aria-hidden="true" />
               Solco
             </Link>
-            <div className={styles.topActions}>
-              <LanguageMenu
-                value={locale}
-                options={LANDING_LOCALES}
-                label={t.languageLabel}
-                onChange={changeLocale}
-              />
-              <Link className={styles.topLogin} href="/login">
-                {t.login}
-              </Link>
-            </div>
+            <LanguageMenu
+              value={locale}
+              options={LANDING_LOCALES}
+              label={t.languageLabel}
+              onChange={changeLocale}
+            />
           </header>
 
           <Spotlight className={styles.spread}>

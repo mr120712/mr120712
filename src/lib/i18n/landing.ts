@@ -36,7 +36,6 @@ export type LandingPlural = { one: string; other: string };
 export type LandingMessages = {
   languageLabel: string;
   vinylEffectLabel: string;
-  login: string;
   kicker: string;
   titleLine1: string;
   titleLine2: string;
@@ -70,13 +69,12 @@ export type LandingMessages = {
 const it: LandingMessages = {
   languageLabel: 'Lingua',
   vinylEffectLabel: 'Dissolvi il vinile in particelle',
-  login: 'Accedi',
   kicker: 'Musica · Radio dal vivo · Podcast',
   titleLine1: 'Tutta la musica.',
   titleLine2: 'Un solo player.',
   lead: 'Brani, radio dal vivo e podcast in un unico posto. Gratis. Accedi e parti.',
   ctaStart: 'Inizia gratis',
-  ctaLogin: 'Accedi',
+  ctaLogin: 'Accedi / Registrati',
   listening: { music: 'Musica', radio: 'Radio dal vivo', podcasts: 'Podcast' },
   legal: {
     before: 'Accedendo accetti i ',
@@ -128,13 +126,12 @@ const it: LandingMessages = {
 const en: LandingMessages = {
   languageLabel: 'Language',
   vinylEffectLabel: 'Dissolve the record into particles',
-  login: 'Log in',
   kicker: 'Music · Live radio · Podcasts',
   titleLine1: 'All the music.',
   titleLine2: 'One player.',
   lead: 'Songs, live radio and podcasts in one place. Free. Log in and press play.',
   ctaStart: 'Start for free',
-  ctaLogin: 'Log in',
+  ctaLogin: 'Log in / Sign up',
   listening: { music: 'Music', radio: 'Live radio', podcasts: 'Podcasts' },
   legal: {
     before: 'By logging in you accept the ',
@@ -186,13 +183,12 @@ const en: LandingMessages = {
 const es: LandingMessages = {
   languageLabel: 'Idioma',
   vinylEffectLabel: 'Disolver el vinilo en partículas',
-  login: 'Iniciar sesión',
   kicker: 'Música · Radio en directo · Pódcasts',
   titleLine1: 'Toda la música.',
   titleLine2: 'Un solo reproductor.',
   lead: 'Canciones, radio en directo y pódcasts en un solo lugar. Gratis. Inicia sesión y dale al play.',
   ctaStart: 'Empieza gratis',
-  ctaLogin: 'Iniciar sesión',
+  ctaLogin: 'Iniciar sesión / Registrarse',
   listening: { music: 'Música', radio: 'Radio en directo', podcasts: 'Pódcasts' },
   legal: {
     before: 'Al iniciar sesión aceptas los ',
@@ -244,13 +240,12 @@ const es: LandingMessages = {
 const fr: LandingMessages = {
   languageLabel: 'Langue',
   vinylEffectLabel: 'Dissoudre le vinyle en particules',
-  login: 'Se connecter',
   kicker: 'Musique · Radio en direct · Podcasts',
   titleLine1: 'Toute la musique.',
   titleLine2: 'Un seul lecteur.',
   lead: 'Titres, radio en direct et podcasts au même endroit. Gratuit. Connectez-vous et c’est parti.',
   ctaStart: 'Commencer gratuitement',
-  ctaLogin: 'Se connecter',
+  ctaLogin: 'Se connecter / S’inscrire',
   listening: { music: 'Musique', radio: 'Radio en direct', podcasts: 'Podcasts' },
   legal: {
     before: 'En vous connectant, vous acceptez les ',
@@ -305,13 +300,12 @@ const fr: LandingMessages = {
 const de: LandingMessages = {
   languageLabel: 'Sprache',
   vinylEffectLabel: 'Die Schallplatte in Partikel auflösen',
-  login: 'Anmelden',
   kicker: 'Musik · Live-Radio · Podcasts',
   titleLine1: 'Die ganze Musik.',
   titleLine2: 'Ein einziger Player.',
   lead: 'Songs, Live-Radio und Podcasts an einem Ort. Kostenlos. Anmelden und loslegen.',
   ctaStart: 'Kostenlos starten',
-  ctaLogin: 'Anmelden',
+  ctaLogin: 'Anmelden / Registrieren',
   listening: { music: 'Musik', radio: 'Live-Radio', podcasts: 'Podcasts' },
   legal: {
     before: 'Mit der Anmeldung akzeptierst du die ',
@@ -367,13 +361,12 @@ const de: LandingMessages = {
 const pt: LandingMessages = {
   languageLabel: 'Idioma',
   vinylEffectLabel: 'Dissolver o vinil em partículas',
-  login: 'Entrar',
   kicker: 'Música · Rádio ao vivo · Podcasts',
   titleLine1: 'Toda a música.',
   titleLine2: 'Um só player.',
   lead: 'Músicas, rádio ao vivo e podcasts em um só lugar. Grátis. Entre e comece a ouvir.',
   ctaStart: 'Comece grátis',
-  ctaLogin: 'Entrar',
+  ctaLogin: 'Entrar / Cadastrar-se',
   listening: { music: 'Música', radio: 'Rádio ao vivo', podcasts: 'Podcasts' },
   legal: {
     before: 'Ao entrar, você aceita os ',
