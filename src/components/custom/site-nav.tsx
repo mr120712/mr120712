@@ -22,7 +22,7 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useSession } from '@/lib/auth-client';
 import { siteName } from '@/lib/brand';
-import { type NavGroup, type NavItem, navItems } from '@/lib/nav';
+import { hidesTabBar, type NavGroup, type NavItem, navItems, tabItems } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 
 // The installed auth module owns the reactive account actions and session seam.
@@ -126,6 +126,11 @@ export function AppTopBar() {
   const [open, setOpen] = React.useState(false);
 
   const pathname = usePathname();
+
+  // Menu del telefono: senza le voci che la barra delle schede in basso mostra già (Cerca, Radio,
+  // Podcast, Libreria), dove quella barra è visibile. Sul computer restano nella barra in alto.
+  const tabHrefs = new Set(hidesTabBar(pathname) ? [] : tabItems.map((tab) => tab.href));
+  const drawerSlots = buildPrimarySlots(primary.filter((item) => !tabHrefs.has(item.href)));
 
   // Exact match for the root; segment-boundary match for everything else so
   // '/blog' highlights on '/blog/post' but '/' never matches every route.
@@ -285,8 +290,8 @@ export function AppTopBar() {
                   aria-label="Navigazione mobile"
                   className="mt-6 flex flex-col gap-1 overflow-y-auto"
                 >
-                  {/* All slots, no overflow; a `menu` slot becomes a labeled section. */}
-                  {slots.map((slot) =>
+                  {/* All slots but the tab-bar ones, no overflow; a `menu` slot becomes a labeled section. */}
+                  {drawerSlots.map((slot) =>
                     slot.type === 'link' ? (
                       <Button
                         key={slot.item.href}

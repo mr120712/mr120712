@@ -13,10 +13,13 @@ vi.mock('@/components/custom/snowfall', () => ({ SnowToggle: () => null }));
 vi.mock('@/lib/nav', () => ({
   navItems: [
     { label: 'Radio', href: '/radio', group: 'primary' },
+    { label: 'Generi', href: '/generi', group: 'primary' },
     { label: 'Accedi', href: '/login', group: 'secondary' },
     { label: 'Privacy', href: '/privacy', group: 'footer', order: 0 },
     { label: 'Termini', href: '/terms', group: 'footer', order: 1 },
   ],
+  tabItems: [{ label: 'Radio', href: '/radio', icon: 'radio' }],
+  hidesTabBar: (pathname: string) => pathname === '/stato',
 }));
 
 import { AppTopBar, SiteFooter } from '@/components/custom/site-nav';
@@ -102,5 +105,38 @@ describe('mobile menu', () => {
       document.removeEventListener('click', preventNavigation);
       await act(async () => root.unmount());
     }
+  });
+});
+
+describe('mobile menu without tab-bar duplicates', () => {
+  async function drawerLabels(pathname: string) {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    route.pathname = pathname;
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => root.render(<AppTopBar />));
+      const trigger = [...container.querySelectorAll('button')].find((button) =>
+        button.textContent?.includes('Apri il menu'),
+      );
+      await act(async () => trigger?.click());
+      const drawerNav = document.querySelector('nav[aria-label="Navigazione mobile"]');
+      return [...(drawerNav?.querySelectorAll('a') ?? [])].map((a) => a.textContent);
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  }
+
+  it('drops the items the bottom tab bar already shows', async () => {
+    const labels = await drawerLabels('/generi');
+    expect(labels).toContain('Generi');
+    expect(labels).not.toContain('Radio');
+  });
+
+  it('keeps them where the tab bar is hidden', async () => {
+    const labels = await drawerLabels('/stato');
+    expect(labels).toContain('Radio');
   });
 });

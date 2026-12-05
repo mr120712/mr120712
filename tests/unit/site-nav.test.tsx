@@ -13,6 +13,8 @@ vi.mock('@/lib/nav', () => ({
     { label: 'Workspace', href: '/dashboard', group: 'secondary' },
     { label: 'Privacy', href: '/privacy', group: 'footer' },
   ],
+  tabItems: [],
+  hidesTabBar: () => false,
 }));
 
 function Navigation() {
