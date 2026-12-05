@@ -160,11 +160,11 @@ export function LandingPage() {
                 </Link>
               </p>
             </div>
-            <TiltCard className={styles.heroArtTilt} max={7}>
+            <div className={styles.heroArtTilt}>
               <div className={styles.heroArt}>
                 <VinylDissolve label={t.vinylEffectLabel} />
               </div>
-            </TiltCard>
+            </div>
           </Spotlight>
           <nav className={styles.listeningLinks} aria-label={t.kicker}>
             {listeningLinks.map(({ href, key, icon: Icon }) => (

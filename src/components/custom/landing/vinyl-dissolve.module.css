@@ -1,4 +1,7 @@
 .stage {
+  --vinyl-x: 0;
+  --vinyl-y: 0;
+  --vinyl-progress: 0;
   position: relative;
   display: grid;
   width: min(100%, 500px);
@@ -15,7 +18,44 @@
   border-radius: 50%;
   background: #050505;
   filter: blur(18px);
+  transform: translateX(calc(var(--vinyl-x) * -18px)) scale(calc(1 + var(--vinyl-progress) * 0.25));
   content: "";
+}
+
+.orbit,
+.scene,
+.reflection {
+  position: absolute;
+  pointer-events: none;
+}
+
+.orbit {
+  inset: 20% 12%;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 50%;
+  box-shadow:
+    0 0 26px rgb(255 255 255 / 12%),
+    inset 0 0 26px rgb(255 255 255 / 8%);
+  opacity: calc(0.12 + var(--vinyl-progress) * 0.62);
+  transform: translate(calc(var(--vinyl-x) * -16px), calc(var(--vinyl-y) * -12px)) rotate(-20deg)
+    scale(calc(0.88 + var(--vinyl-progress) * 0.28));
+}
+
+.scene {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transform: perspective(750px) translate(calc(var(--vinyl-x) * 18px), calc(var(--vinyl-y) * 14px))
+    rotateX(calc(var(--vinyl-y) * -10deg)) rotateY(calc(var(--vinyl-x) * 14deg))
+    scale(calc(1 + var(--vinyl-progress) * 0.1));
+}
+
+.reflection {
+  inset: 8% 12%;
+  background: radial-gradient(ellipse at 50% 40%, rgb(255 255 255 / 30%), transparent 58%);
+  opacity: calc(var(--vinyl-progress) * 0.42);
+  mix-blend-mode: screen;
+  transform: translate(calc(var(--vinyl-x) * 32px), calc(var(--vinyl-y) * 24px));
 }
 
 .record {
@@ -48,14 +88,8 @@
     0 5px 0 #525252,
     0 18px 34px rgb(0 0 0 / 80%);
   transform: rotate(-14.3deg);
-  transition:
-    opacity 620ms ease-in-out,
-    filter 620ms ease-in-out;
-}
-
-.stage[data-dissolving] .record {
-  opacity: 0;
-  filter: blur(8px) brightness(1.7);
+  opacity: calc(1 - var(--vinyl-progress));
+  filter: blur(calc(var(--vinyl-progress) * 8px)) brightness(calc(1 + var(--vinyl-progress) * 0.7));
 }
 
 .particles {
@@ -73,7 +107,7 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  cursor: pointer;
+  pointer-events: none;
   transform: rotate(-14.3deg);
 }
 
@@ -93,14 +127,5 @@
   .trigger,
   .particles {
     display: none;
-  }
-
-  .stage[data-dissolving] .record {
-    opacity: 1;
-    filter: none;
-  }
-
-  .record {
-    transition: none;
   }
 }
