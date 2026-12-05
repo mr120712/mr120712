@@ -36,7 +36,7 @@ export async function featuredChartPlays(now = new Date()): Promise<Map<string, 
   const rows = await prisma.$queryRaw<{ pathname: string; plays: number }[]>(Prisma.sql`
     SELECT t.pathname, COUNT(*)::int AS plays
     FROM (
-      SELECT substring(mp."qualifiedId" from ${prefixLength}) AS pathname,
+      SELECT substring(mp."qualifiedId" from ${prefixLength}::int) AS pathname,
              mp."userId" AS user_id,
              to_char((mp."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Rome', 'YYYY-MM-DD') AS day
       FROM "MusicPlay" mp
