@@ -35,6 +35,7 @@ export type LandingPlural = { one: string; other: string };
 
 export type LandingMessages = {
   languageLabel: string;
+  vinylEffectLabel: string;
   login: string;
   kicker: string;
   titleLine1: string;
@@ -68,6 +69,7 @@ export type LandingMessages = {
 
 const it: LandingMessages = {
   languageLabel: 'Lingua',
+  vinylEffectLabel: 'Dissolvi il vinile in particelle',
   login: 'Accedi',
   kicker: 'Musica · Radio dal vivo · Podcast',
   titleLine1: 'Tutta la musica.',
@@ -125,6 +127,7 @@ const it: LandingMessages = {
 
 const en: LandingMessages = {
   languageLabel: 'Language',
+  vinylEffectLabel: 'Dissolve the record into particles',
   login: 'Log in',
   kicker: 'Music · Live radio · Podcasts',
   titleLine1: 'All the music.',
@@ -182,6 +185,7 @@ const en: LandingMessages = {
 
 const es: LandingMessages = {
   languageLabel: 'Idioma',
+  vinylEffectLabel: 'Disolver el vinilo en partículas',
   login: 'Iniciar sesión',
   kicker: 'Música · Radio en directo · Pódcasts',
   titleLine1: 'Toda la música.',
@@ -239,6 +243,7 @@ const es: LandingMessages = {
 
 const fr: LandingMessages = {
   languageLabel: 'Langue',
+  vinylEffectLabel: 'Dissoudre le vinyle en particules',
   login: 'Se connecter',
   kicker: 'Musique · Radio en direct · Podcasts',
   titleLine1: 'Toute la musique.',
@@ -299,6 +304,7 @@ const fr: LandingMessages = {
 
 const de: LandingMessages = {
   languageLabel: 'Sprache',
+  vinylEffectLabel: 'Die Schallplatte in Partikel auflösen',
   login: 'Anmelden',
   kicker: 'Musik · Live-Radio · Podcasts',
   titleLine1: 'Die ganze Musik.',
@@ -360,6 +366,7 @@ const de: LandingMessages = {
 
 const pt: LandingMessages = {
   languageLabel: 'Idioma',
+  vinylEffectLabel: 'Dissolver o vinil em partículas',
   login: 'Entrar',
   kicker: 'Música · Rádio ao vivo · Podcasts',
   titleLine1: 'Toda a música.',

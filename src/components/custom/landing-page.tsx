@@ -1,17 +1,9 @@
-// @polsia:user-owned — landing pubblica mostrata su "/" a chi NON è loggato (il muro di login
-// reindirizza le altre rotte). Compatta: titolo, accesso ben visibile e piani subito sotto, senza
-// video. In alto il menu "Lingua" (italiano, inglese, spagnolo, francese, tedesco, portoghese), una
-// tendina animata (landing/language-menu.tsx); sul vinile animazioni «AI» solo decorative.
-// Animazioni React (landing/landing-motion.tsx, motion/react): barra di scorrimento, alone che segue
-// il puntatore, titolo cinetico, vinile e piani in 3D, pulsante «magnetico» e nastro di parole che
-// accelera con lo scorrimento. Tutte decorative; ferme con «riduci movimento» e sui touch.
+// @polsia:user-owned — landing pubblica con accesso, scelta della lingua e piani.
 'use client';
 
 import { ArrowUpRight, Disc3, Mic, Radio } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { DiscoLights } from '@/components/custom/disco-lights';
-import { AiNeuralField } from '@/components/custom/landing/ai-neural-field';
 import {
   BeatMarquee,
   KineticWords,
@@ -21,6 +13,7 @@ import {
   TiltCard,
 } from '@/components/custom/landing/landing-motion';
 import { LanguageMenu } from '@/components/custom/landing/language-menu';
+import { VinylDissolve } from '@/components/custom/landing/vinyl-dissolve';
 import { getSolcoProPricing } from '@/lib/business/solco-pro-pricing';
 import {
   DEFAULT_LANDING_LOCALE,
@@ -170,27 +163,9 @@ export function LandingPage() {
                 </Link>
               </p>
             </div>
-            {/* Vinile con effetti «AI»: rete neurale animata, riflesso che gira come il disco, onde
-                sonore ed equalizzatore. Solo decorativo; fermo con «riduci movimento». */}
             <TiltCard className={styles.heroArtTilt} max={7}>
-              <div className={styles.heroArt} aria-hidden="true">
-                <DiscoLights />
-                <AiNeuralField className={styles.artNeural} />
-                <span className={styles.artSheen} />
-                <span className={styles.artRings}>
-                  <i />
-                  <i />
-                  <i />
-                </span>
-                <span className={styles.artEq}>
-                  <i />
-                  <i />
-                  <i />
-                  <i />
-                  <i />
-                  <i />
-                  <i />
-                </span>
+              <div className={styles.heroArt}>
+                <VinylDissolve label={t.vinylEffectLabel} />
               </div>
             </TiltCard>
           </Spotlight>

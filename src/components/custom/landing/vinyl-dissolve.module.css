@@ -1,0 +1,106 @@
+.stage {
+  position: relative;
+  display: grid;
+  width: min(100%, 500px);
+  aspect-ratio: 1.13;
+  justify-self: center;
+  place-items: center;
+  isolation: isolate;
+}
+
+.stage::before {
+  position: absolute;
+  inset: auto 16% 12%;
+  height: 14%;
+  border-radius: 50%;
+  background: #100c0a;
+  filter: blur(18px);
+  content: "";
+}
+
+.record {
+  position: absolute;
+  width: 68%;
+  height: 58%;
+  border: 1px solid #6a5141;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle,
+      #100c0a 0 2%,
+      #ffa871 2.5% 8%,
+      #ffac72 8.5% 9%,
+      #ffb17c 10% 23%,
+      transparent 24%
+    ), repeating-radial-gradient(circle, transparent 0 2px, rgb(255 177 124 / 10%) 3px 4px),
+    conic-gradient(
+      from 25deg,
+      #191310,
+      #6a5141 14%,
+      #211c19 29%,
+      #100c0a 48%,
+      #6a5141 67%,
+      #191310 83%
+    ), #191310;
+  box-shadow:
+    inset 0 0 18px #100c0a,
+    0 4px 0 #211c19,
+    0 5px 0 #6a5141,
+    0 18px 34px rgb(16 12 10 / 80%);
+  transform: rotate(-14.3deg);
+  transition:
+    opacity 620ms ease-in-out,
+    filter 620ms ease-in-out;
+}
+
+.stage[data-dissolving] .record {
+  opacity: 0;
+  filter: blur(8px) brightness(1.7);
+}
+
+.particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 0 5px #ffa871);
+}
+
+.trigger {
+  position: absolute;
+  inset: 19% 14%;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transform: rotate(-14.3deg);
+}
+
+.trigger:focus-visible {
+  outline: 2px solid #ffac72;
+  outline-offset: 6px;
+}
+
+@media (max-width: 760px) {
+  .stage {
+    width: min(100%, 320px);
+    aspect-ratio: 1.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger,
+  .particles {
+    display: none;
+  }
+
+  .stage[data-dissolving] .record {
+    opacity: 1;
+    filter: none;
+  }
+
+  .record {
+    transition: none;
+  }
+}
