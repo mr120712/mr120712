@@ -11,7 +11,6 @@ import type { ZodType } from 'zod';
 const mocks = vi.hoisted(() => ({
   apiFetch: vi.fn(),
   mutate: vi.fn(),
-  // Sessione stabile: RewardsView ricarica i premi quando cambia l'utente della sessione.
   session: {
     data: {
       user: { id: 'account-a', name: 'Ada Rossi', email: 'ada@example.test', emailVerified: true },
@@ -67,7 +66,6 @@ vi.mock('@/components/custom/music/radio-station-tile', () => ({
   StationTile: ({ station }: { station: { name: string } }) => <div>{station.name}</div>,
 }));
 vi.mock('@/components/custom/share-menu', () => ({ ShareMenu: () => null }));
-vi.mock('@/components/custom/telegram-link-button', () => ({ TelegramLinkButton: () => null }));
 vi.mock('@/components/custom/telegram-mini-app-button', () => ({
   TelegramMiniAppButton: () => null,
 }));
@@ -87,21 +85,8 @@ vi.mock('@/components/custom/music/recently-played-row', () => ({
 
 import { LibraryView } from '@/components/custom/music/library-view';
 import { RadioDirectory } from '@/components/custom/music/radio-directory';
-import { RewardsView } from '@/components/custom/rewards-view';
 
 type Init = RequestInit & { schema?: ZodType<unknown> };
-
-const rewardsSummary = {
-  code: 'ADA7',
-  founderNumber: null,
-  birthday: null,
-  friends: { joined: 0, qualified: 0 },
-  listening: { qualifyingDays: 0, nextRewardIn: 10 },
-  loyaltyMonths: null,
-  activeGrantUntil: null,
-  premiumUntil: null,
-  grants: [],
-};
 
 const libraryCollections = {
   collections: [
@@ -186,105 +171,6 @@ async function choose(name: string, label: string) {
   await act(async () => target.click());
   await flush();
 }
-
-describe('/premi: compleanno con i menu premium', () => {
-  function serveRewards() {
-    serve((url, init) => {
-      expect(url).toBe('/api/rewards');
-      return init?.method === 'POST' ? { ok: true } : rewardsSummary;
-    });
-  }
-
-  function saveButton() {
-    return [...document.querySelectorAll<HTMLButtonElement>('button[type="submit"]')].find(
-      (node) => node.textContent === 'Salva',
-    );
-  }
-
-  it('stesse opzioni ed etichette, stesso POST di prima', async () => {
-    serveRewards();
-    await render(<RewardsView />);
-    expect(document.querySelector('select')).toBeNull();
-    const day = combobox('Giorno');
-    const month = combobox('Mese');
-    expect(day.id).toBe('bday-day');
-    expect(month.id).toBe('bday-month');
-    expect(day.textContent).toBe('Giorno');
-    expect(month.textContent).toBe('Mese');
-    // Dentro il form ma senza inviarlo: sono pulsanti normali.
-    expect(day.type).toBe('button');
-    expect(saveButton()?.disabled).toBe(true);
-
-    await act(async () => day.click());
-    expect(optionLabels()).toEqual(Array.from({ length: 31 }, (_, index) => String(index + 1)));
-    await act(async () => day.click());
-
-    await choose('Giorno', '15');
-    expect(day.textContent).toBe('15');
-    expect(saveButton()?.disabled).toBe(true);
-
-    await act(async () => month.click());
-    expect(optionLabels()).toEqual([
-      'gennaio',
-      'febbraio',
-      'marzo',
-      'aprile',
-      'maggio',
-      'giugno',
-      'luglio',
-      'agosto',
-      'settembre',
-      'ottobre',
-      'novembre',
-      'dicembre',
-    ]);
-    await act(async () => month.click());
-    await choose('Mese', 'marzo');
-    expect(month.textContent).toBe('marzo');
-    expect(saveButton()?.disabled).toBe(false);
-
-    await act(async () => saveButton()?.click());
-    await flush();
-    const post = mocks.apiFetch.mock.calls.find(([, init]) => (init as Init)?.method === 'POST');
-    expect(post?.[0]).toBe('/api/rewards');
-    expect((post?.[1] as Init).body).toBe(
-      JSON.stringify({ action: 'set_birthday', birthday: '03-15' }),
-    );
-    expect(mocks.toast.success).toHaveBeenCalledWith('Compleanno salvato: ti aspetta un regalo!');
-  });
-
-  it('sul telefono giorno e mese si scelgono dal bottom sheet, con lo stesso POST', async () => {
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn((query: string) => ({
-        matches: query === '(max-width: 639px)',
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-      })),
-    );
-    serveRewards();
-    await render(<RewardsView />);
-    await act(async () => combobox('Giorno').click());
-    await flush();
-    const sheet = document.querySelector('[role="dialog"]');
-    expect(sheet?.textContent).toContain('Giorno del compleanno');
-    expect(sheet?.querySelector('[role="listbox"]')?.getAttribute('data-layout')).toBe('grid');
-    await act(async () =>
-      [...document.querySelectorAll<HTMLElement>('[role="option"]')]
-        .find((node) => node.textContent === '7')
-        ?.click(),
-    );
-    await flush();
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
-    await choose('Mese', 'dicembre');
-    await act(async () => saveButton()?.click());
-    await flush();
-    const post = mocks.apiFetch.mock.calls.find(([, init]) => (init as Init)?.method === 'POST');
-    expect((post?.[1] as Init).body).toBe(
-      JSON.stringify({ action: 'set_birthday', birthday: '12-07' }),
-    );
-  });
-});
 
 describe('/radio: paese con il menu premium', () => {
   it('stessi paesi, stessa richiesta; "Tutto il mondo" toglie il filtro; il form non parte', async () => {

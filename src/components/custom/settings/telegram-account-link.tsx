@@ -151,8 +151,7 @@ export function TelegramAccountLink() {
             ) : null}
           </div>
           <p className="text-sm text-muted-foreground">
-            Dal bot ricevi il tuo codice di invito e i tuoi brani caricati. Puoi scollegarlo quando
-            vuoi.
+            Dal bot ricevi i tuoi brani caricati e cerchi musica. Puoi scollegarlo quando vuoi.
           </p>
           <div>
             <Button
@@ -169,8 +168,8 @@ export function TelegramAccountLink() {
       ) : (
         <>
           <p className="text-sm text-muted-foreground">
-            Collega il tuo account al bot Telegram di Solco per ricevere il codice di invito e i
-            tuoi brani direttamente in chat.
+            Collega il tuo account al bot Telegram di Solco per ricevere i tuoi brani direttamente
+            in chat.
           </p>
           <p className="text-xs text-muted-foreground">
             🔒 Collegamento sicuro: generiamo un <strong>codice monouso</strong> che scade in 15

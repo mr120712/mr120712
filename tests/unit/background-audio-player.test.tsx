@@ -723,25 +723,3 @@ describe('sessione audio e riconnessioni', () => {
     expect(container.textContent).not.toContain('non è disponibile');
   });
 });
-
-describe('tempo di ascolto per i premi', () => {
-  it('conta i secondi riprodotti e invia un minuto con keepalive, anche a pagina nascosta', async () => {
-    let now = 1_000_000;
-    vi.spyOn(Date, 'now').mockImplementation(() => now);
-    const { container, audio, state } = await mountPlayer();
-    await start(container, 'Avvia podcast');
-    await act(async () => setHidden(true));
-    state.duration = 600;
-    state.paused = false;
-    for (let second = 0; second <= 62; second += 2) {
-      now = 1_000_000 + second * 1000;
-      state.currentTime = second;
-      await fire(audio, 'timeupdate');
-    }
-    const rewards = fetchMock.mock.calls.filter(([url]) => String(url) === '/api/rewards');
-    expect(rewards).toHaveLength(1);
-    const init = rewards[0]?.[1] as RequestInit;
-    expect(init.keepalive).toBe(true);
-    expect(JSON.parse(String(init.body))).toEqual({ action: 'listen', seconds: 60 });
-  });
-});

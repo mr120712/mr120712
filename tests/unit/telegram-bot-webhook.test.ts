@@ -107,7 +107,6 @@ vi.mock('@/lib/business/telegram-bot.server', () => ({
   TELEGRAM_MENU_CALLBACKS: {
     'menu:cerca': '/cerca',
     'menu:scarica': '/scarica',
-    'menu:codice': '/codice',
   },
 }));
 vi.mock('@/lib/business/rewards.server', () => ({ ensureReferralCode: mocks.ensureCode }));
@@ -222,19 +221,32 @@ describe('POST /api/telegram/webhook (bot)', () => {
     expect(mocks.enforceRateLimit).toHaveBeenCalledWith('telegram.webhook', 'tg:123');
   });
 
-  it('/codice da utente collegato: invia il codice con tastiera invito in HTML', async () => {
+  it('/start da utente collegato: il menu con i pulsanti (niente più codice di invito)', async () => {
     mocks.findUnique.mockResolvedValue({ userId: 'user-1' });
-    const res = await post(req(msg('/codice')));
+    const res = await post(req(msg('/start')));
     expect(res.status).toBe(200);
-    expect(mocks.ensureCode).toHaveBeenCalledWith('user-1');
+    expect(mocks.ensureCode).not.toHaveBeenCalled();
     const { text, options } = lastSend();
-    expect(text).toContain('ABC123');
-    expect(options.parseMode).toBe('HTML');
-    expect(options.replyMarkup).toEqual({ kind: 'invite' });
+    expect(text).toContain('Menu Solco');
+    expect(text).not.toMatch(/invit/i);
+    expect(options.replyMarkup).toEqual({ kind: 'menu' });
   });
 
-  it('/codice da utente NON collegato: invito a collegarsi + tastiera Apri Solco', async () => {
-    const res = await post(req(msg('/codice')));
+  it('/codice e /invita non esistono più: risposta generica, senza codice', async () => {
+    mocks.findUnique.mockResolvedValue({ userId: 'user-1' });
+    for (const command of ['/codice', '/invita', '/invito']) {
+      mocks.send.mockClear();
+      const res = await post(req(msg(command)));
+      expect(res.status).toBe(200);
+      const { text } = lastSend();
+      expect(text).toContain('/cerca lofi');
+      expect(text).not.toContain('codice');
+    }
+    expect(mocks.ensureCode).not.toHaveBeenCalled();
+  });
+
+  it('/start da utente NON collegato: invito a collegarsi + tastiera Apri Solco', async () => {
+    const res = await post(req(msg('/start')));
     expect(res.status).toBe(200);
     const { text, options } = lastSend();
     expect(text).toContain('collegare il tuo account');
@@ -248,13 +260,15 @@ describe('POST /api/telegram/webhook (bot)', () => {
     expect(options.parseMode).toBe('HTML');
   });
 
-  it('/start <token> valido: collega l’account e manda il codice', async () => {
+  it('/start <token> valido: collega l’account e mostra il menu', async () => {
     mocks.consume.mockResolvedValue('user-9');
     await post(req(msg('/start tok123')));
     expect(mocks.deleteMany).toHaveBeenCalled();
     expect(mocks.upsert).toHaveBeenCalled();
-    expect(mocks.ensureCode).toHaveBeenCalledWith('user-9');
-    expect(lastSend().text).toContain('Account collegato');
+    expect(mocks.ensureCode).not.toHaveBeenCalled();
+    const { text, options } = lastSend();
+    expect(text).toContain('Account collegato');
+    expect(options.replyMarkup).toEqual({ kind: 'menu' });
   });
 
   it('/cerca <parole>: cerca CC e risponde con i risultati + tastiera di ascolto', async () => {
@@ -316,13 +330,13 @@ describe('POST /api/telegram/webhook (bot)', () => {
     expect(options.replyMarkup).toEqual({ kind: 'menu' });
   });
 
-  it('callback menu:codice (utente collegato): chiude lo spinner e invia il codice', async () => {
+  it('callback menu:codice (vecchi menu già inviati): chiude lo spinner e non invia codici', async () => {
     mocks.findUnique.mockResolvedValue({ userId: 'user-1' });
     const res = await post(req(callbackUpdate('menu:codice')));
     expect(res.status).toBe(200);
     expect(mocks.answerCallback).toHaveBeenCalledWith('cb-1');
-    expect(mocks.ensureCode).toHaveBeenCalledWith('user-1');
-    expect(lastSend().text).toContain('ABC123');
+    expect(mocks.ensureCode).not.toHaveBeenCalled();
+    expect(mocks.send).not.toHaveBeenCalled();
   });
 
   it('callback menu:scarica in un gruppo: la guardia chat-privata rifiuta (niente brani)', async () => {

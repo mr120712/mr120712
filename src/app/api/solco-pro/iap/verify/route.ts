@@ -4,7 +4,6 @@ import { NextResponse } from 'next/server';
 import { verifyAndPersistIapPurchase } from '@/lib/business/iap/entitlement.server';
 import { enforceRateLimit, getRateLimitIdentity } from '@/lib/business/rate-limit.server';
 import { limitedJsonError, readJsonLimited } from '@/lib/business/request-body.server';
-import { evaluateRewards } from '@/lib/business/rewards.server';
 import { iapVerifyRequestSchema, iapVerifyResponseSchema } from '@/lib/contracts/solco-pro-iap';
 import { requireAuth } from '@/lib/require-auth';
 import { sameOrigin } from '@/lib/same-origin';
@@ -79,9 +78,6 @@ export async function POST(request: Request) {
         { status, headers: privateHeaders },
       );
     }
-
-    // Primo pagamento verificato: converte l'invito (se c'è) e assegna le ricompense referral.
-    if (result.firstPaid) await evaluateRewards(user.id).catch(() => undefined);
 
     return NextResponse.json(
       iapVerifyResponseSchema.parse({

@@ -408,18 +408,18 @@ describe('anteprima e trasferimento', () => {
     expect(document.activeElement).toBe(old.querySelector('h3[tabindex="-1"]'));
   });
 
-  it('anteprima: avvisa dei «Fondatori» e delle email da amministratore non copiate', async () => {
+  it('anteprima: avvisa delle email da amministratore non copiate (niente più «Fondatori»)', async () => {
     const old = await openOldCard();
     mocks.apiFetch.mockImplementation(
       respond({ ...PREVIEW, stats: { ...STATS, reservedAdmin: 1 } }),
     );
     await click(button('Anteprima trasferimento', old));
-    expect(old.textContent).toContain('«Fondatori»');
-    expect(old.textContent).toContain('30 giorni di Premium');
+    expect(old.textContent).not.toContain('Fondatori');
+    expect(old.textContent).toContain('Conservano la data d’iscrizione del vecchio sito.');
     expect(old.textContent).toContain(
       '1 account non copiato: email a cui il sito dà da solo il ruolo di amministratore.',
     );
-    expect(container.textContent).toContain('primi 100 «Fondatori»');
+    expect(container.textContent).not.toContain('Fondatori');
   });
 
   it('niente da trasferire: nessun pulsante «Trasferisci»', async () => {

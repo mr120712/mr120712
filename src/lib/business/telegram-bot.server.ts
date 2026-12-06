@@ -3,7 +3,6 @@
 import 'server-only';
 import { ownerTelegramChatIds } from '@/lib/business/telegram-owner-chats';
 import { env } from '@/lib/env';
-import { inviteUrlForCode, publicRewardsUrl } from '@/lib/public-links';
 
 /**
  * Dominio a cui è COLLEGATO il bot: webhook, Mini App e pulsanti di ascolto usano QUESTO, non il
@@ -48,14 +47,6 @@ async function telegramApi(
 /** Il bot è attivo solo se è configurato il token di BotFather. */
 export function isTelegramBotConfigured(): boolean {
   return Boolean(env.TELEGRAM_BOT_TOKEN);
-}
-
-/**
- * Link di invito pubblico per un codice referral (imposta il cookie e porta alla registrazione).
- * Sempre sul sito ufficiale (www.solcomusic.online), indipendente dall'host del webhook.
- */
-export function inviteLinkForCode(code: string): string {
-  return inviteUrlForCode(code);
 }
 
 /** Esito della diagnostica del bot: nessun dato sensibile (mai il token). */
@@ -578,20 +569,6 @@ function shareSolcoUrl(): string {
   );
 }
 
-/** Tastiera inline per il messaggio con il codice: condividi l'invito (il gancio virale), apri l'app, premi. */
-export function inviteKeyboard(inviteLink: string, chatType: string | null) {
-  const shareUrl = telegramShareUrl(
-    inviteLink,
-    '🎧 Ascolta musica gratis su Solco! Col mio invito, 1 mese di Premium gratis per entrambi 💜',
-  );
-  return {
-    inline_keyboard: [
-      [{ text: '📣 Invita amici · Premium per entrambi', url: shareUrl }],
-      [openSolcoButton(chatType), { text: '🎁 I tuoi premi', url: publicRewardsUrl() }],
-    ],
-  };
-}
-
 /** Tastiera inline essenziale: solo "Apri Solco" (benvenuto / help / fallback). */
 export function miniAppKeyboard(chatType: string | null) {
   return { inline_keyboard: [[openSolcoButton(chatType)]] };
@@ -621,8 +598,6 @@ export function menuKeyboard(chatType: string | null) {
   return {
     inline_keyboard: [
       [openSolcoButton(chatType)],
-      // Il gancio virale, in primo piano: il referral (Premium per entrambi).
-      [{ text: '🎁 Invita amici · Premium per entrambi', callback_data: 'menu:codice' }],
       [
         { text: '🔎 Cerca musica', callback_data: 'menu:cerca' },
         { text: '⬇️ I miei brani', callback_data: 'menu:scarica' },
@@ -637,7 +612,6 @@ export function menuKeyboard(chatType: string | null) {
 export const TELEGRAM_MENU_CALLBACKS: Record<string, string> = {
   'menu:cerca': '/cerca',
   'menu:scarica': '/scarica',
-  'menu:codice': '/codice',
 };
 
 /** Chiude lo spinner di un pulsante inline (answerCallbackQuery). Best-effort, non lancia mai. */
@@ -648,10 +622,8 @@ export async function answerTelegramCallback(callbackQueryId: string): Promise<v
 /** Comandi del bot mostrati nel menu "/" di Telegram (setMyCommands). */
 export const TELEGRAM_BOT_COMMANDS = [
   { command: 'menu', description: 'Apri il menu di Solco' },
-  { command: 'invita', description: 'Invita amici · Premium gratis per entrambi 🎁' },
   { command: 'cerca', description: 'Cerca musica Creative Commons' },
   { command: 'scarica', description: 'Scarica i tuoi brani caricati su Solco' },
-  { command: 'codice', description: 'Il tuo codice di invito' },
   { command: 'app', description: 'Apri Solco (Mini App)' },
   { command: 'help', description: 'Cosa può fare questo bot' },
 ] as const;
@@ -713,7 +685,7 @@ export async function setTelegramDescriptions(): Promise<boolean> {
   });
   const long = await telegramApi('setMyDescription', {
     description:
-      'Apri Solco come Mini App 🎧, ricevi il tuo codice di invito e scopri i premi. Scrivi /codice o tocca il pulsante qui sotto.',
+      'Apri Solco come Mini App 🎧: musica gratis, radio e podcast. Scrivi /menu o tocca il pulsante qui sotto.',
   });
   return Boolean(short?.ok && long?.ok);
 }

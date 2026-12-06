@@ -140,7 +140,7 @@ describe('pannello Skynet', () => {
     expect(text).toContain('In attesa del primo giro');
     expect(text).toContain('Manca il token');
     expect(text).toContain('SKYNET_VERCEL_TOKEN');
-    expect(text).toContain('Ricevi il codice su Telegram');
+    expect(text).toContain('Collega account Telegram');
     expect(text).toContain('Testo fisso');
   });
 
