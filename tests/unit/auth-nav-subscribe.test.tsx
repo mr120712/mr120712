@@ -83,4 +83,12 @@ describe('AuthNav — pulsante «Abbonati» accanto al profilo', () => {
     expect(screen.queryByRole('link', { name: 'Abbonati a Premium' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Accedi' })).toBeTruthy();
   });
+
+  it('«Esci» nell’header solo da md in su; profilo con area di tocco da 44px sul telefono', () => {
+    current = render(<AuthNav />).doc;
+    const signOut = [...current.querySelectorAll('button')].find((b) => b.textContent === 'Esci');
+    expect(signOut?.className).toContain('hidden');
+    expect(signOut?.className).toContain('md:inline-flex');
+    expect(screen.getByRole('link', { name: 'Profilo' }).className).toContain('size-11');
+  });
 });

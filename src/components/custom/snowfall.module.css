@@ -12,14 +12,22 @@
 
 .toggle {
   display: inline-grid;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--muted-foreground);
   cursor: pointer;
+}
+
+/* Sul computer basta l'area da 36px (puntatore); sul telefono 44px per il tocco. */
+@media (min-width: 768px) {
+  .toggle {
+    width: 36px;
+    height: 36px;
+  }
 }
 
 .toggle[aria-pressed="true"] {
