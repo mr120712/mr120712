@@ -4,17 +4,10 @@
 import { ArrowUpRight, Disc3, Mic, Radio } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import {
-  BeatMarquee,
-  KineticWords,
-  Magnetic,
-  ScrollProgress,
-  Spotlight,
-  TiltCard,
-} from '@/components/custom/landing/landing-motion';
+import { BeatMarquee, ScrollProgress, TiltCard } from '@/components/custom/landing/landing-motion';
 import { LanguageMenu } from '@/components/custom/landing/language-menu';
 import { SectionParticles } from '@/components/custom/landing/section-particles';
-import { VinylDissolve } from '@/components/custom/landing/vinyl-dissolve';
+import { VinylJourney } from '@/components/custom/landing/vinyl-journey';
 import { getSolcoProPricing } from '@/lib/business/solco-pro-pricing';
 import {
   DEFAULT_LANDING_LOCALE,
@@ -127,45 +120,30 @@ export function LandingPage() {
             />
           </header>
 
-          <Spotlight className={styles.spread}>
-            <div className={styles.copy} data-landing-particles="">
-              <SectionParticles />
-              <h1 id="landing-title" className={styles.title}>
-                <KineticWords text={t.titleLine1} />
-                <br />
-                {/* La seconda riga ha il riflesso animato sul testo (background-clip: text): resta
-                    intera, le parole separate lo spezzerebbero. */}
-                <span className={styles.titleAccent}>{t.titleLine2}</span>
-              </h1>
-              <p className={styles.lead}>{t.lead}</p>
-              <div className={styles.actions}>
-                <Magnetic>
-                  <Link className={styles.secondary} href="/login">
-                    {t.ctaLogin}
-                  </Link>
-                </Magnetic>
-              </div>
-              <p className={styles.legal}>
-                {t.legal.before}
-                <Link href="/terms">{t.legal.terms}</Link>
-                {t.legal.middle}
-                <Link href="/privacy">{t.legal.privacy}</Link>
-                {t.legal.after}
-                {t.appLanguageNote ? ` ${t.appLanguageNote}` : null}
-              </p>
-              {/* Guida per chi inizia (/guida, pubblica e in italiano: l'etichetta lo dice). */}
-              <p className={styles.legal}>
-                <Link href="/guida" hrefLang="it" className={styles.guideLink}>
-                  {t.guideLink}
-                </Link>
-              </p>
-            </div>
-            <div className={styles.heroArtTilt}>
-              <div className={styles.heroArt}>
-                <VinylDissolve label={t.vinylEffectLabel} />
-              </div>
-            </div>
-          </Spotlight>
+          <VinylJourney
+            titleLine1={t.titleLine1}
+            titleLine2={t.titleLine2}
+            ctaLogin={t.ctaLogin}
+            journey={t.journey}
+          />
+
+          <div className={styles.heroFoot}>
+            <p className={styles.legal}>
+              {t.legal.before}
+              <Link href="/terms">{t.legal.terms}</Link>
+              {t.legal.middle}
+              <Link href="/privacy">{t.legal.privacy}</Link>
+              {t.legal.after}
+              {t.appLanguageNote ? ` ${t.appLanguageNote}` : null}
+            </p>
+            {/* Guida per chi inizia (/guida, pubblica e in italiano: l'etichetta lo dice). */}
+            <p className={styles.legal}>
+              <Link href="/guida" hrefLang="it" className={styles.guideLink}>
+                {t.guideLink}
+              </Link>
+            </p>
+          </div>
+
           <nav className={styles.listeningLinks} aria-label={t.kicker}>
             {listeningLinks.map(({ href, key, icon: Icon }) => (
               <Link key={href} href={href} data-landing-particles="">

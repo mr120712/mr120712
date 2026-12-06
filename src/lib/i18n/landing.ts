@@ -33,6 +33,37 @@ const LANDING_NUMBER_LOCALES: Record<LandingLocale, string> = {
 /** Forma singolare ("one") e plurale ("other") di un testo, scelta con Intl.PluralRules. */
 export type LandingPlural = { one: string; other: string };
 
+export type LandingJourneyChapter = {
+  id: 'groove' | 'interface' | 'player' | 'solco';
+  number: string;
+  range: string;
+  name: string;
+  headline: string;
+  body: string;
+};
+
+export type LandingJourneyMessages = {
+  regionLabel: string;
+  controlsLabel: string;
+  hintMouse: string;
+  hintTouch: string;
+  hintReduced: string;
+  zoomLabel: string;
+  brandMark: string;
+  uiSearchPlaceholder: string;
+  uiNav: [string, string, string, string, string];
+  uiRoutes: [string, string, string];
+  playerNowPlaying: string;
+  playerLive: string;
+  playerModes: Record<'music' | 'radio' | 'podcasts', { title: string; detail: string }>;
+  chapters: [
+    LandingJourneyChapter,
+    LandingJourneyChapter,
+    LandingJourneyChapter,
+    LandingJourneyChapter,
+  ];
+};
+
 export type LandingMessages = {
   languageLabel: string;
   vinylEffectLabel: string;
@@ -64,11 +95,13 @@ export type LandingMessages = {
    */
   signups: { label: LandingPlural; recent: LandingPlural };
   plans: Record<LandingPlanId, { tagline: string; perks: string[] }>;
+  /** Sequenza cinematografica interattiva in quattro capitoli dal vinile a Solcomusic. */
+  journey: LandingJourneyMessages;
 };
 
 const it: LandingMessages = {
   languageLabel: 'Lingua',
-  vinylEffectLabel: 'Dissolvi il vinile in particelle',
+  vinylEffectLabel: 'Esplora i quattro capitoli del vinile Solcomusic',
   kicker: 'Musica · Radio dal vivo · Podcast',
   titleLine1: 'Tutta la musica.',
   titleLine2: 'Un solo player.',
@@ -120,6 +153,59 @@ const it: LandingMessages = {
       tagline: 'Per tutta la famiglia',
       perks: ['Tutti i vantaggi Premium', 'Fino a 6 account', 'Un unico abbonamento'],
     },
+  },
+  journey: {
+    regionLabel: 'Sequenza interattiva del vinile Solcomusic',
+    controlsLabel: 'Capitoli della sequenza',
+    hintMouse: 'Muovi il mouse da sinistra a destra nella scena',
+    hintTouch: 'Scorri per attraversare i quattro capitoli',
+    hintReduced: 'Sequenza in quattro passaggi (Riduci movimento attivo)',
+    zoomLabel: 'Scala',
+    brandMark: 'SOLCOMUSIC',
+    uiSearchPlaceholder: 'Cerca brani, radio, podcast…',
+    uiNav: ['Home', 'Cerca', 'Radio', 'Podcast', 'Libreria'],
+    uiRoutes: ['Generi', 'Classifiche', 'Playlist'],
+    playerNowPlaying: 'Ora in ascolto',
+    playerLive: 'LIVE',
+    playerModes: {
+      music: { title: 'Musica', detail: 'Classifiche · Playlist · Coda' },
+      radio: { title: 'Radio', detail: 'Radio dal vivo · LIVE' },
+      podcasts: { title: 'Podcast', detail: 'Episodi · 1× · 1.25× · 1.5×' },
+    },
+    chapters: [
+      {
+        id: 'groove',
+        number: '01',
+        range: '0–25%',
+        name: 'Il solco',
+        headline: 'Da un solco nasce un’identità.',
+        body: 'Nero profondo, riflessi radenti d’argento e anelli concentrici: il vinile ha dato forma al linguaggio visivo di Solco.',
+      },
+      {
+        id: 'interface',
+        number: '02',
+        range: '25–50%',
+        name: 'L’interfaccia',
+        headline: 'Dal ritmo nasce l’interfaccia.',
+        body: 'Le linee concentriche si allineano nella struttura reale di Solco: ricerca, generi, libreria e navigazione essenziale.',
+      },
+      {
+        id: 'player',
+        number: '03',
+        range: '50–75%',
+        name: 'Il player',
+        headline: 'Tre modi di ascoltare. Un solo player.',
+        body: 'Tre tracce convergono nel player di Solco: Musica, Radio dal vivo e Podcast condividono coda, velocità e dirette.',
+      },
+      {
+        id: 'solco',
+        number: '04',
+        range: '75–100%',
+        name: 'Solco',
+        headline: 'Così prende forma Solcomusic.',
+        body: 'Brani, radio dal vivo e podcast in un unico posto. Gratis. Accedi e parti.',
+      },
+    ],
   },
 };
 
@@ -178,6 +264,59 @@ const en: LandingMessages = {
       perks: ['All Premium benefits', 'Up to 6 accounts', 'One single subscription'],
     },
   },
+  journey: {
+    regionLabel: 'Solcomusic interactive vinyl sequence',
+    controlsLabel: 'Sequence chapters',
+    hintMouse: 'Move your cursor left to right across the scene',
+    hintTouch: 'Scroll naturally to move through the four chapters',
+    hintReduced: 'Four-step sequence (Reduced motion active)',
+    zoomLabel: 'Scale',
+    brandMark: 'SOLCOMUSIC',
+    uiSearchPlaceholder: 'Search songs, radio, podcasts…',
+    uiNav: ['Home', 'Search', 'Radio', 'Podcasts', 'Library'],
+    uiRoutes: ['Genres', 'Charts', 'Playlists'],
+    playerNowPlaying: 'Now playing',
+    playerLive: 'LIVE',
+    playerModes: {
+      music: { title: 'Music', detail: 'Charts · Playlists · Queue' },
+      radio: { title: 'Radio', detail: 'Live radio · LIVE' },
+      podcasts: { title: 'Podcasts', detail: 'Episodes · 1× · 1.25× · 1.5×' },
+    },
+    chapters: [
+      {
+        id: 'groove',
+        number: '01',
+        range: '0–25%',
+        name: 'The groove',
+        headline: 'From a groove comes an identity.',
+        body: 'Deep black, grazing silver highlights and concentric rings: the vinyl shaped Solco’s visual language.',
+      },
+      {
+        id: 'interface',
+        number: '02',
+        range: '25–50%',
+        name: 'The interface',
+        headline: 'From rhythm comes the interface.',
+        body: 'Concentric lines align into Solco’s real structure: search, genres, library and focused navigation.',
+      },
+      {
+        id: 'player',
+        number: '03',
+        range: '50–75%',
+        name: 'The player',
+        headline: 'Three ways to listen. One player.',
+        body: 'Three tracks converge inside Solco’s player: Music, Live Radio and Podcasts share queue, speed and live streams.',
+      },
+      {
+        id: 'solco',
+        number: '04',
+        range: '75–100%',
+        name: 'Solco',
+        headline: 'This is how Solcomusic takes shape.',
+        body: 'Songs, live radio and podcasts in one place. Free. Log in and press play.',
+      },
+    ],
+  },
 };
 
 const es: LandingMessages = {
@@ -235,11 +374,64 @@ const es: LandingMessages = {
       perks: ['Todas las ventajas Premium', 'Hasta 6 cuentas', 'Una sola suscripción'],
     },
   },
+  journey: {
+    regionLabel: 'Secuencia interactiva del vinilo Solcomusic',
+    controlsLabel: 'Capítulos de la secuencia',
+    hintMouse: 'Mueve el ratón de izquierda a derecha en la escena',
+    hintTouch: 'Desplázate para recorrer los cuatro capítulos',
+    hintReduced: 'Secuencia en cuatro pasos (Movimiento reducido activo)',
+    zoomLabel: 'Escala',
+    brandMark: 'SOLCOMUSIC',
+    uiSearchPlaceholder: 'Buscar canciones, radio, pódcasts…',
+    uiNav: ['Inicio', 'Buscar', 'Radio', 'Pódcasts', 'Biblioteca'],
+    uiRoutes: ['Géneros', 'Listas', 'Playlists'],
+    playerNowPlaying: 'Reproduciendo ahora',
+    playerLive: 'EN VIVO',
+    playerModes: {
+      music: { title: 'Música', detail: 'Listas · Playlists · Cola' },
+      radio: { title: 'Radio', detail: 'Radio en directo · EN VIVO' },
+      podcasts: { title: 'Pódcasts', detail: 'Episodios · 1× · 1.25× · 1.5×' },
+    },
+    chapters: [
+      {
+        id: 'groove',
+        number: '01',
+        range: '0–25%',
+        name: 'El surco',
+        headline: 'De un surco nace una identidad.',
+        body: 'Negro profundo, reflejos rasantes de plata y anillos concéntricos: el vinilo dio forma al lenguaje visual de Solco.',
+      },
+      {
+        id: 'interface',
+        number: '02',
+        range: '25–50%',
+        name: 'La interfaz',
+        headline: 'Del ritmo nace la interfaz.',
+        body: 'Las líneas concéntricas se alinean en la estructura real de Solco: búsqueda, géneros, biblioteca y navegación esencial.',
+      },
+      {
+        id: 'player',
+        number: '03',
+        range: '50–75%',
+        name: 'El reproductor',
+        headline: 'Tres formas de escuchar. Un solo reproductor.',
+        body: 'Tres pistas convergen en el reproductor de Solco: Música, Radio en directo y Pódcasts comparten cola y velocidad.',
+      },
+      {
+        id: 'solco',
+        number: '04',
+        range: '75–100%',
+        name: 'Solco',
+        headline: 'Así toma forma Solcomusic.',
+        body: 'Canciones, radio en directo y pódcasts en un solo lugar. Gratis. Inicia sesión y dale al play.',
+      },
+    ],
+  },
 };
 
 const fr: LandingMessages = {
   languageLabel: 'Langue',
-  vinylEffectLabel: 'Dissoudre le vinyle en particules',
+  vinylEffectLabel: 'Explorer les quatre chapitres du vinyle Solcomusic',
   kicker: 'Musique · Radio en direct · Podcasts',
   titleLine1: 'Toute la musique.',
   titleLine2: 'Un seul lecteur.',
@@ -295,11 +487,64 @@ const fr: LandingMessages = {
       perks: ['Tous les avantages Premium', 'Jusqu’à 6 comptes', 'Un seul abonnement'],
     },
   },
+  journey: {
+    regionLabel: 'Séquence interactive du vinyle Solcomusic',
+    controlsLabel: 'Chapitres de la séquence',
+    hintMouse: 'Déplacez la souris de gauche à droite dans la scène',
+    hintTouch: 'Faites défiler pour traverser les quatre chapitres',
+    hintReduced: 'Séquence en quatre étapes (Mouvement réduit actif)',
+    zoomLabel: 'Échelle',
+    brandMark: 'SOLCOMUSIC',
+    uiSearchPlaceholder: 'Rechercher titres, radio, podcasts…',
+    uiNav: ['Accueil', 'Rechercher', 'Radio', 'Podcasts', 'Bibliothèque'],
+    uiRoutes: ['Genres', 'Classements', 'Playlists'],
+    playerNowPlaying: 'À l’écoute',
+    playerLive: 'DIRECT',
+    playerModes: {
+      music: { title: 'Musique', detail: 'Classements · Playlists · File' },
+      radio: { title: 'Radio', detail: 'Radio en direct · DIRECT' },
+      podcasts: { title: 'Podcasts', detail: 'Épisodes · 1× · 1.25× · 1.5×' },
+    },
+    chapters: [
+      {
+        id: 'groove',
+        number: '01',
+        range: '0–25%',
+        name: 'Le sillon',
+        headline: 'D’un sillon naît une identité.',
+        body: 'Noir profond, reflets rasants d’argent et anneaux concentriques : le vinyle a façonné le langage visuel de Solco.',
+      },
+      {
+        id: 'interface',
+        number: '02',
+        range: '25–50%',
+        name: 'L’interface',
+        headline: 'Du rythme naît l’interface.',
+        body: 'Les lignes concentriques s’alignent sur la vraie structure de Solco : recherche, genres, bibliothèque et navigation claire.',
+      },
+      {
+        id: 'player',
+        number: '03',
+        range: '50–75%',
+        name: 'Le lecteur',
+        headline: 'Trois façons d’écouter. Un seul lecteur.',
+        body: 'Trois pistes convergent dans le lecteur Solco : Musique, Radio en direct et Podcasts partagent file, vitesse et direct.',
+      },
+      {
+        id: 'solco',
+        number: '04',
+        range: '75–100%',
+        name: 'Solco',
+        headline: 'Ainsi prend forme Solcomusic.',
+        body: 'Titres, radio en direct et podcasts au même endroit. Gratuit. Connectez-vous et c’est parti.',
+      },
+    ],
+  },
 };
 
 const de: LandingMessages = {
   languageLabel: 'Sprache',
-  vinylEffectLabel: 'Die Schallplatte in Partikel auflösen',
+  vinylEffectLabel: 'Die vier Kapitel des Solcomusic-Vinyls erkunden',
   kicker: 'Musik · Live-Radio · Podcasts',
   titleLine1: 'Die ganze Musik.',
   titleLine2: 'Ein einziger Player.',
@@ -356,11 +601,64 @@ const de: LandingMessages = {
       perks: ['Alle Premium-Vorteile', 'Bis zu 6 Konten', 'Ein einziges Abo'],
     },
   },
+  journey: {
+    regionLabel: 'Interaktive Vinyl-Sequenz von Solcomusic',
+    controlsLabel: 'Kapitel der Sequenz',
+    hintMouse: 'Maus von links nach rechts über die Szene bewegen',
+    hintTouch: 'Scrolle durch alle vier Kapitel',
+    hintReduced: 'Vier Schritte in Folge (Bewegung reduzieren aktiv)',
+    zoomLabel: 'Zoom',
+    brandMark: 'SOLCOMUSIC',
+    uiSearchPlaceholder: 'Songs, Radio, Podcasts suchen…',
+    uiNav: ['Start', 'Suche', 'Radio', 'Podcasts', 'Bibliothek'],
+    uiRoutes: ['Genres', 'Charts', 'Playlists'],
+    playerNowPlaying: 'Läuft gerade',
+    playerLive: 'LIVE',
+    playerModes: {
+      music: { title: 'Musik', detail: 'Charts · Playlists · Warteschlange' },
+      radio: { title: 'Radio', detail: 'Live-Radio · LIVE' },
+      podcasts: { title: 'Podcasts', detail: 'Folgen · 1× · 1.25× · 1.5×' },
+    },
+    chapters: [
+      {
+        id: 'groove',
+        number: '01',
+        range: '0–25%',
+        name: 'Die Rille',
+        headline: 'Aus einer Rille entsteht eine Identität.',
+        body: 'Tiefes Schwarz, streifendes Silberlicht und konzentrische Ringe: Das Vinyl prägt die Bildsprache von Solco.',
+      },
+      {
+        id: 'interface',
+        number: '02',
+        range: '25–50%',
+        name: 'Die Oberfläche',
+        headline: 'Aus dem Rhythmus entsteht die Oberfläche.',
+        body: 'Konzentrische Linien ordnen sich zur echten Solco-Struktur: Suche, Genres, Bibliothek und klare Navigation.',
+      },
+      {
+        id: 'player',
+        number: '03',
+        range: '50–75%',
+        name: 'Der Player',
+        headline: 'Drei Arten zu hören. Ein einziger Player.',
+        body: 'Drei Spuren treffen im Solco-Player zusammen: Musik, Live-Radio und Podcasts teilen Warteschlange und Tempo.',
+      },
+      {
+        id: 'solco',
+        number: '04',
+        range: '75–100%',
+        name: 'Solco',
+        headline: 'So nimmt Solcomusic Gestalt an.',
+        body: 'Songs, Live-Radio und Podcasts an einem Ort. Kostenlos. Anmelden und loslegen.',
+      },
+    ],
+  },
 };
 
 const pt: LandingMessages = {
   languageLabel: 'Idioma',
-  vinylEffectLabel: 'Dissolver o vinil em partículas',
+  vinylEffectLabel: 'Explorar os quatro capítulos do vinil Solcomusic',
   kicker: 'Música · Rádio ao vivo · Podcasts',
   titleLine1: 'Toda a música.',
   titleLine2: 'Um só player.',
@@ -412,6 +710,59 @@ const pt: LandingMessages = {
       tagline: 'Para toda a família',
       perks: ['Todas as vantagens do Premium', 'Até 6 contas', 'Uma única assinatura'],
     },
+  },
+  journey: {
+    regionLabel: 'Sequência interativa do vinil Solcomusic',
+    controlsLabel: 'Capítulos da sequência',
+    hintMouse: 'Mova o mouse da esquerda para a direita na cena',
+    hintTouch: 'Role naturalmente pelos quatro capítulos',
+    hintReduced: 'Sequência em quatro passos (Movimento reduzido ativo)',
+    zoomLabel: 'Escala',
+    brandMark: 'SOLCOMUSIC',
+    uiSearchPlaceholder: 'Buscar músicas, rádio, podcasts…',
+    uiNav: ['Início', 'Buscar', 'Rádio', 'Podcasts', 'Biblioteca'],
+    uiRoutes: ['Gêneros', 'Paradas', 'Playlists'],
+    playerNowPlaying: 'Ouvindo agora',
+    playerLive: 'AO VIVO',
+    playerModes: {
+      music: { title: 'Música', detail: 'Paradas · Playlists · Fila' },
+      radio: { title: 'Rádio', detail: 'Rádio ao vivo · AO VIVO' },
+      podcasts: { title: 'Podcasts', detail: 'Episódios · 1× · 1.25× · 1.5×' },
+    },
+    chapters: [
+      {
+        id: 'groove',
+        number: '01',
+        range: '0–25%',
+        name: 'O sulco',
+        headline: 'De um sulco nasce uma identidade.',
+        body: 'Preto profundo, reflexos rasantes de prata e anéis concêntricos: o vinil moldou a linguagem visual do Solco.',
+      },
+      {
+        id: 'interface',
+        number: '02',
+        range: '25–50%',
+        name: 'A interface',
+        headline: 'Do ritmo nasce a interface.',
+        body: 'As linhas concêntricas se alinham na estrutura real do Solco: busca, gêneros, biblioteca e navegação essencial.',
+      },
+      {
+        id: 'player',
+        number: '03',
+        range: '50–75%',
+        name: 'O player',
+        headline: 'Três jeitos de ouvir. Um só player.',
+        body: 'Três trilhas convergem no player do Solco: Música, Rádio ao vivo e Podcasts compartilham fila e velocidade.',
+      },
+      {
+        id: 'solco',
+        number: '04',
+        range: '75–100%',
+        name: 'Solco',
+        headline: 'Assim nasce o Solcomusic.',
+        body: 'Músicas, rádio ao vivo e podcasts em um só lugar. Grátis. Entre e comece a ouvir.',
+      },
+    ],
   },
 };
 

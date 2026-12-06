@@ -28,27 +28,13 @@
   padding-top: 10px;
 }
 
-.spread {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+.heroFoot {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: clamp(20px, 6vw, 84px);
-  padding: clamp(25px, 6vw, 80px) 0 28px;
-}
-
-.heroArt {
-  position: relative;
-  isolation: isolate;
-  align-self: stretch;
-  display: grid;
-  min-height: 500px;
-  place-items: center;
-  overflow: hidden;
-  border-radius: 12px;
-  background:
-    radial-gradient(ellipse at 62% 36%, rgb(209 209 209 / 16%), transparent 58%),
-    radial-gradient(ellipse at 50% 100%, #050505, transparent 70%), #111111;
-  animation: landing-art-in 1100ms 150ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 14px 2px 18px;
 }
 
 .listeningLinks {
@@ -84,13 +70,11 @@
 }
 
 @media (max-width: 700px) {
-  .spread {
-    grid-template-columns: minmax(0, 1fr);
-    padding-block: 30px 18px;
-  }
-
-  .heroArt {
-    min-height: clamp(185px, 55vw, 340px);
+  .heroFoot {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 12px 0 14px;
   }
 
   .listeningLinks a {
@@ -593,52 +577,6 @@
  * Tutte decorative e ferme con prefers-reduced-motion.
  * ------------------------------------------------------------------------------------------- */
 
-.heroArt::before {
-  position: absolute;
-  z-index: -1;
-  inset: -35% -15%;
-  background: conic-gradient(
-    from 155deg at 25% 0%,
-    transparent 0deg,
-    rgb(240 240 240 / 36%) 11deg,
-    transparent 16deg,
-    rgb(209 209 209 / 24%) 25deg,
-    transparent 31deg 360deg
-  );
-  filter: blur(13px);
-  animation: landing-light 9s ease-in-out infinite alternate;
-  content: "";
-}
-
-/* Titolo che emerge e parola in corsivo con un riflesso che scorre. */
-.title {
-  animation: landing-rise 900ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
-}
-
-.titleAccent {
-  background: linear-gradient(
-    100deg,
-    #dedede 0%,
-    #dedede 38%,
-    #ffffff 50%,
-    #dedede 62%,
-    #dedede 100%
-  );
-  background-size: 260% 100%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-  animation: landing-shimmer 5.5s ease-in-out infinite;
-}
-
-.lead {
-  animation: landing-rise 900ms 120ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
-}
-
-.actions {
-  animation: landing-rise 900ms 220ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
-}
-
 /* Link Musica / Radio / Podcast: linea che si riempie e freccia che scatta. */
 .listeningLinks a {
   position: relative;
@@ -725,53 +663,6 @@
   }
 }
 
-@keyframes landing-art-in {
-  from {
-    opacity: 0;
-    transform: translateY(16px) scale(0.98);
-    filter: saturate(0.4) blur(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
-}
-
-@keyframes landing-rise {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-    filter: blur(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
-}
-
-@keyframes landing-shimmer {
-  0%,
-  100% {
-    background-position: 100% 0;
-  }
-  50% {
-    background-position: 0% 0;
-  }
-}
-
-@keyframes landing-light {
-  from {
-    transform: translateX(-3%) rotate(-7deg);
-    opacity: 0.55;
-  }
-  to {
-    transform: translateX(4%) rotate(5deg);
-    opacity: 1;
-  }
-}
-
 @keyframes landing-plan-spin {
   to {
     --plan-angle: 360deg;
@@ -790,12 +681,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .heroArt,
-  .heroArt::before,
-  .title,
-  .titleAccent,
-  .lead,
-  .actions,
   .planFeatured,
   .plansHead,
   .planCard {
@@ -805,16 +690,6 @@
   .planCard:hover {
     transform: none;
   }
-}
-
-/* Contenitore 3D del vinile (TiltCard): occupa il posto del vinile nella griglia dell'hero. L'entrata
-   (landing-art-in) resta sul vinile, l'inclinazione sul contenitore: le due trasformazioni non si
-   pestano i piedi. */
-.heroArtTilt {
-  display: grid;
-  align-self: stretch;
-  min-width: 0;
-  border-radius: 12px;
 }
 
 .page [data-landing-particles] {
