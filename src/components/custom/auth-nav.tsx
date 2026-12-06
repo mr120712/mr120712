@@ -69,7 +69,7 @@ export function AuthNav({ className }: { className?: string }) {
         asChild
         variant="ghost"
         size="icon"
-        className="relative"
+        className="relative size-11 md:size-9"
         aria-label={premium ? 'Profilo, account Premium' : 'Profilo'}
         title={premium ? 'Profilo · Premium' : undefined}
       >
@@ -78,8 +78,9 @@ export function AuthNav({ className }: { className?: string }) {
           {premium ? <PremiumStarDot /> : null}
         </Link>
       </Button>
+      {/* Sul telefono «Esci» è in fondo al menu (site-nav.tsx): qui solo da md in su. */}
       <Button
-        className="authSignOut"
+        className="authSignOut hidden md:inline-flex"
         variant="outline"
         size="sm"
         type="button"

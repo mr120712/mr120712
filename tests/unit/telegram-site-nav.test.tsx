@@ -7,7 +7,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const route = vi.hoisted(() => ({ pathname: '/' }));
 
 vi.mock('next/navigation', () => ({ usePathname: () => route.pathname }));
-vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: null }) }));
+const authState = vi.hoisted(() => ({ session: null as { user: { id: string } } | null }));
+vi.mock('@/lib/auth-client', () => ({ useSession: () => ({ data: authState.session }) }));
+vi.mock('@/lib/music/player-session', () => ({
+  SIGN_OUT_FAILED_MESSAGE: 'x',
+  signOutAndStopMusic: vi.fn(async () => true),
+}));
 vi.mock('@/components/custom/auth-nav', () => ({ AuthNav: () => null }));
 vi.mock('@/components/custom/snowfall', () => ({ SnowToggle: () => null }));
 vi.mock('@/lib/nav', () => ({
@@ -138,5 +143,37 @@ describe('mobile menu without tab-bar duplicates', () => {
   it('keeps them where the tab bar is hidden', async () => {
     const labels = await drawerLabels('/stato');
     expect(labels).toContain('Radio');
+  });
+});
+
+describe('mobile menu: «Esci» in fondo, non nell’header', () => {
+  async function drawer(signedIn: boolean) {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    authState.session = signedIn ? { user: { id: 'u1' } } : null;
+    route.pathname = '/generi';
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => root.render(<AppTopBar />));
+      const trigger = [...container.querySelectorAll('button')].find((button) =>
+        button.textContent?.includes('Apri il menu'),
+      );
+      await act(async () => trigger?.click());
+      const nav = document.querySelector('nav[aria-label="Navigazione mobile"]');
+      return [...(nav?.querySelectorAll('a, button') ?? [])].map((el) => el.textContent?.trim());
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+      authState.session = null;
+    }
+  }
+
+  it('con l’accesso: «Esci» è l’ultima voce del menu', async () => {
+    expect((await drawer(true)).at(-1)).toBe('Esci');
+  });
+
+  it('senza accesso: niente «Esci»', async () => {
+    expect(await drawer(false)).not.toContain('Esci');
   });
 });
