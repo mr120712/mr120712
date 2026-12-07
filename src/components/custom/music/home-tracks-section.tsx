@@ -52,6 +52,7 @@ import { featuredDownloadTarget } from '@/components/custom/music/offline-downlo
 import { SingleOfflineDownloadButton } from '@/components/custom/music/offline-download-button';
 import { PlaylistMosaic } from '@/components/custom/music/playlist-mosaic';
 import { apiFetch } from '@/lib/api-client';
+import { RECONNECTED_EVENT, reportRequestFailure } from '@/lib/connection/connection';
 import {
   HOME_TRACKS_DEFAULT_SECTION,
   type HomeFeaturedGenre,
@@ -199,7 +200,8 @@ export function HomeTracksSection() {
         asked ? (vouchedAt ?? 0) : 0,
       );
       setState('ready');
-    } catch {
+    } catch (error) {
+      reportRequestFailure(error);
       if (!mountedRef.current) return;
       setState((current) => (current === 'loading' ? 'error' : current));
     } finally {
@@ -222,7 +224,8 @@ export function HomeTracksSection() {
           schema: HomeTracksVersionSchema,
           signal: deadline.signal,
         });
-      } catch {
+      } catch (error) {
+        reportRequestFailure(error);
         latest = null;
       } finally {
         deadline.done();
@@ -265,12 +268,16 @@ export function HomeTracksSection() {
     const onVisible = () => {
       if (document.visibilityState === 'visible') refresh();
     };
+    // Connessione col server tornata (connection-status.tsx): subito, senza attendere il throttle.
+    const onReconnected = () => void check();
     window.addEventListener('focus', refresh);
+    window.addEventListener(RECONNECTED_EVENT, onReconnected);
     document.addEventListener('visibilitychange', onVisible);
     const interval = setInterval(refresh, VERSION_POLL_MS);
     return () => {
       mountedRef.current = false;
       window.removeEventListener('focus', refresh);
+      window.removeEventListener(RECONNECTED_EVENT, onReconnected);
       document.removeEventListener('visibilitychange', onVisible);
       clearInterval(interval);
     };
@@ -298,9 +305,12 @@ export function HomeTracksSection() {
     };
     void load();
     const timer = window.setInterval(() => void load(), CHART_REFRESH_MS);
+    const onReconnected = () => void load();
+    window.addEventListener(RECONNECTED_EVENT, onReconnected);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      window.removeEventListener(RECONNECTED_EVENT, onReconnected);
     };
   }, []);
 

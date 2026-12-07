@@ -1,0 +1,100 @@
+/* @polsia:user-owned — stili dell'indicatore di connessione (connection-status.tsx). */
+
+.host {
+  position: fixed;
+  inset: calc(env(safe-area-inset-top) + 12px) 0 auto;
+  z-index: 70;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(100%, 520px);
+  padding: 8px 10px 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--background) 88%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 22%);
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  pointer-events: auto;
+  animation: connection-in 0.28s ease-out both;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e5a23a;
+}
+
+.pill[data-state="offline"] .dot {
+  background: #9ca3af;
+}
+
+.pill[data-state="back"] .dot {
+  background: #7ccf5a;
+}
+
+.pill[data-state="unreachable"] .dot {
+  animation: connection-pulse 1.2s ease-in-out infinite;
+}
+
+.text {
+  min-width: 0;
+}
+
+.retry {
+  flex: none;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.retry:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.retry:focus-visible {
+  outline: 2px solid var(--ring, var(--primary));
+  outline-offset: 2px;
+}
+
+@keyframes connection-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes connection-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill,
+  .pill[data-state="unreachable"] .dot {
+    animation: none;
+  }
+}
