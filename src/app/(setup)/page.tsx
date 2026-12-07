@@ -24,6 +24,8 @@ import { InstallAppBanner } from '@/components/custom/install-app-banner';
 import { AiNeuralField } from '@/components/custom/landing/ai-neural-field';
 import { AiTypewriter } from '@/components/custom/landing/ai-typewriter';
 import { ExploreMegaMenu } from '@/components/custom/landing/explore-mega-menu';
+import { TiltNav } from '@/components/custom/landing/tilt-nav';
+import { HeroVinyl3d } from '@/components/custom/landing/vinyl-3d-host';
 import { AiSearchShortcut } from '@/components/custom/music/ai-search-shortcut';
 import { AudioComFeaturedSections } from '@/components/custom/music/audiocom-featured-sections';
 import { AudiusSection } from '@/components/custom/music/audius-section';
@@ -148,9 +150,11 @@ export default function HomePage() {
       <AppTopBar />
       <main className={styles.home}>
         <section className={styles.hero} aria-labelledby="home-title">
-          {/* Effetti solo decorativi: rete «neurale» animata, onde sonore attorno al vinile e
-              forma d'onda in basso. Nascosti ai lettori di schermo, fermi con «riduci movimento». */}
+          {/* Effetti solo decorativi: vinile 3D in WebGL (al posto della foto quando il dispositivo
+              lo regge), rete «neurale» animata, onde sonore e forma d'onda in basso. Nascosti ai
+              lettori di schermo, fermi con «riduci movimento» (resta la foto). */}
           <div className={styles.heroFx} aria-hidden="true">
+            <HeroVinyl3d className={styles.vinyl3d} />
             <AiNeuralField className={styles.neural} />
             <div className={styles.halo}>
               <span />
@@ -198,7 +202,7 @@ export default function HomePage() {
             <h2 id="explore-title">Esplora Solco</h2>
             <ArrowDownRight aria-hidden="true" />
           </div>
-          <nav className={styles.listeningRoutes} aria-label="Scegli cosa ascoltare">
+          <TiltNav className={styles.listeningRoutes} label="Scegli cosa ascoltare">
             {listeningRoutes.map(({ href, title, description, icon: Icon }) => (
               <Link key={href} href={href}>
                 <span className={styles.routeIcon}>
@@ -211,7 +215,7 @@ export default function HomePage() {
                 <ArrowUpRight className={styles.routeArrow} aria-hidden="true" />
               </Link>
             ))}
-          </nav>
+          </TiltNav>
           {/* Until the URL is read the chips show "Tutto" and do nothing. */}
           <Suspense fallback={<MoodChipGroup selectedId={null} />}>
             <MoodChips />
