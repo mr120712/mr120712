@@ -745,3 +745,87 @@
     text-shadow: 0 2px 18px rgb(16 12 10 / 85%);
   }
 }
+
+/* -------------------------------------------------------------------------------------------
+ * Vinile 3D (WebGL) nell'hero. Compare in dissolvenza dopo il primo fotogramma; da quel momento
+ * la foto del vinile e gli anelli CSS lasciano il posto alla scena. Senza WebGL o con «riduci
+ * movimento» il contenitore resta vuoto e si vede la foto come prima.
+ * ------------------------------------------------------------------------------------------- */
+.vinyl3d {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 900ms ease;
+  mask-image: linear-gradient(90deg, transparent 18%, #000 52%);
+}
+
+.vinyl3d[data-vinyl3d="ready"] {
+  opacity: 1;
+}
+
+.vinyl3d canvas {
+  display: block;
+}
+
+.hero:has([data-vinyl3d="ready"])::before {
+  background:
+    radial-gradient(60% 80% at 78% 50%, rgb(255 120 50 / 16%), transparent 70%),
+    linear-gradient(90deg, rgb(16 12 10 / 96%), rgb(25 19 16 / 90%));
+}
+
+.hero:has([data-vinyl3d="ready"]) .halo {
+  opacity: 0;
+}
+
+.halo {
+  transition: opacity 900ms ease;
+}
+
+@media (max-width: 480px) {
+  .vinyl3d {
+    mask-image: linear-gradient(180deg, #000 30%, transparent 72%);
+  }
+
+  .hero:has([data-vinyl3d="ready"])::before {
+    background:
+      radial-gradient(90% 55% at 70% 22%, rgb(255 120 50 / 18%), transparent 70%), #120d0b;
+  }
+}
+
+/* Schede «Esplora Solco» in 3D: ruotano verso il mouse (variabili da TiltNav) con una luce che
+ * segue il puntatore. `rotate` si somma alla comparsa allo scorrimento invece di sostituirla. */
+.listeningRoutes {
+  perspective: 900px;
+}
+
+.listeningRoutes a {
+  rotate: var(--tilt-ax, 0) var(--tilt-ay, 1) 0 var(--tilt-angle, 0deg);
+  transform-style: preserve-3d;
+  transition:
+    border-color 220ms ease,
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    rotate 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.listeningRoutes a::after {
+  background: radial-gradient(
+    140px circle at var(--tilt-mx, 0%) var(--tilt-my, 0%),
+    rgb(255 168 113 / 20%),
+    transparent 70%
+  );
+}
+
+.listeningRoutes a .routeIcon {
+  transform: translateZ(18px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vinyl3d {
+    display: none;
+  }
+
+  .listeningRoutes a {
+    rotate: none;
+  }
+}

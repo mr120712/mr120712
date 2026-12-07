@@ -1145,3 +1145,38 @@
     transition: none;
   }
 }
+
+/* ---------- Vinile 3D (WebGL) ----------
+ * Livello sopra il disco in CSS e sotto le schede dei capitoli. Compare in dissolvenza dopo il
+ * primo fotogramma; da quel momento il disco in CSS e la sua ombra si spengono. Senza WebGL o con
+ * «riduci movimento» il livello resta vuoto e si vede il disco in CSS come prima. */
+.webglLayer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
+.webglLayer[data-vinyl3d="ready"] {
+  opacity: 1;
+}
+
+.webglLayer canvas {
+  display: block;
+}
+
+.record,
+.recordShadow {
+  transition: opacity 900ms ease;
+}
+
+.visualViewport:has(.webglLayer[data-vinyl3d="ready"]) .record,
+.visualViewport:has(.webglLayer[data-vinyl3d="ready"]) .recordShadow {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .webglLayer {
+    display: none;
+  }
+}

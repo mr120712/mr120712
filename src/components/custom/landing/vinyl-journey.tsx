@@ -34,6 +34,8 @@ import {
   type VinylChapterIndex,
 } from '@/lib/business/vinyl-journey';
 import type { LandingJourneyMessages } from '@/lib/i18n/landing';
+import { Vinyl3dHost } from './vinyl-3d-host';
+import { createVinylSceneInput, type VinylSceneInput } from './vinyl-3d-scene';
 import styles from './vinyl-journey.module.css';
 
 type InputMode = 'mouse' | 'scroll' | 'reduced';
@@ -98,6 +100,10 @@ export function VinylJourney({ titleLine1, titleLine2, ctaLogin, journey }: Viny
   const runwayRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const vinylAnchorRef = useRef<HTMLDivElement>(null);
+  // Ingresso della scena WebGL (vinile 3D): stesso progresso, luce e prospettiva del disco in CSS.
+  const sceneInput = useRef<VinylSceneInput>(createVinylSceneInput());
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([null, null, null, null]);
 
   const [inputMode, setInputMode] = useState<InputMode>('mouse');
@@ -199,6 +205,14 @@ export function VinylJourney({ titleLine1, titleLine2, ctaLogin, journey }: Viny
       style.setProperty('--vj-fore-y', `${state.parallax.foreY.toFixed(2)}px`);
       style.setProperty('--vj-reflection-opacity', state.parallax.reflectionOpacity.toFixed(3));
 
+      const scene = sceneInput.current;
+      scene.progress = state.progress;
+      scene.tiltXDeg = state.parallax.tiltXDeg;
+      scene.tiltYDeg = state.parallax.tiltYDeg;
+      scene.lightDeg = state.lightAngleDeg;
+      scene.lightIntensity = state.lightIntensity;
+      scene.impulse = state.brandImpulse;
+
       runway.dataset.progress = state.progress.toFixed(3);
       runway.dataset.scale = state.scale.toFixed(3);
       runway.dataset.chapter = String(state.chapter);
@@ -292,7 +306,23 @@ export function VinylJourney({ titleLine1, titleLine2, ctaLogin, journey }: Viny
     const compactQuery =
       typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 1024px)') : null;
 
+    // Centro e raggio del disco in CSS (senza zoom), in px dal riquadro: lì si posa quello 3D.
+    const measureAnchor = () => {
+      const anchor = vinylAnchorRef.current;
+      const viewport = viewportRef.current;
+      if (!anchor || !viewport) return;
+      const box = viewport.getBoundingClientRect();
+      const rect = anchor.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      sceneInput.current.anchor = {
+        cx: rect.left - box.left + rect.width / 2,
+        cy: rect.top - box.top + rect.height / 2,
+        r: anchor.offsetWidth / 2,
+      };
+    };
+
     const resizeCanvas = () => {
+      measureAnchor();
       const canvas = canvasRef.current;
       const context = safeCanvasContext(canvas);
       if (!canvas || !context) return;
@@ -633,14 +663,14 @@ export function VinylJourney({ titleLine1, titleLine2, ctaLogin, journey }: Viny
         onPointerLeave={handlePointerLeave}
       >
         {/* LIVELLO VISIVO TRASFORMATO (3 piani di profondità, separato dal testo) */}
-        <div className={styles.visualViewport} aria-hidden="true">
+        <div ref={viewportRef} className={styles.visualViewport} aria-hidden="true">
           {/* Piano 1: Fondo scuro dietro */}
           <div className={styles.backPlane} data-plane="back">
             <div className={styles.backEchoRing} />
           </div>
 
           {/* Piano 2: Vinile al centro (zoom esatto 1× → 2× ancorato al centro) */}
-          <div className={styles.vinylAnchor} data-plane="vinyl">
+          <div ref={vinylAnchorRef} className={styles.vinylAnchor} data-plane="vinyl">
             <div className={styles.perspectiveRig}>
               <div className={styles.zoomCore} data-vinyl-zoom="">
                 <div className={styles.recordShadow} />
@@ -659,6 +689,10 @@ export function VinylJourney({ titleLine1, titleLine2, ctaLogin, journey }: Viny
               </div>
             </div>
           </div>
+
+          {/* Vinile 3D in WebGL: quando è pronto prende il posto del disco in CSS (stessa posizione,
+              stesso zoom). Senza WebGL o con «riduci movimento» resta quello in CSS. */}
+          <Vinyl3dHost className={styles.webglLayer} variant="journey" input={sceneInput} />
 
           {/* Livelli reali di Solco che prendono forma dall'interno dei solchi (Cap. 2, 3, 4) */}
           <div className={styles.depthStageOverlay}>
