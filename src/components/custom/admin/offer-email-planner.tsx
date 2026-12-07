@@ -676,7 +676,7 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid content-start gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       {children}
       {error ? (
@@ -735,7 +735,7 @@ function CampaignRow({
         {AUDIENCE_TEXT[item.audience].label} · {when}
       </p>
       {stats.total > 0 && (
-        <div className="grid gap-1.5">
+        <div className="grid content-start gap-1.5">
           <Progress
             value={(done / stats.total) * 100}
             aria-label={`${stats.sent} inviate su ${stats.total}`}
