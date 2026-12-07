@@ -1,0 +1,39 @@
+# @polsia:user-owned — giro orario del planner delle e-mail di offerta (/admin/email-offerte).
+# Ogni ora, al minuto 7, chiama /api/cron/offer-emails con "Authorization: Bearer <CRON_SECRET>":
+# le offerte arrivate all'orario partono e quelle in invio proseguono a scaglioni, entro il limite
+# giornaliero (OFFER_EMAIL_DAILY_LIMIT su Vercel, 100 se non impostato). Se non c'è nulla da
+# inviare il sito risponde subito. Usa lo stesso secret CRON_SECRET degli altri cron e la variabile
+# facoltativa SITE_URL. GitHub esegue i cron solo sul branch predefinito, con qualche minuto di
+# ritardo nei momenti di carico.
+name: Cron e-mail di offerta (ogni ora)
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: cron-email-offerte
+  cancel-in-progress: false
+
+jobs:
+  offerte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Invio delle offerte (/api/cron/offer-emails)
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://www.solcomusic.online' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::warning::Manca il secret CRON_SECRET (stesso valore di Vercel): offerte non inviate."
+            exit 0
+          fi
+          # La risposta non si stampa: solo lo stato HTTP.
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 320 \
+            -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/offer-emails" || echo 000)
+          echo "Offerte: HTTP $code"
+          [ "$code" = 200 ]

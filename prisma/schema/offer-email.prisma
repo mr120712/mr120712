@@ -1,0 +1,51 @@
+// @polsia:app-owned — planner delle e-mail di offerta agli utenti registrati (/admin/email-offerte).
+// Tre tabelle nuove e indipendenti: nessuna colonna toccata altrove, `prisma db push` le aggiunge
+// senza migrazioni distruttive.
+//
+//  - OfferEmailCampaign: una campagna (testo, destinatari, data di invio, stato).
+//  - OfferEmailDelivery: una riga per destinatario di una campagna. La chiave (campagna, utente)
+//    garantisce che ogni utente riceva una campagna AL MASSIMO una volta, anche con più giri del
+//    cron in parallelo; lo stato passa pending → sending → sent | failed | skipped.
+//  - MarketingEmailOptOut: chi si è disiscritto dalle offerte. Le e-mail di servizio (verifica,
+//    password, benvenuto) non lo guardano: sono transazionali.
+
+model OfferEmailCampaign {
+  id          String    @id @default(cuid())
+  /// Nome interno, visibile solo all'amministratore.
+  title       String
+  subject     String
+  heading     String
+  /// Paragrafi separati da una riga vuota.
+  body        String
+  ctaLabel    String?
+  ctaUrl      String?
+  /// all | free | premium
+  audience    String    @default("all")
+  /// draft | scheduled | sending | sent | cancelled
+  status      String    @default("draft")
+  scheduledAt DateTime?
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, scheduledAt])
+}
+
+model OfferEmailDelivery {
+  campaignId  String
+  userId      String
+  /// pending | sending | sent | failed | skipped
+  status      String    @default("pending")
+  attemptedAt DateTime?
+  sentAt      DateTime?
+
+  @@id([campaignId, userId])
+  @@index([campaignId, status])
+  @@index([sentAt])
+}
+
+model MarketingEmailOptOut {
+  userId    String   @id
+  createdAt DateTime @default(now())
+}

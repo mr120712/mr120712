@@ -307,3 +307,15 @@ export async function getSignupStats(
 
   return buildSignupStats(now, keys, totals[0], daily, premium);
 }
+
+/**
+ * Gli utenti con Premium attivo adesso (unione di tutte le fonti, solo dati salvati): li usa il
+ * planner delle e-mail di offerta per scegliere i destinatari Free o Premium.
+ */
+export async function activePremiumUserIds(
+  now: Date = new Date(),
+  db: SignupsDb = prisma,
+): Promise<Set<string>> {
+  const sets = await premiumSourceUserIds(db, now);
+  return new Set(Object.values(sets).flatMap((set) => [...set]));
+}

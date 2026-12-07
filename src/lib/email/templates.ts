@@ -98,3 +98,40 @@ export function notificationEmail(input: {
   const { html, text } = renderEmail({ heading: input.title, body: input.lines, cta: input.cta });
   return { subject: input.subject, html, text };
 }
+
+/** Paragrafi del testo di un'offerta: separati da una o più righe vuote, spazi compattati. */
+export function offerParagraphs(body: string): string[] {
+  return body
+    .replace(/\r\n?/g, '\n')
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.replace(/\s*\n\s*/g, ' ').trim())
+    .filter(Boolean);
+}
+
+/**
+ * E-mail di offerta (planner /admin/email-offerte) a un utente registrato. Come la welcome, NON
+ * contiene il nome scelto dall'utente. In fondo c'è SEMPRE il link per non ricevere più offerte:
+ * senza `unsubscribeUrl` l'e-mail non si costruisce (il server non invia offerte senza link).
+ * Si usa anche nel browser per l'anteprima del pannello (nessuna dipendenza server).
+ */
+export function offerEmail(input: {
+  subject: string;
+  heading: string;
+  body: string;
+  cta?: { label: string; url: string } | null;
+  unsubscribeUrl: string;
+}): EmailContent {
+  const { html, text } = renderEmail({
+    heading: input.heading,
+    body: offerParagraphs(input.body),
+    ...(input.cta ? { cta: input.cta } : {}),
+  });
+  const notice =
+    'Ricevi questa e-mail perché hai un account su Solco. Non vuoi più ricevere offerte?';
+  const unsubscribeHtml = `<div style="max-width:560px;margin:0 auto;padding:0 24px 24px;font-family:Arial,Helvetica,sans-serif;color:#999999;font-size:12px;line-height:1.5;border-top:1px solid #e5e5e5;padding-top:16px;">${escapeHtml(notice)} <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:#666666;text-decoration:underline;">Disiscriviti con un clic</a>.</div>`;
+  return {
+    subject: input.subject,
+    html: `${html}${unsubscribeHtml}`,
+    text: `${text}\n\n${notice}\nDisiscriviti: ${input.unsubscribeUrl}`,
+  };
+}
