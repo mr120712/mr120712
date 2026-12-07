@@ -144,6 +144,66 @@ final class APIClient {
         return try decode(CollectionMutationResponse.self, from: await sendAsync(request))
     }
 
+    // MARK: - Richieste generiche (GET pubbliche, scritture con Origin e cookie di sessione)
+
+    /// Scrittura JSON verso il sito: Origin del sito (controllo sameOrigin delle route) e cookie.
+    func send<Value: Decodable>(
+        _ type: Value.Type,
+        method: String,
+        path: String,
+        json: [String: Any]? = nil
+    ) async throws -> Value {
+        let data = try await sendRaw(method: method, path: path, json: json)
+        return try decode(type, from: data)
+    }
+
+    @discardableResult
+    func sendRaw(method: String, path: String, json: [String: Any]? = nil) async throws -> Data {
+        var request = try makeRequest(path: path)
+        request.httpMethod = method
+        request.setValue(originHeader, forHTTPHeaderField: "Origin")
+        if let json {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: json)
+        }
+        return try await sendAsync(request)
+    }
+
+    /// Come `send`, ma restituisce anche lo stato HTTP e il corpo degli errori (402 del limite Free,
+    /// motivi di rifiuto dell'acquisto) invece di trasformarli in un errore generico.
+    func sendReadingErrors(method: String, path: String, json: [String: Any]? = nil) async throws -> (Int, Data) {
+        var request = try makeRequest(path: path)
+        request.httpMethod = method
+        if method != "GET" { request.setValue(originHeader, forHTTPHeaderField: "Origin") }
+        if let json {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: json)
+        }
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw SolcoAPIError.unavailable }
+        return (http.statusCode, data)
+    }
+
+    /// Download di un file audio (POST senza corpo): stato, byte e intestazioni.
+    func download(path: String) async throws -> (Int, Data, [String: String]) {
+        var request = try makeRequest(path: path)
+        request.httpMethod = "POST"
+        request.setValue(originHeader, forHTTPHeaderField: "Origin")
+        request.setValue("*/*", forHTTPHeaderField: "Accept")
+        request.timeoutInterval = 120
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw SolcoAPIError.unavailable }
+        var headers: [String: String] = [:]
+        for (key, value) in http.allHeaderFields {
+            if let key = key as? String, let value = value as? String { headers[key.lowercased()] = value }
+        }
+        return (http.statusCode, data, headers)
+    }
+
+    func decodeBody<Value: Decodable>(_ type: Value.Type, from data: Data) throws -> Value {
+        try decode(type, from: data)
+    }
+
     func currentSession() async throws -> SignedInUser? {
         var request = try makeRequest(path: "/api/auth/get-session")
         request.httpMethod = "GET"
@@ -180,6 +240,18 @@ final class APIClient {
         let request = try makeRequest(path: path)
         guard let url = request.url else { throw SolcoAPIError.invalidAddress }
         return url
+    }
+
+    /// "/api/…" del sito → URL assoluto; un URL https resta com'è; altro → nil.
+    func resolvedURLString(_ value: String?) -> String? {
+        guard let value, !value.isEmpty else { return nil }
+        if value.hasPrefix("/") { return (try? absoluteURL(path: value))?.absoluteString }
+        guard let url = URL(string: value), url.scheme?.lowercased() == "https" else { return nil }
+        return url.absoluteString
+    }
+
+    func resolvedURL(_ value: String?) -> URL? {
+        resolvedURLString(value).flatMap(URL.init(string:))
     }
 
     func cookieHeader(for url: URL) -> String {

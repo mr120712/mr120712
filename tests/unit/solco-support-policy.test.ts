@@ -92,7 +92,7 @@ describe('perimetro dell’assistenza Solco', () => {
     // Diary entries and plays are two different 40-limits: only plays are "ascolti".
     expect(messages[0]?.content).toContain('40 registrazioni nel diario al mese');
     expect(messages[0]?.content).toContain(
-      'fino a 40 ascolti al mese di brani Audius, brani di audio.com e podcast',
+      'fino a 10 ascolti al mese di brani Audius, brani di audio.com e podcast',
     );
     // Current plans, as sold on /piani (same prices as solco-pro-pricing.ts).
     expect(messages[0]?.content).toContain(

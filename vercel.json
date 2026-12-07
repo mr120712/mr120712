@@ -5,7 +5,7 @@
       "root": ".",
       "framework": "nextjs",
       "ignoreCommand": "bash scripts/vercel-ignore-build.sh",
-      "buildCommand": "export DATABASE_URL=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\"; if [ \"$VERCEL_ENV\" = \"production\" ]; then npx --no-install prisma db push --skip-generate || npx --no-install prisma db push --skip-generate; fi; NODE_OPTIONS=--max-old-space-size=7168 npm run build"
+      "buildCommand": "export DATABASE_URL=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\"; NODE_OPTIONS=--max-old-space-size=7168 npm run build"
     }
   },
   "headers": [
@@ -39,28 +39,6 @@
           "value": "1"
         }
       ]
-    }
-  ],
-  "crons": [
-    {
-      "path": "/api/cron/cleanup",
-      "schedule": "17 3 * * *"
-    },
-    {
-      "path": "/api/cron/health",
-      "schedule": "41 5 * * *"
-    },
-    {
-      "path": "/api/cron/skynet",
-      "schedule": "11 6 * * *"
-    },
-    {
-      "path": "/api/cron/telegram-webhook",
-      "schedule": "37 4 * * *"
-    },
-    {
-      "path": "/api/cron/ytdlp-keepwarm",
-      "schedule": "29 7 * * *"
     }
   ],
   "rewrites": [

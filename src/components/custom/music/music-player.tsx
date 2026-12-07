@@ -9,7 +9,6 @@ import {
   ListMusic,
   LoaderCircle,
   MicVocal,
-  Music2,
   Pause,
   Play,
   Radio,
@@ -35,10 +34,15 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { GeneratedCover } from '@/components/custom/music/fallback-art';
 import { ShareMenu } from '@/components/custom/share-menu';
 import { apiFetch } from '@/lib/api-client';
 import { useSession } from '@/lib/auth-client';
-import { FEATURED_FREE_MONTHLY_PLAYS, permitRecordsPlay } from '@/lib/business/play-quota';
+import {
+  FEATURED_FREE_MONTHLY_PLAYS,
+  FREE_MONTHLY_PLAYS,
+  permitRecordsPlay,
+} from '@/lib/business/play-quota';
 import {
   audiusTrackIdFromQualifiedId,
   songShareImagePath,
@@ -89,12 +93,6 @@ import {
 import { parseVideoTitle, videoTitleSong } from '@/lib/music/background-match';
 import { setDataSaver, useDataSaver } from '@/lib/music/data-saver';
 import { isFeaturedPlayId } from '@/lib/music/featured-track-id';
-import {
-  createListeningClock,
-  observeListening,
-  restartListeningSample,
-  restoreListening,
-} from '@/lib/music/listening-time';
 import {
   type ActionPlan,
   applyPositionState,
@@ -186,7 +184,7 @@ export type MusicPlaybackMode =
   // streamed directly from its CDN URL (track.streamUrl). See public-uploads.server.ts.
   // Anche i brani in evidenza della Home (qualifiedId upload:<pathname dello store>, vedi
   // featured-track-id.ts): stream dal proxy /api/music/home-tracks/stream, che richiede l'account e
-  // conta gli avvii nel limite Free dei brani in evidenza (30 al mese); il player chiede prima il
+  // conta gli avvii nel limite Free dei brani in evidenza (5 al mese); il player chiede prima il
   // permesso di /api/music/plays (solo verifica), come per Audius.
   // Anche i brani di audio.com (qualifiedId audiocom:<id>, solo licenze CC ammesse, mai cover):
   // stesso stream https diretto, ma con il permesso di /api/music/plays prima dell'audio (accesso
@@ -304,7 +302,7 @@ type MusicPlayerValue = {
   /** Velocità "slowed / sped up" (0.5–2×); 1 = normale. Cambia tono sugli stream HTML5. */
   playbackSpeed: number;
   expanded: boolean;
-  /** true: Premium, ascolti illimitati; false: Free, 40 ascolti completi al mese; null: verifica in corso. */
+  /** true: Premium, ascolti illimitati; false: Free, 10 ascolti completi al mese; null: verifica in corso. */
   premium: boolean | null;
   previewEnded: boolean;
   /** Motivo del blocco dell'ultimo avvio (account free / ospite), null se nessuno. */
@@ -722,7 +720,7 @@ type PlayPermit = {
   unconfirmed?: true;
 };
 
-/** Chiede al server il permesso di avviare un brano (limite di 40 ascolti al mese per i free). */
+/** Chiede al server il permesso di avviare un brano (limite di 10 ascolti al mese per i free). */
 /** Finds the YouTube video of an imported song; a ready-to-play track or a message. */
 async function resolveSongTrack(
   track: MusicPlayerTrack,
@@ -894,7 +892,9 @@ function Artwork({
   /** The cover to show (a local file's comes from the player's own object URL). */
   url?: string | null;
 }) {
-  // A cover that does not load (e.g. a featured file without embedded artwork) shows the icon.
+  // Una copertina che non carica (es. un brano in evidenza senza artwork incorporato): la radio tiene
+  // il suo glifo, un brano musicale mostra la copertina GENERATA (gradiente + iniziali), come il resto
+  // dell'app (FallbackArt), invece dell'icona nuda.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   if (url && failedUrl !== url) {
     return (
@@ -908,11 +908,8 @@ function Artwork({
       />
     );
   }
-  return track.playbackMode === 'radio' ? (
-    <Radio aria-hidden="true" />
-  ) : (
-    <Music2 aria-hidden="true" />
-  );
+  if (track.playbackMode === 'radio') return <Radio aria-hidden="true" />;
+  return <GeneratedCover label={track.title || track.artistName || ''} size={size} />;
 }
 
 /** Barra sottile del mini player: si ridisegna da sola a ogni avanzamento (vedi ElapsedStore). */
@@ -1104,11 +1101,11 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const fullCollapseRef = useRef<HTMLButtonElement>(null);
   const [ytRequest, setYtRequest] = useState(0);
   const [premium, setPremium] = useState<boolean | null>(null);
-  const [signedIn, setSignedIn] = useState(false);
+  const [, setSignedIn] = useState(false);
   const [playBlock, setPlayBlock] = useState<PlayBlock | null>(null);
   const [playsUsed, setPlaysUsed] = useState<number | null>(null);
   const [playsLimit, setPlaysLimit] = useState<number | null>(null);
-  // Conteggio a parte dei brani in evidenza della Home (30 avvii al mese con Free).
+  // Conteggio a parte dei brani in evidenza della Home (5 avvii al mese con Free).
   const [featuredPlaysUsed, setFeaturedPlaysUsed] = useState<number | null>(null);
   const [featuredPlaysLimit, setFeaturedPlaysLimit] = useState<number | null>(null);
   const [previewEnded, setPreviewEnded] = useState(false);
@@ -1142,7 +1139,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   // resta 'paused' finché play() non parte, ma un errore in quell'attesa non è «in pausa» (vedi
   // handleError). Vale per la richiesta di avvio in cui è stata fatta; una pausa la annulla.
   const resumeRequestRef = useRef<number | null>(null);
-  const listeningRef = useRef(createListeningClock());
   const nowPlayingRef = useRef<string | null>(null);
   const [buffering, setBuffering] = useState(false);
   // The listener's own files ("La tua musica"): object URLs of the audio stored in IndexedDB, by
@@ -1241,7 +1237,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   /**
    * Aggiorna il conteggio del brano a cui si riferisce il permesso: quello dei brani in evidenza
-   * (30 al mese) o quello del catalogo (40: Audius, podcast, audio.com; le fonti esenti ricevono
+   * (5 al mese) o quello del catalogo (10: Audius, podcast, audio.com; le fonti esenti ricevono
    * comunque i numeri del catalogo). I due conteggi restano separati anche nell'istantanea usata
    * per prevedere il brano successivo (predictPlayBlock).
    */
@@ -1434,7 +1430,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       setDurationSeconds(isLiveTrack(track) ? 0 : (track.durationSeconds ?? 0));
       mediaRetryRef.current = 0;
       retryPositionRef.current = 0;
-      restartListeningSample(listeningRef.current);
       audio.pause();
       audio.preload = 'none';
       if (isLocalTrack(track)) {
@@ -1490,7 +1485,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         // il limite non ne sentono nemmeno un istante. Come per Audius, il load() di releaseAudio
         // dentro il tocco ha già sbloccato l'elemento su iOS: play() dopo l'attesa funziona.
         // Anche i brani in evidenza aspettano il permesso (solo verifica: la loro route di stream
-        // rifiuterebbe comunque oltre i 30 avvii Free del mese), così il blocco si mostra subito,
+        // rifiuterebbe comunque oltre i 5 avvii Free del mese), così il blocco si mostra subito,
         // senza una richiesta di stream destinata al 402.
         if (
           !isOpenStream(track) ||
@@ -2005,26 +2000,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     dismiss: dismissReturnNotice,
   } = useReturnNotice(currentVideoId);
 
-  /** Rewards: one minute per POST, measured on the media clock (see listening-time.ts). */
-  const sendListening = (seconds: number) => {
-    const clock = listeningRef.current;
-    // The listener's own files never earn rewards (the body names no item: only this check).
-    const playing = currentTrackRef.current;
-    if (playing && isDeviceOnly(playing)) return;
-    try {
-      fetch('/api/rewards', {
-        method: 'POST',
-        credentials: 'same-origin',
-        // Completes even if the page is frozen or closed right after (locked phone, app switch).
-        keepalive: true,
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'listen', seconds }),
-      }).catch(() => restoreListening(clock, seconds));
-    } catch {
-      restoreListening(clock, seconds);
-    }
-  };
-
   const forgetLocalTracks = useCallback(
     (ids: readonly string[] | 'all') => {
       const forgets = (qualifiedId: string) => {
@@ -2280,15 +2255,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       recordedRef.current = currentTrack.qualifiedId;
       recordPlay(currentTrack);
     }
-    // Listening time for rewards (invites and "ascolta e guadagna"), from the seconds actually
-    // played. YouTube videos never earn rewards: YouTube's policies forbid rewarding viewing.
-    if (signedIn && currentTrack && !local && !isYouTubeTrack(currentTrack) && !audio.paused) {
-      const seconds = observeListening(listeningRef.current, {
-        position: audio.currentTime,
-        nowMs: Date.now(),
-      });
-      if (seconds > 0) sendListening(seconds);
-    }
     if (
       currentTrack &&
       shouldPrefetchNext({
@@ -2356,7 +2322,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     // (never for a local file: nothing is counted and nothing is asked of the server). Per
     // audio.com lo conta il permesso inviato qui sotto insieme all'audio.
     refreshOnPlayingRef.current = !isLocalTrack(next);
-    restartListeningSample(listeningRef.current);
     declarePlaybackSession();
     audio.src = src;
     audio.load();
@@ -2413,7 +2378,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     pendingSeekRef.current = null;
     // The continuation of the stream counts the play on the server: refresh the counter once it plays.
     refreshOnPlayingRef.current = !isLocalTrack(next);
-    restartListeningSample(listeningRef.current);
     declarePlaybackSession();
     // Only one deck is ever audible: a skip in the middle of a track silences it first.
     old.pause();
@@ -3111,7 +3075,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   const handlePause = () => {
     const audio = decks.current;
-    restartListeningSample(listeningRef.current);
     setBuffering(false);
     clearTimer(stallTimerRef);
     // Una pausa (anche di sistema) annulla la ripresa chiesta prima (vedi resumeRequestRef).
@@ -4185,8 +4148,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   // Testo: solo brani in evidenza, upload degli utenti e file del dispositivo (mai Audius,
   // YouTube, radio, podcast): il server decide poi se il brano ha davvero un testo autorizzato.
   const lyricsTarget = lyricsTargetFor(currentTrack);
-  // Un brano in evidenza della Home usa il suo conteggio (30 avvii al mese con Free): contatore e
-  // messaggio di blocco mostrano quei numeri, non i 40 del catalogo.
+  // Un brano in evidenza della Home usa il suo conteggio (5 avvii al mese con Free): contatore e
+  // messaggio di blocco mostrano quei numeri, non i 10 del catalogo.
   const featuredCurrent = currentTrack !== null && isFeaturedPlayId(currentTrack.qualifiedId);
   const counterUsed = featuredCurrent ? featuredPlaysUsed : playsUsed;
   const counterLimit = featuredCurrent ? featuredPlaysLimit : playsLimit;
@@ -4211,7 +4174,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         watchLiveStall();
       })}
       onStalled={onActiveDeck(watchLiveStall)}
-      onSeeking={onActiveDeck(() => restartListeningSample(listeningRef.current))}
       onSeeked={onActiveDeck(syncPositionState)}
       onRateChange={onActiveDeck(syncPositionState)}
       onTimeUpdate={onActiveDeck(handleTimeUpdate)}
@@ -4456,7 +4418,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
                   </>
                 ) : (
                   <>
-                    Hai usato i {playsLimit ?? 40} ascolti gratuiti di questo mese.{' '}
+                    Hai usato i {playsLimit ?? FREE_MONTHLY_PLAYS} ascolti gratuiti di questo mese.{' '}
                     <Link href="/piani">Passa a Premium per ascolti illimitati</Link>.
                   </>
                 )}
@@ -4789,7 +4751,10 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
                             {art ? (
                               <Image src={art} alt="" width={36} height={36} unoptimized />
                             ) : (
-                              <Music2 aria-hidden="true" />
+                              <GeneratedCover
+                                label={item.title || item.artistName || ''}
+                                size={36}
+                              />
                             )}
                           </span>
                           <button

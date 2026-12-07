@@ -4,6 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
+// after() fuori da una richiesta Next lancia: qui raccogliamo i lavori e li aspettiamo in post().
+const backgroundTasks = vi.hoisted(() => [] as Promise<unknown>[]);
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  after: (task: () => Promise<unknown>) => {
+    backgroundTasks.push(task());
+  },
+}));
+
 const mocks = vi.hoisted(() => ({
   env: { TELEGRAM_WEBHOOK_SECRET: 'sec' as string | undefined, TELEGRAM_BOT_TOKEN: 'tok' },
   configured: true,
@@ -37,6 +46,9 @@ const mocks = vi.hoisted(() => ({
   deleteWorkerFile: vi.fn(async (_name: string | null) => true),
   publishFeatured: vi.fn(),
   checkManifests: vi.fn(async () => null as string | null),
+  previewRepair: vi.fn(),
+  applyRepair: vi.fn(),
+  answerSupport: vi.fn(async (_input: unknown) => 'Risposta dell’assistenza.'),
 }));
 
 vi.mock('@/lib/env', () => ({ env: mocks.env }));
@@ -65,6 +77,15 @@ vi.mock('@/lib/business/bot-featured.server', async (importOriginal) => {
     publishBotVideoAsFeatured: mocks.publishFeatured,
   };
 });
+vi.mock('@/lib/business/featured-repair.server', () => ({
+  previewFeaturedRepair: mocks.previewRepair,
+  applyFeaturedRepair: mocks.applyRepair,
+}));
+vi.mock('@/lib/business/telegram-support.server', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/business/telegram-support.server')>();
+  return { ...actual, answerTelegramSupport: mocks.answerSupport };
+});
+vi.mock('@/lib/business/solco-support-agent.server', () => ({ runSupportAgent: vi.fn() }));
 vi.mock('@/lib/admin/featured-catalog-refresh.server', () => ({
   refreshFeaturedCatalogNow: vi.fn(),
 }));
@@ -86,7 +107,6 @@ vi.mock('@/lib/business/telegram-bot.server', () => ({
   TELEGRAM_MENU_CALLBACKS: {
     'menu:cerca': '/cerca',
     'menu:scarica': '/scarica',
-    'menu:codice': '/codice',
   },
 }));
 vi.mock('@/lib/business/rewards.server', () => ({ ensureReferralCode: mocks.ensureCode }));
@@ -110,6 +130,13 @@ vi.mock('@/lib/db', () => ({
 }));
 
 import { POST } from '@/app/api/telegram/webhook/route';
+
+/** Come Telegram: la risposta arriva subito; poi aspettiamo il lavoro fatto in after(). */
+async function post(request: Request) {
+  const response = await POST(request);
+  await Promise.all(backgroundTasks.splice(0));
+  return response;
+}
 
 function req(update: unknown, secretHeader: string | null = 'sec') {
   mocks.readJson.mockResolvedValue({ ok: true, value: update });
@@ -165,48 +192,61 @@ beforeEach(() => {
 describe('POST /api/telegram/webhook (bot)', () => {
   it('404 se il bot non è configurato', async () => {
     mocks.configured = false;
-    expect((await POST(req(msg('/codice')))).status).toBe(404);
+    expect((await post(req(msg('/codice')))).status).toBe(404);
     expect(mocks.send).not.toHaveBeenCalled();
   });
 
   it('404 se manca il webhook secret', async () => {
     mocks.env.TELEGRAM_WEBHOOK_SECRET = undefined;
-    expect((await POST(req(msg('/codice')))).status).toBe(404);
+    expect((await post(req(msg('/codice')))).status).toBe(404);
   });
 
   it('401 con secret header errato', async () => {
-    expect((await POST(req(msg('/codice'), 'altro'))).status).toBe(401);
+    expect((await post(req(msg('/codice'), 'altro'))).status).toBe(401);
     expect(mocks.send).not.toHaveBeenCalled();
   });
 
   it('401 con secret di lunghezza diversa (confronto a tempo costante non lancia)', async () => {
-    expect((await POST(req(msg('/codice'), 'x'))).status).toBe(401);
+    expect((await post(req(msg('/codice'), 'x'))).status).toBe(401);
     expect(mocks.send).not.toHaveBeenCalled();
   });
 
   it('oltre il rate-limit per chat: scarta (200, nessuna elaborazione)', async () => {
     mocks.enforceRateLimit.mockResolvedValue(new Response('slow down', { status: 429 }));
     mocks.findUnique.mockResolvedValue({ userId: 'user-1' });
-    const res = await POST(req(msg('/codice')));
+    const res = await post(req(msg('/codice')));
     expect(res.status).toBe(200);
     expect(mocks.send).not.toHaveBeenCalled();
     expect(mocks.ensureCode).not.toHaveBeenCalled();
     expect(mocks.enforceRateLimit).toHaveBeenCalledWith('telegram.webhook', 'tg:123');
   });
 
-  it('/codice da utente collegato: invia il codice con tastiera invito in HTML', async () => {
+  it('/start da utente collegato: il menu con i pulsanti (niente più codice di invito)', async () => {
     mocks.findUnique.mockResolvedValue({ userId: 'user-1' });
-    const res = await POST(req(msg('/codice')));
+    const res = await post(req(msg('/start')));
     expect(res.status).toBe(200);
-    expect(mocks.ensureCode).toHaveBeenCalledWith('user-1');
+    expect(mocks.ensureCode).not.toHaveBeenCalled();
     const { text, options } = lastSend();
-    expect(text).toContain('ABC123');
-    expect(options.parseMode).toBe('HTML');
-    expect(options.replyMarkup).toEqual({ kind: 'invite' });
+    expect(text).toContain('Menu Solco');
+    expect(text).not.toMatch(/invit/i);
+    expect(options.replyMarkup).toEqual({ kind: 'menu' });
   });
 
-  it('/codice da utente NON collegato: invito a collegarsi + tastiera Apri Solco', async () => {
-    const res = await POST(req(msg('/codice')));
+  it('/codice e /invita non esistono più: risposta generica, senza codice', async () => {
+    mocks.findUnique.mockResolvedValue({ userId: 'user-1' });
+    for (const command of ['/codice', '/invita', '/invito']) {
+      mocks.send.mockClear();
+      const res = await post(req(msg(command)));
+      expect(res.status).toBe(200);
+      const { text } = lastSend();
+      expect(text).toContain('/cerca lofi');
+      expect(text).not.toContain('codice');
+    }
+    expect(mocks.ensureCode).not.toHaveBeenCalled();
+  });
+
+  it('/start da utente NON collegato: invito a collegarsi + tastiera Apri Solco', async () => {
+    const res = await post(req(msg('/start')));
     expect(res.status).toBe(200);
     const { text, options } = lastSend();
     expect(text).toContain('collegare il tuo account');
@@ -214,19 +254,21 @@ describe('POST /api/telegram/webhook (bot)', () => {
   });
 
   it('/help: messaggio di aiuto in HTML', async () => {
-    await POST(req(msg('/help')));
+    await post(req(msg('/help')));
     const { text, options } = lastSend();
     expect(text).toContain('Ecco cosa posso fare');
     expect(options.parseMode).toBe('HTML');
   });
 
-  it('/start <token> valido: collega l’account e manda il codice', async () => {
+  it('/start <token> valido: collega l’account e mostra il menu', async () => {
     mocks.consume.mockResolvedValue('user-9');
-    await POST(req(msg('/start tok123')));
+    await post(req(msg('/start tok123')));
     expect(mocks.deleteMany).toHaveBeenCalled();
     expect(mocks.upsert).toHaveBeenCalled();
-    expect(mocks.ensureCode).toHaveBeenCalledWith('user-9');
-    expect(lastSend().text).toContain('Account collegato');
+    expect(mocks.ensureCode).not.toHaveBeenCalled();
+    const { text, options } = lastSend();
+    expect(text).toContain('Account collegato');
+    expect(options.replyMarkup).toEqual({ kind: 'menu' });
   });
 
   it('/cerca <parole>: cerca CC e risponde con i risultati + tastiera di ascolto', async () => {
@@ -240,7 +282,7 @@ describe('POST /api/telegram/webhook (bot)', () => {
       },
       { kind: 'radio', key: 'radio:1', score: 80, station: { name: 'Indie FM' } },
     ]);
-    await POST(req(msg('/cerca lofi')));
+    await post(req(msg('/cerca lofi')));
     expect(mocks.botSearch).toHaveBeenCalledWith('lofi');
     const { text, options } = lastSend();
     expect(text).toContain('Alba');
@@ -260,7 +302,7 @@ describe('POST /api/telegram/webhook (bot)', () => {
         youtubeAlternative: null,
       },
     ]);
-    await POST(req(msg('/cerca test')));
+    await post(req(msg('/cerca test')));
     const { text } = lastSend();
     expect(text).not.toContain(longTitle);
     expect(text).toContain('…');
@@ -268,39 +310,39 @@ describe('POST /api/telegram/webhook (bot)', () => {
   });
 
   it('/cerca senza parole: mostra l’uso, non cerca', async () => {
-    await POST(req(msg('/cerca')));
+    await post(req(msg('/cerca')));
     expect(mocks.botSearch).not.toHaveBeenCalled();
     expect(lastSend().text).toContain('/cerca parole');
   });
 
   it('/cerca senza risultati: lo dice, non cerca a vuoto', async () => {
     mocks.botSearch.mockResolvedValue([]);
-    await POST(req(msg('/cerca xyzqwkk')));
+    await post(req(msg('/cerca xyzqwkk')));
     expect(mocks.botSearch).toHaveBeenCalledWith('xyzqwkk');
     expect(lastSend().text).toContain('Nessun brano');
   });
 
   it('/menu: mostra il menu con la tastiera dei pulsanti', async () => {
-    await POST(req(msg('/menu')));
+    await post(req(msg('/menu')));
     const { text, options } = lastSend();
     expect(text).toContain('Menu');
     expect(options.parseMode).toBe('HTML');
     expect(options.replyMarkup).toEqual({ kind: 'menu' });
   });
 
-  it('callback menu:codice (utente collegato): chiude lo spinner e invia il codice', async () => {
+  it('callback menu:codice (vecchi menu già inviati): chiude lo spinner e non invia codici', async () => {
     mocks.findUnique.mockResolvedValue({ userId: 'user-1' });
-    const res = await POST(req(callbackUpdate('menu:codice')));
+    const res = await post(req(callbackUpdate('menu:codice')));
     expect(res.status).toBe(200);
     expect(mocks.answerCallback).toHaveBeenCalledWith('cb-1');
-    expect(mocks.ensureCode).toHaveBeenCalledWith('user-1');
-    expect(lastSend().text).toContain('ABC123');
+    expect(mocks.ensureCode).not.toHaveBeenCalled();
+    expect(mocks.send).not.toHaveBeenCalled();
   });
 
   it('callback menu:scarica in un gruppo: la guardia chat-privata rifiuta (niente brani)', async () => {
     mocks.findUnique.mockResolvedValue({ userId: 'user-1' });
     mocks.listUploads.mockResolvedValue([{ id: 'a', title: 'Primo' }]);
-    await POST(req(callbackUpdate('menu:scarica', 'supergroup')));
+    await post(req(callbackUpdate('menu:scarica', 'supergroup')));
     expect(mocks.answerCallback).toHaveBeenCalledWith('cb-1');
     expect(mocks.listUploads).not.toHaveBeenCalled();
     expect(mocks.sendAudio).not.toHaveBeenCalled();
@@ -308,7 +350,7 @@ describe('POST /api/telegram/webhook (bot)', () => {
   });
 
   it('callback con data sconosciuta: chiude lo spinner e non fa altro', async () => {
-    const res = await POST(req(callbackUpdate('menu:boh')));
+    const res = await post(req(callbackUpdate('menu:boh')));
     expect(res.status).toBe(200);
     expect(mocks.answerCallback).toHaveBeenCalledWith('cb-1');
     expect(mocks.send).not.toHaveBeenCalled();
@@ -316,14 +358,14 @@ describe('POST /api/telegram/webhook (bot)', () => {
 
   it('callback oltre il rate-limit: scartato, nessun answerCallback né elaborazione', async () => {
     mocks.enforceRateLimit.mockResolvedValue(new Response('slow', { status: 429 }));
-    const res = await POST(req(callbackUpdate('menu:codice')));
+    const res = await post(req(callbackUpdate('menu:codice')));
     expect(res.status).toBe(200);
     expect(mocks.answerCallback).not.toHaveBeenCalled();
     expect(mocks.send).not.toHaveBeenCalled();
   });
 
   it('/app: invita ad aprire la Mini App', async () => {
-    await POST(req(msg('/app')));
+    await post(req(msg('/app')));
     const { text, options } = lastSend();
     expect(text).toContain('Mini App');
     expect(options.replyMarkup).toEqual({ kind: 'mini' });
@@ -332,7 +374,7 @@ describe('POST /api/telegram/webhook (bot)', () => {
 
   it('/scarica da chat NON collegata: invita a collegarsi, non tocca gli upload', async () => {
     mocks.findUnique.mockResolvedValue(null);
-    await POST(req(msg('/scarica')));
+    await post(req(msg('/scarica')));
     expect(mocks.listUploads).not.toHaveBeenCalled();
     const { text, options } = lastSend();
     expect(text).toContain('collegare il tuo account');
@@ -343,7 +385,7 @@ describe('POST /api/telegram/webhook (bot)', () => {
     mocks.publicUploads = true;
     mocks.findUnique.mockResolvedValue({ userId: 'user-1' });
     mocks.listUploads.mockResolvedValue([]);
-    await POST(req(msg('/scarica')));
+    await post(req(msg('/scarica')));
     expect(mocks.listUploads).toHaveBeenCalledWith('user-1');
     expect(lastSend().text).toContain('Non hai ancora caricato');
     expect(lastSend().text).toContain('Pubblica');
@@ -353,7 +395,7 @@ describe('POST /api/telegram/webhook (bot)', () => {
   it('/scarica collegato senza upload (libreria pubblica spenta): lo dice, senza invitare a caricare', async () => {
     mocks.findUnique.mockResolvedValue({ userId: 'user-1' });
     mocks.listUploads.mockResolvedValue([]);
-    await POST(req(msg('/scarica')));
+    await post(req(msg('/scarica')));
     expect(mocks.listUploads).toHaveBeenCalledWith('user-1');
     const { text } = lastSend();
     expect(text).toContain('Non hai brani caricati su Solco');
@@ -368,7 +410,7 @@ describe('POST /api/telegram/webhook (bot)', () => {
       { id: 'a', title: 'Primo' },
       { id: 'b', title: 'Secondo' },
     ]);
-    await POST(req(msg('/scarica')));
+    await post(req(msg('/scarica')));
     const { text } = lastSend();
     expect(text).toContain('1. Primo');
     expect(text).toContain('2. Secondo');
@@ -387,7 +429,7 @@ describe('POST /api/telegram/webhook (bot)', () => {
       title: 'Secondo',
       mimeType: 'audio/mpeg',
     });
-    await POST(req(msg('/scarica 2')));
+    await post(req(msg('/scarica 2')));
     expect(mocks.getUpload).toHaveBeenCalledWith('user-1', 'b');
     expect(mocks.sendAudio).toHaveBeenCalled();
     const audioCall = mocks.sendAudio.mock.calls[0];
@@ -398,7 +440,7 @@ describe('POST /api/telegram/webhook (bot)', () => {
   it('/scarica <n> fuori elenco: avvisa, non cerca il file', async () => {
     mocks.findUnique.mockResolvedValue({ userId: 'user-1' });
     mocks.listUploads.mockResolvedValue([{ id: 'a', title: 'Primo' }]);
-    await POST(req(msg('/scarica 9')));
+    await post(req(msg('/scarica 9')));
     expect(mocks.getUpload).not.toHaveBeenCalled();
     expect(lastSend().text).toContain('fuori elenco');
     expect(mocks.sendAudio).not.toHaveBeenCalled();
@@ -407,7 +449,7 @@ describe('POST /api/telegram/webhook (bot)', () => {
   it('/scarica in un gruppo: rifiuta e NON mostra né invia nulla di privato', async () => {
     mocks.findUnique.mockResolvedValue({ userId: 'user-1' });
     mocks.listUploads.mockResolvedValue([{ id: 'a', title: 'Primo' }]);
-    await POST(req(groupMsg('/scarica')));
+    await post(req(groupMsg('/scarica')));
     expect(mocks.listUploads).not.toHaveBeenCalled();
     expect(mocks.getUpload).not.toHaveBeenCalled();
     expect(mocks.sendAudio).not.toHaveBeenCalled();
@@ -416,7 +458,7 @@ describe('POST /api/telegram/webhook (bot)', () => {
 
   it('/start <token> in un gruppo: NON collega l’account (niente upsert)', async () => {
     mocks.consume.mockResolvedValue('user-9');
-    await POST(req(groupMsg('/start tok123')));
+    await post(req(groupMsg('/start tok123')));
     expect(mocks.upsert).not.toHaveBeenCalled();
     expect(mocks.deleteMany).not.toHaveBeenCalled();
     expect(mocks.consume).not.toHaveBeenCalled();
@@ -432,10 +474,34 @@ describe('POST /api/telegram/webhook (bot)', () => {
       mimeType: 'audio/mpeg',
     });
     mocks.sendAudio.mockResolvedValue(false);
-    await POST(req(msg('/scarica 1')));
+    await post(req(msg('/scarica 1')));
     expect(mocks.sendAudio).toHaveBeenCalled();
     const lastText = String(mocks.send.mock.calls.at(-1)?.[1] ?? '');
     expect(lastText).toContain('https://blob.example/primo.mp3');
+  });
+});
+
+describe('POST /api/telegram/webhook — risposta immediata a Telegram', () => {
+  it('risponde 200 prima che il lavoro finisca, poi lo esegue in after()', async () => {
+    let release: () => void = () => {};
+    mocks.enforceRateLimit.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(null);
+        }),
+    );
+    const response = await POST(req(msg('/help')));
+    expect(response.status).toBe(200);
+    expect(mocks.send).not.toHaveBeenCalled();
+    release();
+    await Promise.all(backgroundTasks.splice(0));
+    expect(mocks.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('un errore nel lavoro in background non arriva a Telegram', async () => {
+    mocks.enforceRateLimit.mockRejectedValueOnce(new Error('db giù'));
+    const response = await post(req(msg('/help')));
+    expect(response.status).toBe(200);
   });
 });
 
@@ -458,11 +524,11 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
 
   it('gate sicuro: la chat collegata a un account amministratore è owner (/id lo conferma, /video parte)', async () => {
     linkedToAdmin();
-    await POST(req(msg('/id')));
+    await post(req(msg('/id')));
     expect(lastSend().text).toContain('riconosciuta come owner');
 
     mocks.send.mockClear();
-    await POST(req(msg('/video https://youtu.be/abc')));
+    await post(req(msg('/video https://youtu.be/abc')));
     const texts = mocks.send.mock.calls.map((call) => String(call[1]));
     expect(texts.some((text) => text.includes('YTDLP_SERVICE_URL'))).toBe(true);
   });
@@ -470,9 +536,9 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
   it('gate sicuro: collegata a un utente NON amministratore → /video resta muto, /id non conferma', async () => {
     mocks.findUnique.mockResolvedValue({ userId: 'user-1' });
     mocks.findUser.mockResolvedValue({ role: 'user', emailVerified: true });
-    await POST(req(msg('/video https://youtu.be/abc')));
+    await post(req(msg('/video https://youtu.be/abc')));
     expect(mocks.send).not.toHaveBeenCalled();
-    await POST(req(msg('/id')));
+    await post(req(msg('/id')));
     expect(lastSend().text).not.toContain('owner');
     expect(lastSend().text).not.toContain('username');
   });
@@ -480,14 +546,14 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
   it('secondo fattore username: admin collegato ma da un altro Telegram → muto, e /id spiega il motivo', async () => {
     linkedToAdmin();
     process.env.SKYNET_TELEGRAM_OWNER_USERNAMES = 'Solco_music';
-    await POST(req(msg('/video https://youtu.be/abc')));
+    await post(req(msg('/video https://youtu.be/abc')));
     expect(mocks.send).not.toHaveBeenCalled();
-    await POST(req(msg('/id')));
+    await post(req(msg('/id')));
     expect(lastSend().text).toContain('username Telegram non è fra quelli autorizzati');
 
     // Lo stesso admin, scrivendo dallo username autorizzato (maiuscole/minuscole non contano), passa.
     mocks.send.mockClear();
-    await POST(
+    await post(
       req({
         message: {
           text: '/id',
@@ -500,29 +566,29 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
   });
 
   it('/id dice l’ID della chat a chiunque, senza accennare ai comandi riservati', async () => {
-    await POST(req(msg('/id')));
+    await post(req(msg('/id')));
     expect(lastSend().text).toContain('<code>123</code>');
     expect(lastSend().text).not.toContain('owner');
   });
 
   it('/id conferma l’owner solo nella sua chat privata (ID incollato con virgolette e spazi)', async () => {
     process.env.SKYNET_TELEGRAM_CHAT_IDS = ' "123" ; 456';
-    await POST(req(msg('/id')));
+    await post(req(msg('/id')));
     expect(lastSend().text).toContain('riconosciuta come owner');
 
     mocks.send.mockClear();
-    await POST(req(groupMsg('/id')));
+    await post(req(groupMsg('/id')));
     expect(lastSend().text).toContain('<code>123</code>');
     expect(lastSend().text).not.toContain('owner');
   });
 
   it('/video: silenzio totale per chi non è owner, anche in un gruppo dell’owner', async () => {
-    const res = await POST(req(msg('/video https://youtu.be/abc')));
+    const res = await post(req(msg('/video https://youtu.be/abc')));
     expect(res.status).toBe(200);
     expect(mocks.send).not.toHaveBeenCalled();
 
     process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
-    await POST(req(groupMsg('/video https://youtu.be/abc')));
+    await post(req(groupMsg('/video https://youtu.be/abc')));
     expect(mocks.send).not.toHaveBeenCalled();
   });
 
@@ -556,7 +622,7 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
         title: 'Canzone',
         byteLength: 3 * 1024 * 1024,
       });
-      await POST(req(msg('/video https://youtu.be/abc')));
+      await post(req(msg('/video https://youtu.be/abc')));
       expect(mocks.importMp3).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: 'admin-1',
@@ -584,7 +650,7 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
         },
       };
       mocks.requestBotVideo = async () => small;
-      await POST(req(msg('/video https://youtu.be/abc')));
+      await post(req(msg('/video https://youtu.be/abc')));
       expect(mocks.sendVideo).toHaveBeenCalled();
       expect(mocks.deleteWorkerFile).toHaveBeenCalledWith(`${'a'.repeat(32)}.mp4`);
     });
@@ -593,14 +659,14 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
       linkedToAdmin();
       mocks.deleteWorkerFile.mockClear();
       mocks.importMp3.mockResolvedValue({ status: 'ok', uploadId: 'u', title: 'C', byteLength: 1 });
-      await POST(req(msg('/video https://youtu.be/abc')));
+      await post(req(msg('/video https://youtu.be/abc')));
       expect(mocks.deleteWorkerFile).not.toHaveBeenCalled();
     });
 
     it('owner per ID senza account collegato: niente MP3, spiega come collegarlo', async () => {
       process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
       mocks.findUnique.mockResolvedValue(null);
-      await POST(req(msg('/video https://youtu.be/abc')));
+      await post(req(msg('/video https://youtu.be/abc')));
       expect(mocks.importMp3).not.toHaveBeenCalled();
       expect(texts().some((text) => text.includes('collega il tuo account'))).toBe(true);
     });
@@ -611,7 +677,7 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
         status: 'failed',
         detail: 'il video non ha una traccia audio',
       });
-      await POST(req(msg('/video https://youtu.be/abc')));
+      await post(req(msg('/video https://youtu.be/abc')));
       expect(texts().some((text) => text.includes('worker.test/file/abc.mp4'))).toBe(true);
       expect(
         texts().some((text) => text.includes('MP3 non salvato') && text.includes('traccia audio')),
@@ -644,16 +710,16 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
     });
 
     it('silenzio totale per chi non è owner e nei gruppi', async () => {
-      await POST(req(msg(CMD)));
+      await post(req(msg(CMD)));
       process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
-      await POST(req(groupMsg(CMD)));
+      await post(req(groupMsg(CMD)));
       expect(mocks.send).not.toHaveBeenCalled();
       expect(mocks.publishFeatured).not.toHaveBeenCalled();
     });
 
     it('senza licenza o titolare: spiega l’uso e non scarica niente', async () => {
       process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
-      await POST(req(msg('/evidenza https://youtu.be/abc')));
+      await post(req(msg('/evidenza https://youtu.be/abc')));
       expect(texts()[0]).toContain('manca licenza');
       expect(texts()[0]).toContain('/evidenza');
       expect(mocks.publishFeatured).not.toHaveBeenCalled();
@@ -670,7 +736,7 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
         cover: true,
         warnings: [],
       });
-      await POST(req(msg(CMD)));
+      await post(req(msg(CMD)));
       expect(mocks.publishFeatured).toHaveBeenCalledWith(
         expect.objectContaining({
           request: expect.objectContaining({ licenza: 'propria', titolare: 'Mario Rossi' }),
@@ -687,7 +753,7 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
     it('diritti.json non aggiornabile: si ferma prima di scaricare', async () => {
       process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
       mocks.checkManifests.mockResolvedValue('diritti.json non è un JSON valido: correggilo prima');
-      await POST(req(msg(CMD)));
+      await post(req(msg(CMD)));
       expect(texts().some((t) => t.includes('diritti.json non è un JSON valido'))).toBe(true);
       expect(mocks.publishFeatured).not.toHaveBeenCalled();
     });
@@ -695,7 +761,7 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
 
   it('/video: per l’owner in privato parte (senza worker configurato lo dice)', async () => {
     process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
-    await POST(req(msg('/video https://youtu.be/abc')));
+    await post(req(msg('/video https://youtu.be/abc')));
     const texts = mocks.send.mock.calls.map((call) => String(call[1]));
     expect(texts.some((text) => text.includes('YTDLP_SERVICE_URL'))).toBe(true);
   });
@@ -721,13 +787,13 @@ describe('POST /api/telegram/webhook — /skynet, la chat della sentinella', () 
   });
 
   it('silenzio totale per chi non è owner, e anche per l’owner in un gruppo', async () => {
-    const res = await POST(req(msg('/skynet cosa è successo oggi?')));
+    const res = await post(req(msg('/skynet cosa è successo oggi?')));
     expect(res.status).toBe(200);
     expect(mocks.send).not.toHaveBeenCalled();
     expect(mocks.askSkynet).not.toHaveBeenCalled();
 
     process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
-    await POST(req(groupMsg('/skynet cosa è successo oggi?')));
+    await post(req(groupMsg('/skynet cosa è successo oggi?')));
     expect(mocks.send).not.toHaveBeenCalled();
     expect(mocks.askSkynet).not.toHaveBeenCalled();
     // Il limite della chat di Skynet non viene nemmeno toccato da un estraneo.
@@ -736,7 +802,7 @@ describe('POST /api/telegram/webhook — /skynet, la chat della sentinella', () 
 
   it('owner in privato: cerca, poi risponde con chi ha scritto e quante fonti ha letto', async () => {
     process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
-    await POST(req(msg('/skynet Cosa è successo oggi?')));
+    await post(req(msg('/skynet Cosa è successo oggi?')));
     expect(mocks.enforceRateLimit).toHaveBeenCalledWith('skynet.chat', 'tg:123');
     expect(mocks.askSkynet).toHaveBeenCalledWith({
       messages: [{ role: 'user', content: 'Cosa è successo oggi?' }],
@@ -763,7 +829,7 @@ describe('POST /api/telegram/webhook — /skynet, la chat della sentinella', () 
         missing: ['firewall di Vercel', 'deploy'],
       }),
     );
-    await POST(req(msg('/skynet@SolcoBot il firewall?')));
+    await post(req(msg('/skynet@SolcoBot il firewall?')));
     expect(texts().at(-1)).toBe(
       '<b>🛰️ Skynet</b>\nRegola &lt;b&gt;spenta&lt;/b&gt; &amp; riaccesa\n\n<i>Riserva AI · 1 fonte letta · non lette: firewall di Vercel, deploy</i>',
     );
@@ -772,7 +838,7 @@ describe('POST /api/telegram/webhook — /skynet, la chat della sentinella', () 
   it('una risposta lunghissima resta sotto il limite di Telegram', async () => {
     process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
     mocks.askSkynet.mockResolvedValue(answer({ reply: 'x'.repeat(6000) }));
-    await POST(req(msg('/skynet raccontami tutto')));
+    await post(req(msg('/skynet raccontami tutto')));
     const sent = texts().at(-1) ?? '';
     expect(sent.length).toBeLessThanOrEqual(3900);
     expect(sent.endsWith('…\n\n<i>Claude · 3 fonti lette</i>')).toBe(true);
@@ -780,7 +846,7 @@ describe('POST /api/telegram/webhook — /skynet, la chat della sentinella', () 
 
   it('/skynet senza domanda: spiega l’uso con gli esempi, non interpella il motore', async () => {
     process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
-    await POST(req(msg('/skynet')));
+    await post(req(msg('/skynet')));
     expect(mocks.askSkynet).not.toHaveBeenCalled();
     expect(lastSend().options.parseMode).toBe('HTML');
     expect(lastSend().text).toContain('<code>/skynet Cosa è successo oggi?</code>');
@@ -792,7 +858,7 @@ describe('POST /api/telegram/webhook — /skynet, la chat della sentinella', () 
     mocks.askSkynet.mockResolvedValue(
       answer({ reply: 'Fatto: autodifesa in pausa.', engine: 'command', sources: [] }),
     );
-    await POST(req(msg('/skynet pausa autodifesa 2 ore')));
+    await post(req(msg('/skynet pausa autodifesa 2 ore')));
     expect(mocks.askSkynet).toHaveBeenCalledWith({
       messages: [{ role: 'user', content: 'pausa autodifesa 2 ore' }],
       source: 'telegram',
@@ -807,7 +873,7 @@ describe('POST /api/telegram/webhook — /skynet, la chat della sentinella', () 
 
   it('domanda troppo lunga: tagliata prima di arrivare al motore', async () => {
     process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
-    await POST(req(msg(`/skynet ${'a'.repeat(5000)}`)));
+    await post(req(msg(`/skynet ${'a'.repeat(5000)}`)));
     const sentQuestion = mocks.askSkynet.mock.calls[0]?.[0].messages[0].content as string;
     expect(sentQuestion).toHaveLength(1000);
   });
@@ -817,7 +883,7 @@ describe('POST /api/telegram/webhook — /skynet, la chat della sentinella', () 
     mocks.enforceRateLimit.mockImplementation(async (action: string) =>
       action === 'skynet.chat' ? new Response(null, { status: 429 }) : null,
     );
-    await POST(req(msg('/skynet ci sei?')));
+    await post(req(msg('/skynet ci sei?')));
     expect(texts()).toEqual(['Troppe domande di fila: riprovi tra poco.']);
     expect(mocks.askSkynet).not.toHaveBeenCalled();
   });
@@ -825,7 +891,7 @@ describe('POST /api/telegram/webhook — /skynet, la chat della sentinella', () 
   it('se il motore fallisce lo dice, e Telegram riceve comunque 200', async () => {
     process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
     mocks.askSkynet.mockRejectedValue(new Error('database'));
-    const res = await POST(req(msg('/skynet riprendi autodifesa')));
+    const res = await post(req(msg('/skynet riprendi autodifesa')));
     expect(res.status).toBe(200);
     expect(texts()).toEqual([
       'Skynet non è riuscito a rispondere. Non è stato cambiato nulla: riprovi fra poco.',
@@ -839,13 +905,13 @@ describe('POST /api/telegram/webhook — /skynet, la chat della sentinella', () 
       email: 'bestmr12@icloud.com',
       emailVerified: true,
     });
-    await POST(req(msg('/skynet tutto bene?')));
+    await post(req(msg('/skynet tutto bene?')));
     expect(mocks.askSkynet).toHaveBeenCalledTimes(1);
 
     mocks.askSkynet.mockClear();
     mocks.send.mockClear();
     mocks.findUser.mockResolvedValue({ role: 'user', emailVerified: true });
-    await POST(req(msg('/skynet tutto bene?')));
+    await post(req(msg('/skynet tutto bene?')));
     expect(mocks.askSkynet).not.toHaveBeenCalled();
     expect(mocks.send).not.toHaveBeenCalled();
   });
@@ -896,9 +962,9 @@ describe('POST /api/telegram/webhook — /ig, trova creator Instagram', () => {
   });
 
   it('silenzio totale per chi non è owner, e per l’owner in un gruppo', async () => {
-    await POST(req(msg('/ig producer lofi')));
+    await post(req(msg('/ig producer lofi')));
     process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
-    await POST(req(groupMsg('/ig producer lofi')));
+    await post(req(groupMsg('/ig producer lofi')));
     expect(mocks.send).not.toHaveBeenCalled();
     expect(mocks.findCreators).not.toHaveBeenCalled();
     expect(mocks.enforceRateLimit).not.toHaveBeenCalledWith(
@@ -909,7 +975,7 @@ describe('POST /api/telegram/webhook — /ig, trova creator Instagram', () => {
 
   it('owner in privato: legge #hashtag, @username e follower, poi manda i creator', async () => {
     process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
-    await POST(req(msg('/ig producer lofi italiani 5k-100k #lofibeats @mario.beats')));
+    await post(req(msg('/ig producer lofi italiani 5k-100k #lofibeats @mario.beats')));
     expect(mocks.enforceRateLimit).toHaveBeenCalledWith('admin.instagram-finder', 'tg:123');
     const [request, usedConfig, env] = mocks.findCreators.mock.calls[0] ?? [];
     expect(request).toMatchObject({
@@ -929,7 +995,7 @@ describe('POST /api/telegram/webhook — /ig, trova creator Instagram', () => {
 
   it('senza descrizione mostra l’uso; senza token usa i suggerimenti dell’AI, senza chiamare Meta', async () => {
     process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
-    await POST(req(msg('/ig')));
+    await post(req(msg('/ig')));
     expect(texts()[0]).toContain('Uso: <b>/ig descrizione</b>');
     mocks.igConfig.mockReturnValue(null);
     mocks.suggestCreators.mockResolvedValue({
@@ -964,12 +1030,117 @@ describe('POST /api/telegram/webhook — /ig, trova creator Instagram', () => {
         warnings: ['Instagram non collegato'],
       },
     });
-    await POST(req(msg('/ig producer lofi')));
+    await post(req(msg('/ig producer lofi')));
     expect(mocks.findCreators).not.toHaveBeenCalled();
     expect(mocks.suggestCreators).toHaveBeenCalledTimes(1);
     const last = texts().at(-1) ?? '';
     expect(last).toContain('creator suggeriti dall’AI</b> (non verificati)');
     expect(last).toContain('@lofi.girl');
     expect(last).not.toContain('follower ·');
+  });
+});
+
+describe('POST /api/telegram/webhook — /evidenza ripara', () => {
+  const texts = () => mocks.send.mock.calls.map((call) => String(call[1]));
+  const plan = {
+    tracks: 24,
+    rightsStatus: 'invalid',
+    rightsReasons: ['campo in più: aggiornato'],
+    declaredBefore: 0,
+    declaredAfter: 18,
+    rights: {
+      status: 'ok',
+      json: '{}',
+      changes: ['tolti i campi in cima: aggiornato'],
+      incomplete: [],
+    },
+    duplicates: [{ pathname: 'A (2).mp3', url: 'u', size: 1, uploadedAt: new Date() }],
+    titles: [{ file: 'B.mp3', from: 'B (Official Video)', to: 'B' }],
+    undeclared: ['C.mp3'],
+  };
+  beforeEach(() => {
+    process.env.BOT_VIDEO_EXPERIMENTAL = '1';
+    process.env.SKYNET_TELEGRAM_CHAT_IDS = '123';
+    mocks.previewRepair.mockReset().mockResolvedValue(plan);
+    mocks.applyRepair.mockReset().mockResolvedValue({
+      plan,
+      done: ['diritti.json riparato', '1 doppioni cancellati'],
+      failed: [],
+    });
+  });
+  afterEach(() => {
+    delete process.env.BOT_VIDEO_EXPERIMENTAL;
+    delete process.env.SKYNET_TELEGRAM_CHAT_IDS;
+  });
+
+  it('anteprima: elenca cosa cambierebbe e non applica niente', async () => {
+    await post(req(msg('/evidenza ripara')));
+    expect(mocks.applyRepair).not.toHaveBeenCalled();
+    const text = texts()[0] ?? '';
+    expect(text).toContain('Anteprima della pulizia');
+    expect(text).toContain('dichiarati 0 → 18');
+    expect(text).toContain('A (2).mp3');
+    expect(text).toContain('B (Official Video) → B');
+    expect(text).toContain('/evidenza ripara conferma');
+  });
+
+  it('conferma: applica e riepiloga', async () => {
+    await post(req(msg('/evidenza ripara conferma')));
+    expect(mocks.applyRepair).toHaveBeenCalled();
+    expect(texts()[0]).toContain('✅ diritti.json riparato');
+    expect(texts()[0]).toContain('1 brani restano senza diritti');
+  });
+
+  it('silenzio per chi non è owner', async () => {
+    delete process.env.SKYNET_TELEGRAM_CHAT_IDS;
+    mocks.findUnique.mockResolvedValue(null);
+    await post(req(msg('/evidenza ripara conferma')));
+    expect(mocks.applyRepair).not.toHaveBeenCalled();
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/telegram/webhook — assistenza AI', () => {
+  const texts = () => mocks.send.mock.calls.map((call) => String(call[1]));
+  beforeEach(() => {
+    mocks.answerSupport.mockClear();
+    mocks.enforceRateLimit.mockResolvedValue(null);
+  });
+
+  it('testo libero in privato → risposta dell’assistenza (testo semplice)', async () => {
+    await post(req(msg('Come disdico Premium?')));
+    expect(mocks.answerSupport).toHaveBeenCalledWith({
+      chatId: '123',
+      question: 'Come disdico Premium?',
+      replyToText: null,
+    });
+    expect(texts()).toContain('Risposta dell’assistenza.');
+    const final = mocks.send.mock.calls.find((c) => c[1] === 'Risposta dell’assistenza.');
+    expect(final?.[2]).not.toHaveProperty('parseMode');
+  });
+
+  it('/assistenza domanda in privato → stessa risposta', async () => {
+    await post(req(msg('/assistenza come scarico un brano?')));
+    expect(mocks.answerSupport).toHaveBeenCalledWith(
+      expect.objectContaining({ question: 'come scarico un brano?' }),
+    );
+  });
+
+  it('nei gruppi niente assistenza (i dati dell’account li vedrebbero tutti)', async () => {
+    await post(req(groupMsg('/assistenza quanti ascolti ho?')));
+    expect(mocks.answerSupport).not.toHaveBeenCalled();
+    expect(texts()[0]).toContain('scrivimi in privato');
+    mocks.send.mockClear();
+    await post(req(groupMsg('ciao a tutti')));
+    expect(mocks.answerSupport).not.toHaveBeenCalled();
+  });
+
+  it('oltre il limite di domande: lo dice e non chiama l’AI', async () => {
+    mocks.enforceRateLimit.mockImplementation(async (bucket: string) =>
+      bucket === 'solco.support' ? new Response(null, { status: 429 }) : null,
+    );
+    await post(req(msg('Come accedo?')));
+    expect(mocks.answerSupport).not.toHaveBeenCalled();
+    expect(texts().some((t) => t.includes('molte domande'))).toBe(true);
   });
 });

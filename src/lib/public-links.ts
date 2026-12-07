@@ -23,13 +23,3 @@ export function publicSiteUrl(): string {
   }
   return DEFAULT_PUBLIC_SITE_URL;
 }
-
-/** Link d'invito per un codice: <sito pubblico>/invito/<codice>. */
-export function inviteUrlForCode(code: string): string {
-  return `${publicSiteUrl()}/invito/${encodeURIComponent(code)}`;
-}
-
-/** Pagina premi sul sito pubblico (pulsante «I tuoi premi» del bot). */
-export function publicRewardsUrl(): string {
-  return `${publicSiteUrl()}/premi`;
-}

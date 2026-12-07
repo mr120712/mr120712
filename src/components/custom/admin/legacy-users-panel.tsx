@@ -36,7 +36,6 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiFetch } from '@/lib/api-client';
-import { REWARDS } from '@/lib/business/rewards';
 import {
   type LegacyBatch,
   type LegacyDbGroup,
@@ -267,11 +266,7 @@ function HowItWorks() {
           Nessuno diventa amministratore: chi lo era nel vecchio sito qui è un utente normale. Le
           email a cui il sito dà da solo il ruolo di amministratore non vengono copiate.
         </li>
-        <li>
-          Ogni account conserva la sua data d’iscrizione: i più vecchi possono entrare tra i primi{' '}
-          {REWARDS.founderLimit} «Fondatori» e ricevere {REWARDS.founderDays} giorni di Premium
-          quando ascoltano musica.
-        </li>
+        <li>Ogni account conserva la sua data d’iscrizione.</li>
         <li>I nuovi account contano subito anche nel contatore iscritti della landing.</li>
       </ul>
     </Panel>
@@ -610,11 +605,7 @@ function TransferFlow({ source, onDone }: { source: string; onDone: () => void }
                     si iscrive qui direttamente.
                   </li>
                 ) : null}
-                <li>
-                  Conservano la data d’iscrizione del vecchio sito: i più vecchi possono entrare tra
-                  i primi {REWARDS.founderLimit} «Fondatori» e ricevere {REWARDS.founderDays} giorni
-                  di Premium quando ascoltano musica, anche se qui quei posti sono già assegnati.
-                </li>
+                <li>Conservano la data d’iscrizione del vecchio sito.</li>
               </ul>
               <p className="text-muted-foreground">
                 L’anteprima vale 15 minuti. Il trasferimento procede a lotti di {preview.batchSize}{' '}

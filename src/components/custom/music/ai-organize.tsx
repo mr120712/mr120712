@@ -206,8 +206,7 @@ export function AiOrganize({ onImported }: { onImported?: () => void }) {
         <p className={styles.state}>
           L’organizzazione con l’AI è inclusa in Premium.{' '}
           <Link href="/login?callbackURL=%2Flibrary">Accedi</Link> o{' '}
-          <Link href="/signup?callbackURL=%2Fpiani">crea un account</Link> e provala gratis per 10
-          giorni.
+          <Link href="/signup?callbackURL=%2Fpiani">crea un account</Link> per scoprire i piani.
         </p>
       ) : !status.premium ? (
         <div className={styles.aiForm}>
@@ -219,7 +218,7 @@ export function AiOrganize({ onImported }: { onImported?: () => void }) {
           <div className={styles.headerActions}>
             <Button asChild>
               <Link href="/piani">
-                <Sparkles aria-hidden="true" /> Prova Premium gratis per 10 giorni
+                <Sparkles aria-hidden="true" /> Scopri Premium
               </Link>
             </Button>
           </div>

@@ -130,6 +130,7 @@ export function PublicRadioDirectory({ initialStations }: { initialStations: Rad
             <input
               className={styles.searchInput}
               type="search"
+              autoComplete="off"
               value={text}
               onChange={(event) => setText(event.target.value)}
               placeholder="Cerca per nome o genere…"

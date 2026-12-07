@@ -286,7 +286,7 @@ function SkynetDetails({ data, now }: { data: SkynetOverview; now: number }) {
         <dd>
           {data.configured.telegramRecipients > 0
             ? `${data.configured.telegramRecipients} ${data.configured.telegramRecipients === 1 ? 'chat collegata' : 'chat collegate'}`
-            : 'Nessuna chat: colleghi Telegram da /premi («Ricevi il codice su Telegram»)'}
+            : 'Nessuna chat: colleghi Telegram da Impostazioni → «Collega account Telegram»'}
         </dd>
         <dt>Rapporti</dt>
         <dd>

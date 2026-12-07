@@ -18,6 +18,9 @@ export const ANDROID_APP_PACKAGE = 'online.solcomusic.solco';
  */
 export const ANDROID_LEGACY_PACKAGE = 'app.solcomusic.solco';
 
+/** Scheda di Solco su Google Play (stesso package dell'APK). */
+export const ANDROID_PLAY_STORE_URL = `https://play.google.com/store/apps/details?id=${ANDROID_APP_PACKAGE}`;
+
 /** Dominio che l'app apre e verifica (host della TWA e sito degli asset statements). */
 export const ANDROID_APP_HOST = 'www.solcomusic.online';
 

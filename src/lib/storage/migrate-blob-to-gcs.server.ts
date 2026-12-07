@@ -20,6 +20,12 @@ import { gcpConfig } from './gcp-auth.server';
 import * as gcs from './gcs.server';
 
 const PAGE_SIZE = 25;
+/** Tempo massimo per leggere un file da Vercel Blob e per scriverlo su Google (ciascuno). */
+const STEP_TIMEOUT_MS = 15_000;
+/** Un file nuovo si inizia solo se restano almeno questi ms prima della scadenza del lotto. */
+const MIN_TIME_FOR_ITEM_MS = 2 * STEP_TIMEOUT_MS + 2_000;
+// Con la scadenza a 50 s un file iniziato all'ultimo momento finisce entro ~50 s: sotto i 60 s
+// della funzione, così un lotto non viene mai interrotto da Vercel a metà.
 /** Oltre questa dimensione un oggetto non si copia in un colpo solo (segnalato, non copiato). */
 const MAX_OBJECT_BYTES = 250 * 1024 * 1024;
 
@@ -61,34 +67,110 @@ async function existingSize(key: string): Promise<number | null> {
   }
 }
 
-function reasonOf(error: unknown): string {
+export function reasonOf(error: unknown): string {
   const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   // Mai token o URL firmati nei messaggi restituiti all'admin.
   return text
     .replace(/vercel_blob_rw_\w+/g, '[token]')
     .replace(/X-Goog-Signature=\w+/g, '[firma]')
-    .slice(0, 200);
+    .slice(0, 300);
+}
+
+/** Ogni cartella codificata, come fanno le route del sito che leggono gli stessi file. */
+function encodePathname(pathname: string): string {
+  return pathname.split('/').map(encodeURIComponent).join('/');
+}
+
+type ReadResult = { bytes: Buffer; contentType: string };
+
+async function viaGet(
+  target: string,
+  access: 'public' | 'private',
+  token: string,
+): Promise<ReadResult> {
+  const result = await vercelBlob.get(target, {
+    access,
+    token,
+    useCache: false,
+    abortSignal: AbortSignal.timeout(STEP_TIMEOUT_MS),
+  });
+  if (!result || result.statusCode !== 200 || !result.stream) {
+    throw new Error('lettura da Vercel Blob non riuscita');
+  }
+  return {
+    bytes: Buffer.from(await new Response(result.stream).arrayBuffer()),
+    contentType: result.blob.contentType ?? '',
+  };
+}
+
+async function viaCdn(url: string): Promise<ReadResult> {
+  const response = await fetch(url, {
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(STEP_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new Error(`CDN di Vercel Blob: HTTP ${response.status}`);
+  }
+  return {
+    bytes: Buffer.from(await response.arrayBuffer()),
+    contentType: response.headers.get('content-type') ?? '',
+  };
+}
+
+/**
+ * Legge un oggetto da Vercel Blob come fanno già le route del sito: un file PUBBLICO dal suo URL
+ * del CDN senza token, un file PRIVATO con get(pathname codificato, access 'private'). Se il
+ * primo modo fallisce prova gli altri (lo stesso store può avere oggetti pubblici e privati).
+ */
+async function readFromBlob(
+  token: string,
+  item: { url: string; pathname: string },
+): Promise<ReadResult> {
+  const encoded = encodePathname(item.pathname);
+  const attempts: (() => Promise<ReadResult>)[] = isPublicBlobUrl(item.url)
+    ? [() => viaCdn(item.url), () => viaGet(encoded, 'public', token)]
+    : [
+        () => viaGet(encoded, 'private', token),
+        () => viaGet(item.url, 'private', token),
+        () => viaCdn(item.url),
+      ];
+  let lastError: unknown = null;
+  for (const attempt of attempts) {
+    try {
+      return await attempt();
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError ?? new Error('lettura da Vercel Blob non riuscita');
 }
 
 async function copyOne(
   token: string,
   item: { url: string; pathname: string; size: number },
 ): Promise<void> {
-  const result = await vercelBlob.get(item.url, {
-    access: isPublicBlobUrl(item.url) ? 'public' : 'private',
-    token,
-    useCache: false,
-  });
-  if (!result || result.statusCode !== 200 || !result.stream) {
-    throw new Error('lettura da Vercel Blob non riuscita');
+  let read: ReadResult;
+  try {
+    read = await readFromBlob(token, item);
+  } catch (error) {
+    throw new Error(`lettura da Vercel Blob non riuscita (${reasonOf(error)})`);
   }
-  const bytes = Buffer.from(await new Response(result.stream).arrayBuffer());
-  if (bytes.length !== item.size)
+  const { bytes, contentType } = read;
+  if (bytes.length !== item.size) {
     throw new Error(`dimensione letta ${bytes.length} ≠ ${item.size}`);
-  const saved = await gcs.put(item.pathname, bytes, {
-    contentType: result.blob.contentType || 'application/octet-stream',
-    allowOverwrite: true,
-  });
+  }
+  let saved: Awaited<ReturnType<typeof gcs.put>>;
+  try {
+    saved = await gcs.put(item.pathname, bytes, {
+      contentType: contentType || 'application/octet-stream',
+      allowOverwrite: true,
+      abortSignal: AbortSignal.timeout(STEP_TIMEOUT_MS),
+    });
+  } catch (error) {
+    throw new Error(`scrittura su Google non riuscita (${reasonOf(error)})`);
+  }
   const size = await existingSize(saved.pathname);
   if (size !== item.size) throw new Error('verifica della copia non riuscita');
 }
@@ -102,7 +184,7 @@ export async function copyBlobBatch(options: {
 }): Promise<CopyBatchResult> {
   const token = blobToken();
   const now = options.now ?? Date.now;
-  const stopAt = now() + (options.deadlineMs ?? 45_000);
+  const stopAt = now() + (options.deadlineMs ?? 50_000);
   const dryRun = options.dryRun !== false;
   const result: CopyBatchResult = {
     dryRun,
@@ -120,7 +202,7 @@ export async function copyBlobBatch(options: {
     const page = await vercelBlob.list({ token, cursor, limit: PAGE_SIZE });
     let finishedPage = true;
     for (const item of page.blobs) {
-      if (now() >= stopAt) {
+      if (stopAt - now() < MIN_TIME_FOR_ITEM_MS && result.scanned > 0) {
         finishedPage = false;
         break;
       }

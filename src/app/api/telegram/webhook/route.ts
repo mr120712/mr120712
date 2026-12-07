@@ -1,15 +1,15 @@
 // @polsia:user-owned — webhook del bot Telegram. Telegram POSTa qui gli aggiornamenti; si autentica
 // con il secret header impostato in setWebhook (niente cookie/same-origin). Risposte moderne: testo
-// in HTML e tastiere inline (Apri Solco come Mini App, condividi l'invito, premi). Comandi:
-//   /start <token>  → collega l'account Solco (dal deep-link) e consegna il codice di invito
-//   /start | /codice | /invito → se già collegato, rimanda il codice; altrimenti spiega come collegare
+// in HTML e tastiere inline (Apri Solco come Mini App, cerca, i tuoi brani). Comandi:
+//   /start <token>  → collega l'account Solco (dal deep-link) e mostra il menu
+//   /start → se già collegato, il menu; altrimenti spiega come collegare
 //   /help → cosa fa il bot
 //   /skynet <domanda> → la chat di Skynet (sicurezza del sito): solo il proprietario, solo in privato
 //   /deepseek | /ds <messaggio> → DeepSeek sul server dell'owner (via worker yt-dlp): owner, in privato
 //   /ig | /instagram <descrizione> → trova creator Instagram (API ufficiale di Meta): owner, in privato
 import 'server-only';
 import { timingSafeEqual } from 'node:crypto';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { artexPauseTask, artexStatus, askArtex } from '@/lib/business/artex-client.server';
 import {
   ARTEX_CALLBACK_CONT,
@@ -50,6 +50,11 @@ import {
   deepseekTelegramMessages,
 } from '@/lib/business/deepseek-telegram';
 import {
+  applyFeaturedRepair,
+  previewFeaturedRepair,
+  type RepairPlan,
+} from '@/lib/business/featured-repair.server';
+import {
   findInstagramCreators,
   suggestInstagramCreatorsWithoutApi,
 } from '@/lib/business/instagram-finder.server';
@@ -65,13 +70,10 @@ import {
 } from '@/lib/business/instagram-telegram';
 import { enforceRateLimit } from '@/lib/business/rate-limit.server';
 import { readJsonLimited } from '@/lib/business/request-body.server';
-import { ensureReferralCode } from '@/lib/business/rewards.server';
 import {
   answerTelegramCallback,
   editTelegramMessage,
   escapeTelegramHtml,
-  inviteKeyboard,
-  inviteLinkForCode,
   isTelegramBotConfigured,
   menuKeyboard,
   miniAppKeyboard,
@@ -95,6 +97,11 @@ import {
   withLiveStatus,
   withSkynetScan,
 } from '@/lib/business/telegram-progress.server';
+import {
+  answerTelegramSupport,
+  SUPPORT_COMMAND,
+  TELEGRAM_SUPPORT_USAGE,
+} from '@/lib/business/telegram-support.server';
 import { InstagramFinderRequestSchema } from '@/lib/contracts/instagram-finder';
 import { SKYNET_CHAT_MAX_QUESTION, SKYNET_CHAT_SUGGESTIONS } from '@/lib/contracts/skynet-chat';
 import { prisma } from '@/lib/db';
@@ -120,10 +127,9 @@ export const maxDuration = 120;
 const CONNECT_HINT = 'Apri Solco per collegare il tuo account 👇';
 
 const HELP_TEXT =
-  '<b>Solco Music</b> 🎧\n\nEcco cosa posso fare:\n• /menu — il menu con i pulsanti\n• /invita — invita amici: Premium gratis per entrambi 🎁\n• /cerca parole — trova musica Creative Commons\n• /scarica — scarica i TUOI brani caricati su Solco\n• /codice — il tuo codice di invito\n• /app — apri Solco (Mini App)\n\nTocca <b>Apri Solco</b> per aprire l’app qui dentro, come Mini App.';
+  '<b>Solco Music</b> 🎧\n\nEcco cosa posso fare:\n• /menu — il menu con i pulsanti\n• /cerca parole — trova musica Creative Commons\n• /scarica — scarica i TUOI brani caricati su Solco\n• /assistenza domanda — l’assistenza AI di Solco (o scrivimi e basta)\n• /app — apri Solco (Mini App)\n\nTocca <b>Apri Solco</b> per aprire l’app qui dentro, come Mini App.';
 
-const MENU_TEXT =
-  '<b>Menu Solco</b> 🎧\nMusica gratis, radio e podcast.\n\n🎁 <b>Invita un amico</b>: quando si abbona, un mese di Premium gratis per <b>entrambi</b>.';
+const MENU_TEXT = '<b>Menu Solco</b> 🎧\nMusica gratis, radio e podcast.';
 
 /** Titolo/artista troncati: i campi Audius non hanno limite di lunghezza nello schema, e 5 righe
  *  intere potrebbero sforare il tetto di 4096 caratteri di sendMessage (→ 400, risposta persa). */
@@ -150,21 +156,6 @@ function formatSearchResults(
     return `${n}. …`;
   });
   return `🔎 <b>${escapeTelegramHtml(query)}</b>\n\n${lines.join('\n')}\n\nTutti con licenza Creative Commons. Tocca <b>Ascolta su Solco</b> per riprodurli. 🎧`;
-}
-
-async function sendCode(
-  chatId: string,
-  userId: string,
-  prefix: string,
-  chatType: string | null,
-): Promise<void> {
-  const code = await ensureReferralCode(userId);
-  const link = inviteLinkForCode(code);
-  await sendTelegramMessage(
-    chatId,
-    `${prefix}Il tuo codice di invito è <b>${escapeTelegramHtml(code)}</b>\nCondividilo con questo link:\n${escapeTelegramHtml(link)}\n\nPer ogni amico che si abbona, Premium gratis per entrambi. 💜`,
-    { parseMode: 'HTML', disableWebPagePreview: true, replyMarkup: inviteKeyboard(link, chatType) },
-  );
 }
 
 async function handleUpdate(
@@ -205,7 +196,10 @@ async function handleUpdate(
       create: { userId, telegramChatId: chatId, telegramUsername: username },
       update: { telegramChatId: chatId, telegramUsername: username },
     });
-    await sendCode(chatId, userId, 'Account collegato! ', chatType);
+    await sendTelegramMessage(chatId, `Account collegato! ✅\n\n${MENU_TEXT}`, {
+      parseMode: 'HTML',
+      replyMarkup: menuKeyboard(chatType),
+    });
     return;
   }
 
@@ -215,6 +209,22 @@ async function handleUpdate(
       parseMode: 'HTML',
       replyMarkup: miniAppKeyboard(chatType),
     });
+    return;
+  }
+
+  // /assistenza <domanda> (alias /aiuto, /supporto) → l'assistenza AI del sito. Solo in privato: lì
+  // l'agente può leggere piano e ascolti dell'account collegato, che in un gruppo vedrebbero tutti.
+  const support = SUPPORT_COMMAND.exec(text);
+  if (support) {
+    if (chatType !== 'private') {
+      await sendTelegramMessage(
+        chatId,
+        'Per l’assistenza scrivimi in privato: apri la chat col bot e fammi la tua domanda.',
+        { replyMarkup: miniAppKeyboard(chatType) },
+      );
+      return;
+    }
+    await replyWithSupport(chatId, support[1] ?? '', replyToText);
     return;
   }
 
@@ -739,24 +749,65 @@ async function handleUpdate(
     return;
   }
 
-  // /start (senza token), /codice, /invito, o testo vuoto → rimanda il codice se già collegato.
-  if (text === '' || /^\/(start|codice|invito|invita)(@\w+)?$/.test(text)) {
+  // /start (senza token) o testo vuoto → il menu se già collegato, altrimenti come collegarsi.
+  if (text === '' || /^\/start(@\w+)?$/.test(text)) {
     const link = await prisma.telegramAccountLink.findUnique({
       where: { telegramChatId: chatId },
     });
     if (link) {
-      await sendCode(chatId, link.userId, '', chatType);
+      await sendTelegramMessage(chatId, MENU_TEXT, {
+        parseMode: 'HTML',
+        replyMarkup: menuKeyboard(chatType),
+      });
       return;
     }
     await sendTelegramMessage(chatId, CONNECT_HINT, { replyMarkup: miniAppKeyboard(chatType) });
     return;
   }
 
+  // Testo libero in privato (non un comando) → una domanda per l'assistenza AI.
+  if (chatType === 'private' && !text.startsWith('/')) {
+    await replyWithSupport(chatId, text, replyToText);
+    return;
+  }
+
   await sendTelegramMessage(
     chatId,
-    'Prova <b>/cerca lofi</b> per trovare musica, <b>/codice</b> per il tuo codice di invito, o <b>/help</b>.',
+    'Prova <b>/cerca lofi</b> per trovare musica, <b>/assistenza</b> per una domanda su Solco, o <b>/help</b>.',
     { parseMode: 'HTML', replyMarkup: miniAppKeyboard(chatType) },
   );
+}
+
+/** Risposta dell'assistenza AI in chat (testo semplice), con gli stessi limiti del widget del sito. */
+async function replyWithSupport(
+  chatId: string,
+  question: string,
+  replyToText: string | null,
+): Promise<void> {
+  if (!question.trim()) {
+    await sendTelegramMessage(chatId, TELEGRAM_SUPPORT_USAGE);
+    return;
+  }
+  const limited =
+    (await enforceRateLimit('solco.support', `tg:${chatId}`)) ??
+    (await enforceRateLimit('solco.support.global', 'global'));
+  if (limited) {
+    await sendTelegramMessage(
+      chatId,
+      'Hai fatto molte domande di fila: riprova tra qualche minuto, oppure leggi la guida su Solco (/guida).',
+    );
+    return;
+  }
+  const { value: answer, messageId } = await withLiveStatus(
+    chatId,
+    () => answerTelegramSupport({ chatId, question, replyToText }),
+    {
+      frame: (_ms, tick) => `💬 Sto scrivendo${'.'.repeat((tick % 3) + 1)}`,
+      waitingText: '💬 Sto scrivendo…',
+      action: 'typing',
+    },
+  );
+  await finishProgress(chatId, messageId, answer, { disableWebPagePreview: true });
 }
 
 /** Confronto del secret in tempo COSTANTE (niente timing leak sul segreto del webhook). */
@@ -809,7 +860,7 @@ export async function POST(request: Request) {
       typeof callback.message?.chat?.type === 'string' ? callback.message.chat.type : null;
     const username = typeof callback.from?.username === 'string' ? callback.from.username : null;
     const data = typeof callback.data === 'string' ? callback.data : '';
-    try {
+    inBackground(async () => {
       const limited = await enforceRateLimit('telegram.webhook', `tg:${chatId}`);
       if (!limited) {
         await answerTelegramCallback(callbackId);
@@ -834,9 +885,7 @@ export async function POST(request: Request) {
           if (command) await handleUpdate(chatId, command, username, chatType);
         }
       }
-    } catch {
-      // Mai propagare verso Telegram.
-    }
+    });
     return NextResponse.json({ ok: true });
   }
 
@@ -854,15 +903,29 @@ export async function POST(request: Request) {
   const replyToText =
     typeof message?.reply_to_message?.text === 'string' ? message.reply_to_message.text : null;
 
-  try {
+  inBackground(async () => {
     // Anti-spam per chat: oltre la soglia si scarta in silenzio (200, nessun retry di Telegram,
     // niente scritture DB né invii). Fail-open su errore del limiter.
     const limited = await enforceRateLimit('telegram.webhook', `tg:${chatId}`);
     if (!limited) await handleUpdate(chatId, text, username, chatType, replyToText);
-  } catch {
-    // Mai propagare verso Telegram.
-  }
+  });
   return NextResponse.json({ ok: true });
+}
+
+/**
+ * Telegram aspetta la risposta al webhook solo per un tempo limitato: se il lavoro (video, AI,
+ * ricerca) dura di più, registra «Read timeout expired» e RIMANDA lo stesso aggiornamento, che
+ * verrebbe eseguito due volte. Quindi rispondiamo 200 subito e facciamo il lavoro dopo la risposta
+ * con after(): la funzione resta viva fino a maxDuration (120 s). Mai propagare errori.
+ */
+function inBackground(task: () => Promise<void>): void {
+  after(async () => {
+    try {
+      await task();
+    } catch {
+      // Mai propagare: la risposta a Telegram è già partita.
+    }
+  });
 }
 
 /**
@@ -925,6 +988,12 @@ async function saveBotVideoAsMp3(
 
 /** /evidenza: dal link (o descrizione) al brano in evidenza, con diritti.json e titoli.json. */
 async function handleEvidenza(chatId: string, raw: string): Promise<void> {
+  // /evidenza ripara [conferma] → pulizia dei brani in evidenza (anteprima, poi applica).
+  const repair = /^ripara(?:\s+(conferma))?$/i.exec(raw.trim());
+  if (repair) {
+    await handleFeaturedRepair(chatId, Boolean(repair[1]));
+    return;
+  }
   const parsed = parseEvidenzaArgs(raw);
   if (!parsed.ok) {
     await sendTelegramMessage(
@@ -1022,4 +1091,82 @@ async function handleEvidenza(chatId: string, raw: string): Promise<void> {
     parseMode: 'HTML',
     disableWebPagePreview: true,
   });
+}
+
+/** Riepilogo leggibile (HTML) del piano di pulizia dei brani in evidenza. */
+function repairSummary(plan: RepairPlan): string[] {
+  const lines = [
+    `<b>Brani in evidenza</b>: ${plan.tracks}`,
+    `diritti.json: <b>${escapeTelegramHtml(plan.rightsStatus)}</b> · dichiarati ${plan.declaredBefore}${
+      plan.declaredAfter !== null && plan.declaredAfter !== plan.declaredBefore
+        ? ` → ${plan.declaredAfter} dopo la riparazione`
+        : ''
+    }`,
+  ];
+  if (plan.rightsStatus !== 'valid') {
+    for (const r of plan.rightsReasons.slice(0, 3)) lines.push(`  • ${escapeTelegramHtml(r)}`);
+  }
+  if (plan.rights.status === 'ok') {
+    for (const c of plan.rights.changes) lines.push(`🛠 ${escapeTelegramHtml(c)}`);
+  } else if (plan.rights.status === 'unrepairable') {
+    lines.push(`⚠️ ${escapeTelegramHtml(plan.rights.reason)}`);
+  }
+  if (plan.duplicates.length) {
+    lines.push(`🗑 Doppioni da cancellare (${plan.duplicates.length}):`);
+    for (const d of plan.duplicates.slice(0, 10))
+      lines.push(`  • ${escapeTelegramHtml(d.pathname)}`);
+  }
+  if (plan.titles.length) {
+    lines.push(`✏️ Titoli da ripulire (${plan.titles.length}):`);
+    for (const t of plan.titles.slice(0, 10)) {
+      lines.push(`  • ${escapeTelegramHtml(t.from)} → ${escapeTelegramHtml(t.to)}`);
+    }
+  }
+  if (plan.titlesError) lines.push(`⚠️ ${escapeTelegramHtml(plan.titlesError)}`);
+  if (plan.undeclared.length) {
+    lines.push(
+      `ℹ️ ${plan.undeclared.length} brani restano senza diritti dichiarati: in Home si vedono, ma niente ricerca, condivisione né generi. Dichiarali (licenza e titolare) o toglili.`,
+    );
+  }
+  return lines;
+}
+
+async function handleFeaturedRepair(chatId: string, confirm: boolean): Promise<void> {
+  const format = { parseMode: 'HTML' as const, disableWebPagePreview: true };
+  if (!confirm) {
+    const plan = await previewFeaturedRepair();
+    if ('error' in plan) {
+      await sendTelegramMessage(chatId, `❌ ${escapeTelegramHtml(plan.error)}.`, format);
+      return;
+    }
+    const nothing =
+      plan.rights.status !== 'ok' && plan.duplicates.length === 0 && plan.titles.length === 0;
+    const lines = [
+      '🔎 <b>Anteprima della pulizia</b> (non ho cambiato niente)',
+      ...repairSummary(plan),
+      '',
+      nothing
+        ? 'Niente da riparare in automatico.'
+        : 'Per applicare scrivi <b>/evidenza ripara conferma</b>.',
+    ];
+    await sendTelegramMessage(chatId, lines.join('\n').slice(0, 3900), format);
+    return;
+  }
+  const result = await applyFeaturedRepair();
+  if ('error' in result) {
+    await sendTelegramMessage(chatId, `❌ ${escapeTelegramHtml(result.error)}.`, format);
+    return;
+  }
+  const lines = [
+    '🧹 <b>Pulizia fatta</b>',
+    ...result.done.map((d) => `✅ ${escapeTelegramHtml(d)}`),
+    ...result.failed.map((f) => `❌ ${escapeTelegramHtml(f)}`),
+  ];
+  if (result.done.length === 0 && result.failed.length === 0) lines.push('Niente da riparare.');
+  if (result.plan.undeclared.length) {
+    lines.push(
+      `ℹ️ ${result.plan.undeclared.length} brani restano senza diritti dichiarati: dichiarali o toglili.`,
+    );
+  }
+  await sendTelegramMessage(chatId, lines.join('\n').slice(0, 3900), format);
 }

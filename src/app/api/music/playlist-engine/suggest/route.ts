@@ -20,7 +20,7 @@ export const maxDuration = 120;
 const privateHeaders = { 'Cache-Control': 'private, no-store' };
 
 const PREMIUM_MESSAGE =
-  'Le proposte con l’AI sono incluse in Premium (provalo gratis per 10 giorni). «Scegli l’atmosfera» funziona anche senza.';
+  'Le proposte con l’AI sono incluse in Premium. «Scegli l’atmosfera» funziona anche senza.';
 const UNAVAILABLE_MESSAGE =
   'Le proposte con l’AI non sono disponibili in questo momento. «Scegli l’atmosfera» funziona sempre.';
 

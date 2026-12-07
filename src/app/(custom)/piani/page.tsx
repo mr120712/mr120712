@@ -1,6 +1,5 @@
 // @polsia:user-owned — pagina dei piani Solco (Free, Premium, Premium Plus, Family).
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { PlanSubscribe } from '@/components/custom/plan-subscribe';
 import { FEATURED_FREE_MONTHLY_PLAYS, FREE_MONTHLY_PLAYS } from '@/lib/business/play-quota';
 import { getSolcoProPricing } from '@/lib/business/solco-pro-pricing';
@@ -12,9 +11,9 @@ export const metadata: Metadata = {
   alternates: { canonical: '/piani' },
 };
 
-// I 40 ascolti Free valgono per brani Audius, brani di audio.com e podcast. Radio e video YouTube
+// I 10 ascolti Free valgono per brani Audius, brani di audio.com e podcast. Radio e video YouTube
 // sono senza limiti per tutti (non contano: vedi countsTowardFreeQuota), quindi non sono vantaggi
-// Premium. I brani in evidenza della Home hanno il loro conteggio Free (30 avvii al mese): si dice
+// Premium. I brani in evidenza della Home hanno il loro conteggio Free (5 avvii al mese): si dice
 // com'è, senza presentarli come un vantaggio Premium.
 const freeBenefits = [
   `${FREE_MONTHLY_PLAYS} ascolti al mese di brani Audius, audio.com e podcast con un account gratuito`,
@@ -37,8 +36,8 @@ const proBenefits = [
 
 const faq = [
   {
-    q: 'Come funziona la prova gratuita di 10 giorni?',
-    a: 'Al primo abbonamento hai 10 giorni di Premium gratis. Inserisci subito carta o PayPal, ma il primo addebito arriva solo alla fine della prova; se disdici prima non paghi nulla. La prova vale una sola volta per account.',
+    q: 'Quando viene addebitato l’abbonamento?',
+    a: 'Il primo addebito avviene subito, all’iscrizione; poi ogni mese o ogni anno, nello stesso giorno. Puoi disdire quando vuoi: Premium resta attivo fino alla fine del periodo già pagato. Per avere Premium gratis puoi invitare amici dalla pagina Premi.',
   },
   {
     q: 'Come vengo addebitato?',
@@ -89,11 +88,6 @@ export default function PlansPage() {
               : ['Tutto quello che c’è in Free', ...proBenefits],
         }))}
       />
-
-      <p className={styles.lead}>
-        Vuoi Premium gratis? <Link href="/premi#invita">Invita amici, ottieni Premium gratis</Link>:
-        30 giorni a entrambi per ogni amico che si abbona, fino a 12 mesi.
-      </p>
 
       <section className={styles.faq} aria-labelledby="faq-heading">
         <h2 id="faq-heading">Domande frequenti</h2>

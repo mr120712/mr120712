@@ -52,13 +52,9 @@ export default async function SignupPage({
                 <span>02</span>
                 <p>Salva i preferiti e crea le tue playlist.</p>
               </li>
-              <li>
-                <span>03</span>
-                <p>Invita gli amici e ottieni Premium gratis.</p>
-              </li>
             </ol>
             <p className={styles.noPayment}>
-              Nessun pagamento richiesto: 40 ascolti al mese, radio e video YouTube senza limiti.
+              Nessun pagamento richiesto: 10 ascolti al mese, radio e video YouTube senza limiti.
             </p>
           </section>
 

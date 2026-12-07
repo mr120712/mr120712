@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { FREE_TRIAL_DAYS } from '@/lib/business/free-trial';
 import {
   FEATURED_FREE_MONTHLY_PLAYS,
   FREE_MONTHLY_PLAYS,
@@ -46,14 +45,7 @@ export function GuidePlans() {
     <GuideSection
       id="piani"
       icon={Crown}
-      actions={
-        <>
-          <GuideAction href="/piani">Vedi i piani</GuideAction>
-          <GuideAction href="/premi" variant="outline">
-            Invita amici
-          </GuideAction>
-        </>
-      }
+      actions={<GuideAction href="/piani">Vedi i piani</GuideAction>}
     >
       <p>
         Solco ha un piano gratuito (<Ui>Free</Ui>) e piani a pagamento (<Ui>Premium</Ui>). Non paghi
@@ -101,24 +93,23 @@ export function GuidePlans() {
         </p>
       ) : null}
 
-      <h3>Provare Premium gratis per {FREE_TRIAL_DAYS} giorni</h3>
+      <h3>Abbonarsi a Premium</h3>
       <Steps>
         <li>
           Apri <Ui>Piani</Ui> dal menu.
         </li>
         <li>
-          Scegli un piano e tocca <Ui>Prova gratis {FREE_TRIAL_DAYS} giorni</Ui>.
+          Scegli un piano e tocca <Ui>Abbonati</Ui>.
         </li>
         <li>
-          Nella pagina sicura di pagamento inserisci la carta (oppure usa Apple Pay o Google Pay) e
-          conferma.
+          Nella pagina sicura di pagamento inserisci la carta (oppure usa Apple Pay, Google Pay o
+          PayPal) e conferma.
         </li>
       </Steps>
       <Note tone="warning">
         <p>
-          Durante la prova non paghi nulla. Alla fine dei {FREE_TRIAL_DAYS} giorni il pagamento
-          parte da solo: se non vuoi continuare, disdici prima. La prova vale una sola volta per
-          account.
+          Paghi subito il primo periodo e Premium parte all’istante. Disdici quando vuoi: l’accesso
+          resta fino alla fine del periodo già pagato, poi non paghi più nulla.
         </p>
       </Note>
 
@@ -136,19 +127,6 @@ export function GuidePlans() {
         Dopo la disdetta Premium resta attivo fino alla fine del periodo già pagato, poi non paghi
         più nulla.
       </p>
-
-      <h3>Premium gratis</h3>
-      <Points>
-        <li>
-          In <Ui>Invita amici</Ui> trovi il tuo link personale. Quando un amico si registra con il
-          tuo link e paga il suo primo abbonamento Premium (cioè dopo i suoi {FREE_TRIAL_DAYS}{' '}
-          giorni di prova), ricevete 30 giorni di Premium gratis a testa.
-        </li>
-        <li>
-          Nella stessa pagina: ogni 10 giorni in cui ascolti almeno 10 minuti ricevi 1 giorno di
-          Premium.
-        </li>
-      </Points>
     </GuideSection>
   );
 }

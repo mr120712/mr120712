@@ -1,14 +1,13 @@
-// @polsia:user-owned — landing pubblica mostrata su "/" a chi NON è loggato (il muro di login
-// reindirizza le altre rotte). Compatta: titolo, accesso ben visibile e piani subito sotto, senza
-// video. In alto il menu "Lingua" (italiano, inglese, spagnolo, francese, tedesco, portoghese), una
-// tendina animata (landing/language-menu.tsx); sul vinile animazioni «AI» solo decorative.
+// @polsia:user-owned — landing pubblica con accesso, scelta della lingua e piani.
 'use client';
 
 import { ArrowUpRight, Disc3, Mic, Radio } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { AiNeuralField } from '@/components/custom/landing/ai-neural-field';
+import { BeatMarquee, ScrollProgress, TiltCard } from '@/components/custom/landing/landing-motion';
 import { LanguageMenu } from '@/components/custom/landing/language-menu';
+import { SectionParticles } from '@/components/custom/landing/section-particles';
+import { VinylJourney } from '@/components/custom/landing/vinyl-journey';
 import { getSolcoProPricing } from '@/lib/business/solco-pro-pricing';
 import {
   DEFAULT_LANDING_LOCALE,
@@ -105,6 +104,7 @@ export function LandingPage() {
 
   return (
     <main className={styles.page}>
+      <ScrollProgress />
       <section aria-labelledby="landing-title">
         <div className={styles.heroContent}>
           <header className={styles.topbar}>
@@ -112,83 +112,57 @@ export function LandingPage() {
               <Disc3 aria-hidden="true" />
               Solco
             </Link>
-            <div className={styles.topActions}>
-              <LanguageMenu
-                value={locale}
-                options={LANDING_LOCALES}
-                label={t.languageLabel}
-                onChange={changeLocale}
-              />
-              <Link className={styles.topLogin} href="/login">
-                {t.login}
-              </Link>
-            </div>
+            <LanguageMenu
+              value={locale}
+              options={LANDING_LOCALES}
+              label={t.languageLabel}
+              onChange={changeLocale}
+            />
           </header>
 
-          <div className={styles.spread}>
-            <div className={styles.copy}>
-              <h1 id="landing-title" className={styles.title}>
-                {t.titleLine1}
-                <br />
-                <span className={styles.titleAccent}>{t.titleLine2}</span>
-              </h1>
-              <p className={styles.lead}>{t.lead}</p>
-              <div className={styles.actions}>
-                <Link className={styles.secondary} href="/login">
-                  {t.ctaLogin}
-                </Link>
-              </div>
-              <p className={styles.legal}>
-                {t.legal.before}
-                <Link href="/terms">{t.legal.terms}</Link>
-                {t.legal.middle}
-                <Link href="/privacy">{t.legal.privacy}</Link>
-                {t.legal.after}
-                {t.appLanguageNote ? ` ${t.appLanguageNote}` : null}
-              </p>
-              {/* Guida per chi inizia (/guida, pubblica e in italiano: l'etichetta lo dice). */}
-              <p className={styles.legal}>
-                <Link href="/guida" hrefLang="it" className={styles.guideLink}>
-                  {t.guideLink}
-                </Link>
-              </p>
-            </div>
-            {/* Vinile con effetti «AI»: rete neurale animata, riflesso che gira come il disco, onde
-                sonore ed equalizzatore. Solo decorativo; fermo con «riduci movimento». */}
-            <div className={styles.heroArt} aria-hidden="true">
-              <AiNeuralField className={styles.artNeural} />
-              <span className={styles.artSheen} />
-              <span className={styles.artRings}>
-                <i />
-                <i />
-                <i />
-              </span>
-              <span className={styles.artEq}>
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-              </span>
-            </div>
+          <VinylJourney
+            titleLine1={t.titleLine1}
+            titleLine2={t.titleLine2}
+            ctaLogin={t.ctaLogin}
+            journey={t.journey}
+          />
+
+          <div className={styles.heroFoot}>
+            <p className={styles.legal}>
+              {t.legal.before}
+              <Link href="/terms">{t.legal.terms}</Link>
+              {t.legal.middle}
+              <Link href="/privacy">{t.legal.privacy}</Link>
+              {t.legal.after}
+              {t.appLanguageNote ? ` ${t.appLanguageNote}` : null}
+            </p>
+            {/* Guida per chi inizia (/guida, pubblica e in italiano: l'etichetta lo dice). */}
+            <p className={styles.legal}>
+              <Link href="/guida" hrefLang="it" className={styles.guideLink}>
+                {t.guideLink}
+              </Link>
+            </p>
           </div>
+
           <nav className={styles.listeningLinks} aria-label={t.kicker}>
             {listeningLinks.map(({ href, key, icon: Icon }) => (
-              <Link key={href} href={href}>
+              <Link key={href} href={href} data-landing-particles="">
+                <SectionParticles />
                 <Icon aria-hidden="true" />
                 <span>{t.listening[key]}</span>
                 <ArrowUpRight aria-hidden="true" />
               </Link>
             ))}
           </nav>
+          {/* Nastro decorativo con le parole del kicker (nella lingua scelta). */}
+          <BeatMarquee words={t.kicker.split(' · ')} />
         </div>
       </section>
 
       <div className={styles.inner}>
         <section className={styles.plans} aria-labelledby="landing-plans-heading">
-          <div className={styles.plansHead}>
+          <div className={styles.plansHead} data-landing-particles="">
+            <SectionParticles />
             <p className={styles.eyebrow}>{t.plansEyebrow}</p>
             <h2 id="landing-plans-heading" className={styles.plansTitle}>
               {t.plansTitle}
@@ -203,12 +177,14 @@ export function LandingPage() {
               const featured = plan.id === FEATURED_PLAN;
               const free = plan.monthlyEuroCents === 0;
               return (
-                <div
+                <TiltCard
                   key={plan.id}
+                  max={5}
                   className={
                     featured ? `${styles.planCard} ${styles.planFeatured}` : styles.planCard
                   }
                 >
+                  <SectionParticles />
                   {featured ? <span className={styles.planBadge}>{t.recommended}</span> : null}
                   <p className={styles.planName}>{plan.name}</p>
                   {summary?.tagline ? (
@@ -231,7 +207,7 @@ export function LandingPage() {
                   <Link className={featured ? styles.planCtaPrimary : styles.planCta} href="/login">
                     {free ? t.planCtaFree : t.planCtaPaid}
                   </Link>
-                </div>
+                </TiltCard>
               );
             })}
           </div>

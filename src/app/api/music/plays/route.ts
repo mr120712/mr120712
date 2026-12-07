@@ -6,7 +6,7 @@
 // (audio.com, `audiocom:<id>`: vedi permitRecordsPlay). Nessuna route vedrà mai quell'audio,
 // quindi qui il permesso REGISTRA l'ascolto Free (stessa scrittura delle route di stream, con la
 // finestra di 30 minuti per i riascolti) e il player non fa partire l'audio senza questo sì.
-// I brani in evidenza della Home (`upload:<pathname>`, conteggio Free a parte di 30 avvii al mese)
+// I brani in evidenza della Home (`upload:<pathname>`, conteggio Free a parte di 5 avvii al mese)
 // sono solo verificati qui, come Audius: registra la loro route /api/music/home-tracks/stream.
 import 'server-only';
 import { NextResponse } from 'next/server';

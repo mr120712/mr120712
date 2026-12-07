@@ -40,6 +40,8 @@ vi.mock('@/lib/business/play-quota.server', () => ({
 vi.mock('@/lib/db', () => ({ prisma: { listeningEntry: { count: mocks.listeningCount } } }));
 
 import {
+  fallbackAnswer,
+  plainText,
   readAccountStatus,
   runSupportAgent,
   SUPPORT_AGENT_SYSTEM_PROMPT,
@@ -101,7 +103,7 @@ describe('agente di assistenza Solco', () => {
     vi.resetAllMocks();
     mocks.keyUsable.mockReturnValue(true);
     mocks.premiumAccessSource.mockResolvedValue(null);
-    mocks.monthlyPlays.mockResolvedValue(12);
+    mocks.monthlyPlays.mockResolvedValue(6);
     mocks.monthlyFeaturedPlays.mockResolvedValue(3);
     mocks.listeningCount.mockResolvedValue(5);
   });
@@ -110,12 +112,12 @@ describe('agente di assistenza Solco', () => {
     fakeStreams([
       { deltas: ['Controllo il tuo account.'], message: toolUse },
       {
-        deltas: ['Ti restano ', '28 ascolti.'],
+        deltas: ['Ti restano ', '4 ascolti.'],
         message: { stop_reason: 'end_turn', content: [{ type: 'text', text: '…' }] },
       },
     ]);
 
-    expect(await answer()).toBe('Controllo il tuo account.\n\nTi restano 28 ascolti.');
+    expect(await answer()).toBe('Controllo il tuo account.\n\nTi restano 4 ascolti.');
     expect(mocks.premiumAccessSource).toHaveBeenCalledWith('user-1');
 
     const second = mocks.stream.mock.calls[1]?.[0];
@@ -126,8 +128,8 @@ describe('agente di assistenza Solco', () => {
     expect(JSON.parse(result.content)).toMatchObject({
       connesso: true,
       piano: 'Free',
-      ascolti_brani_e_podcast: { usati: 12, limite: 40, rimasti: 28 },
-      ascolti_brani_in_evidenza: { usati: 3, limite: 30, rimasti: 27 },
+      ascolti_brani_e_podcast: { usati: 6, limite: 10, rimasti: 4 },
+      ascolti_brani_in_evidenza: { usati: 3, limite: 5, rimasti: 2 },
       registrazioni_diario: { usate: 5, limite: 40, rimaste: 35 },
     });
   });
@@ -201,5 +203,59 @@ describe('agente di assistenza Solco', () => {
         { role: 'user', content: 'Come cerco?' },
       ]),
     ).toEqual([{ role: 'user', content: 'Come cerco?' }]);
+  });
+});
+
+describe('fallbackAnswer — senza Claude risponde la riserva AI interna di Solco', () => {
+  const turns = [{ role: 'user' as const, content: 'Quanti ascolti mi restano?' }];
+
+  it('stessa guida e regole, stato dell’account già letto nel prompt, conversazione intera', async () => {
+    mocks.premiumAccessSource.mockResolvedValue(null);
+    mocks.monthlyPlays.mockResolvedValue(3);
+    mocks.monthlyFeaturedPlays.mockResolvedValue(0);
+    mocks.listeningCount.mockResolvedValue(0);
+    const reserveChat = vi.fn(async (_opts: unknown) => '**Ti restano** 7 ascolti questo mese.');
+    const answer = await fallbackAnswer({
+      turns,
+      user: { id: 'u1', emailVerified: true },
+      deps: { reserveChat, reserveConfigured: () => true },
+    });
+    expect(answer).toBe('Ti restano 7 ascolti questo mese.');
+    const { messages } = reserveChat.mock.calls[0]?.[0] as {
+      messages: { role: string; content: string }[];
+    };
+    expect(messages[0]?.content.startsWith(SUPPORT_AGENT_SYSTEM_PROMPT)).toBe(true);
+    expect(messages[1]?.content).toContain('"connesso":true');
+    expect(messages[1]?.content).toContain('"usati":3');
+    expect(messages.at(-1)).toEqual({ role: 'user', content: 'Quanti ascolti mi restano?' });
+    expect(mocks.chat).not.toHaveBeenCalled();
+  });
+
+  it('riserva non configurata o in errore → il proxy Polsia di prima', async () => {
+    mocks.chat.mockResolvedValue('risposta del proxy');
+    expect(
+      await fallbackAnswer({ turns, user: null, deps: { reserveConfigured: () => false } }),
+    ).toBe('risposta del proxy');
+    const failing = vi.fn(async () => {
+      throw new Error('giù');
+    });
+    expect(
+      await fallbackAnswer({
+        turns,
+        user: null,
+        deps: { reserveChat: failing, reserveConfigured: () => true },
+      }),
+    ).toBe('risposta del proxy');
+  });
+
+  it('nessuna AI configurata → il messaggio «non configurato»', async () => {
+    mocks.chat.mockRejectedValue(new mocks.MockAiConfigurationError('no key'));
+    expect(
+      await fallbackAnswer({ turns, user: null, deps: { reserveConfigured: () => false } }),
+    ).toBe(SUPPORT_NOT_CONFIGURED);
+  });
+
+  it('plainText toglie il Markdown', () => {
+    expect(plainText('## Titolo\n- uno\n- **due**\n`/piani`')).toBe('Titolo\n• uno\n• due\n/piani');
   });
 });

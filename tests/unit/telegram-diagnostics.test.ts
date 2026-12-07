@@ -14,7 +14,6 @@ vi.mock('@/lib/env', () => ({ env: mocks.env }));
 vi.mock('@/lib/site', () => ({ siteUrl: 'https://solco.test' }));
 
 import {
-  inviteLinkForCode,
   telegramBotDiagnostics,
   telegramMenuUrl,
   telegramWebhookUrl,
@@ -46,7 +45,6 @@ afterEach(() => vi.unstubAllGlobals());
 describe('il bot è collegato a www.solcomusic.online (non al canonical del sito)', () => {
   it('webhook, link di invito e menu usano www (il dominio nudo fa 308, Telegram non lo segue)', () => {
     expect(telegramWebhookUrl()).toBe('https://www.solcomusic.online/api/telegram/webhook');
-    expect(inviteLinkForCode('ABC123')).toBe('https://www.solcomusic.online/invito/ABC123');
     expect(telegramMenuUrl()).toBe('https://www.solcomusic.online');
   });
 });

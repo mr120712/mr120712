@@ -367,9 +367,15 @@ const CASES: Case[] = [
   },
   {
     id: 'stripe-past-due',
-    rule: 'rinnovo non riuscito, in tolleranza',
+    rule: 'rinnovo non riuscito, in tolleranza (nuovo periodo iniziato da 2 giorni)',
     sources: ['stripe'],
-    rows: [stripe('past_due', days(2))],
+    rows: [stripe('past_due', days(28))],
+  },
+  {
+    id: 'stripe-past-due-over',
+    rule: 'rinnovo non riuscito da più di 7 giorni: Free anche se il periodo non è finito',
+    sources: [],
+    rows: [stripe('past_due', days(20))],
   },
   {
     id: 'stripe-cancel-at-end',
@@ -431,12 +437,35 @@ const CASES: Case[] = [
   { id: 'paypal-active', rule: 'attivo', sources: ['paypal'], rows: [paypal('ACTIVE')] },
   {
     id: 'paypal-approved',
-    rule: 'approvato, attivazione in corso',
+    rule: 'approvato, attivazione in corso (da meno di un giorno)',
     sources: ['paypal'],
-    rows: [paypal('APPROVED')],
+    rows: [paypal('APPROVED', { createdAt: new Date(NOW.getTime() - 3_600_000) })],
+  },
+  {
+    id: 'paypal-approved-old',
+    rule: 'approvato da più di un giorno senza incasso: Free',
+    sources: [],
+    rows: [paypal('APPROVED', { createdAt: days(-2) })],
+  },
+  {
+    id: 'paypal-active-overdue',
+    rule: 'ACTIVE ma rinnovo non incassato da più di 7 giorni: Free',
+    sources: [],
+    rows: [paypal('ACTIVE', { nextBillingAt: days(-8) })],
   },
   { id: 'paypal-suspended', rule: 'sospeso', sources: [], rows: [paypal('SUSPENDED')] },
-  { id: 'paypal-cancelled', rule: 'cancellato', sources: [], rows: [paypal('CANCELLED')] },
+  {
+    id: 'paypal-cancelled',
+    rule: 'disdetto ma pagato fino al prossimo addebito',
+    sources: ['paypal'],
+    rows: [paypal('CANCELLED')],
+  },
+  {
+    id: 'paypal-cancelled-ended',
+    rule: 'disdetto e periodo pagato finito',
+    sources: [],
+    rows: [paypal('CANCELLED', { nextBillingAt: days(-1) })],
+  },
   { id: 'paypal-expired', rule: 'scaduto', sources: [], rows: [paypal('EXPIRED')] },
   {
     id: 'paypal-pending',
@@ -450,7 +479,7 @@ const CASES: Case[] = [
     sources: [],
     rows: [
       paypal('ACTIVE', { createdAt: days(-90) }),
-      paypal('CANCELLED', { createdAt: days(-2) }),
+      paypal('CANCELLED', { createdAt: days(-40), nextBillingAt: days(-5) }),
     ],
   },
 
@@ -934,12 +963,12 @@ describe('Pro e Free dell’admin = hasPremiumAccess sugli stessi dati', () => {
       Math.round((proByAccess.length / activeCases.length) * 1000) / 10,
     );
     // Numeri attesi scritti per esteso, così un errore uguale nei due percorsi non passa.
-    // 63 account, 7 bloccati: 56 attivi, 23 Pro (multi-source conta una volta sola).
+    // 67 account, 7 bloccati: 60 attivi, 24 Pro (multi-source conta una volta sola).
     expect(stats.plans).toEqual({
-      free: 33,
-      pro: 23,
-      proShare: 41.1,
-      proBySource: { stripe: 7, paypal: 3, inApp: 7, solcoPro: 3, rewards: 4, unlimited: 1 },
+      free: 36,
+      pro: 24,
+      proShare: 40,
+      proBySource: { stripe: 7, paypal: 4, inApp: 7, solcoPro: 3, rewards: 4, unlimited: 1 },
     });
   });
 
@@ -1000,7 +1029,7 @@ describe('Pro e Free dell’admin = hasPremiumAccess sugli stessi dati', () => {
     expect(live.apple).not.toHaveBeenCalled();
     expect(live.google).not.toHaveBeenCalled();
     // Conta lo stato salvato: lo stesso risultato di prima.
-    expect(stats.plans.pro).toBe(23);
+    expect(stats.plans.pro).toBe(24);
     // Solo le tre query SQL, tutte parametrizzate con l'istante del calcolo.
     expect(rawQueries).toHaveLength(3);
     for (const query of rawQueries) expect(query.sql).not.toContain('2026-');

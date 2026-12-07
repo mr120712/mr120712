@@ -8,7 +8,7 @@
 // direttamente da audio.com. L'id però è proprio, `audiocom:<id>` (audioComQualifiedId), e il
 // player lo tratta come le fonti contate: prima di far partire l'audio chiede il permesso a
 // /api/music/plays, quindi serve un account (gli ospiti vedono l'invito ad accedere) e l'ascolto
-// conta nei 40 ascolti Free del mese come Audius e podcast (Premium illimitato; riascoltare lo
+// conta nei 10 ascolti Free del mese come Audius e podcast (Premium illimitato; riascoltare lo
 // stesso brano entro 30 minuti non conta). Siccome nessuna route di stream di Solco vede
 // quell'audio, è il permesso stesso a registrare l'ascolto (vedi permitRecordsPlay in
 // play-quota.ts). Come i file pubblici: niente cronologia (non porta lo streamUrl), niente

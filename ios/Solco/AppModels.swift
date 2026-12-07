@@ -1,32 +1,40 @@
 // @polsia:user-owned
 import Foundation
 
+/// Le sezioni dell'app, come la barra in basso del sito (Home, Cerca, Radio, Podcast, Libreria) più il
+/// Profilo (account, Premium, community, messaggi).
 enum SolcoSection: String, CaseIterable, Identifiable {
+    case home
     case discover
-    case community
-    case messages
-    case player
-    case account
+    case radio
+    case podcasts
+    case library
+    case profile
 
     var id: String { rawValue }
 
+    /// Le schede della barra in basso su iPhone (il Profilo si apre dall'icona in alto).
+    static let tabs: [SolcoSection] = [.home, .discover, .radio, .podcasts, .library]
+
     var titleKey: String {
         switch self {
-        case .discover: "nav.discover"
-        case .community: "nav.community"
-        case .messages: "nav.messages"
-        case .player: "nav.player"
-        case .account: "nav.account"
+        case .home: "Home"
+        case .discover: "Cerca"
+        case .radio: "Radio"
+        case .podcasts: "Podcast"
+        case .library: "Libreria"
+        case .profile: "Profilo"
         }
     }
 
     var symbol: String {
         switch self {
-        case .discover: "waveform"
-        case .community: "person.2"
-        case .messages: "bubble.left.and.bubble.right"
-        case .player: "music.note.list"
-        case .account: "person.crop.circle"
+        case .home: "house"
+        case .discover: "magnifyingglass"
+        case .radio: "dot.radiowaves.left.and.right"
+        case .podcasts: "mic"
+        case .library: "square.stack"
+        case .profile: "person.crop.circle"
         }
     }
 }
@@ -58,6 +66,8 @@ struct AudiusTrack: Decodable, Identifiable, Hashable {
     let playbackReason: String
     var albumId: String? = nil
     var fullAccess: String? = nil
+    /// Fonti del sito diverse dall'album Audius verificato (SiteModels.swift).
+    var playback: TrackPlayback? = nil
 
     var displayArtist: String { artistName ?? artistHandle ?? Copy.unknownArtist }
     var fullTrackAccess: MusicFullTrackAccess { MusicFullTrackAccess.map(fullAccess) }

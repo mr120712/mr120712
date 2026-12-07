@@ -2,10 +2,11 @@
 
 'use client';
 
-import { ChevronDown, Disc3, Menu } from 'lucide-react';
+import { ChevronDown, Disc3, LogOut, Menu } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import * as React from 'react';
+import { toast } from 'sonner';
 import { AuthNav } from '@/components/custom/auth-nav';
 import { SnowToggle } from '@/components/custom/snowfall';
 import { TelegramButton } from '@/components/custom/telegram-button';
@@ -22,7 +23,8 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useSession } from '@/lib/auth-client';
 import { siteName } from '@/lib/brand';
-import { type NavGroup, type NavItem, navItems } from '@/lib/nav';
+import { SIGN_OUT_FAILED_MESSAGE, signOutAndStopMusic } from '@/lib/music/player-session';
+import { hidesTabBar, type NavGroup, type NavItem, navItems, tabItems } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 
 // The installed auth module owns the reactive account actions and session seam.
@@ -126,6 +128,11 @@ export function AppTopBar() {
   const [open, setOpen] = React.useState(false);
 
   const pathname = usePathname();
+
+  // Menu del telefono: senza le voci che la barra delle schede in basso mostra già (Cerca, Radio,
+  // Podcast, Libreria), dove quella barra è visibile. Sul computer restano nella barra in alto.
+  const tabHrefs = new Set(hidesTabBar(pathname) ? [] : tabItems.map((tab) => tab.href));
+  const drawerSlots = buildPrimarySlots(primary.filter((item) => !tabHrefs.has(item.href)));
 
   // Exact match for the root; segment-boundary match for everything else so
   // '/blog' highlights on '/blog/post' but '/' never matches every route.
@@ -253,8 +260,9 @@ export function AppTopBar() {
           )}
         </div>
 
-        {/* Right cluster: ml-auto pushes it right at every breakpoint */}
-        <div className="ml-auto flex items-center gap-1">
+        {/* Right cluster: ml-auto pushes it right at every breakpoint. 8px tra i pulsanti (touch
+            spacing) e, sul telefono, aree da 44px (touch target). */}
+        <div className="ml-auto flex items-center gap-2">
           <SnowToggle />
           {/* Desktop secondary buttons */}
           <div className="hidden items-center gap-1 md:flex">
@@ -266,13 +274,13 @@ export function AppTopBar() {
               </Button>
             ))}
           </div>
-          <AuthNav className="flex items-center gap-1" />
+          <AuthNav className="flex items-center gap-2" />
 
           {/* Mobile (below md): burger + drawer — only when there's something to collapse */}
           {collapsedCount > 0 && (
             <Sheet open={open} onOpenChange={setOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="md:hidden">
+                <Button variant="ghost" size="icon" className="size-11 md:hidden">
                   <Menu />
                   <span className="sr-only">Apri il menu</span>
                 </Button>
@@ -285,8 +293,8 @@ export function AppTopBar() {
                   aria-label="Navigazione mobile"
                   className="mt-6 flex flex-col gap-1 overflow-y-auto"
                 >
-                  {/* All slots, no overflow; a `menu` slot becomes a labeled section. */}
-                  {slots.map((slot) =>
+                  {/* All slots but the tab-bar ones, no overflow; a `menu` slot becomes a labeled section. */}
+                  {drawerSlots.map((slot) =>
                     slot.type === 'link' ? (
                       <Button
                         key={slot.item.href}
@@ -355,6 +363,8 @@ export function AppTopBar() {
                   <div className="mt-2 flex flex-col gap-1 border-t border-border pt-4">
                     <TelegramButton variant="menu" onClick={() => setOpen(false)} />
                   </div>
+                  {/* «Esci» sul telefono sta qui, non nell'header: una sola azione principale in alto. */}
+                  {isAuthenticated ? <SignOutMenuItem onDone={() => setOpen(false)} /> : null}
                 </nav>
               </SheetContent>
             </Sheet>
@@ -362,6 +372,26 @@ export function AppTopBar() {
         </div>
       </nav>
     </header>
+  );
+}
+
+/** «Esci» in fondo al menu del telefono (sul computer resta accanto al profilo, in AuthNav). */
+function SignOutMenuItem({ onDone }: { onDone: () => void }) {
+  return (
+    <div className="mt-2 border-t border-border pt-4">
+      <Button
+        type="button"
+        variant="ghost"
+        className="h-11 w-full justify-start text-muted-foreground"
+        onClick={async () => {
+          onDone();
+          if (!(await signOutAndStopMusic('/'))) toast.error(SIGN_OUT_FAILED_MESSAGE);
+        }}
+      >
+        <LogOut aria-hidden="true" />
+        Esci
+      </Button>
+    </div>
   );
 }
 
@@ -375,7 +405,8 @@ export function SiteFooter() {
   if (footer.length === 0) return null;
 
   return (
-    <footer className="border-t border-border">
+    // pb-20: spazio sotto l'ultima riga per il pulsante fisso dell'assistenza, che non la copre.
+    <footer className="border-t border-border pb-20">
       <nav
         aria-label="Navigazione a piè di pagina"
         className="mx-auto flex max-w-screen-xl flex-wrap items-center gap-1 px-4 py-6 text-sm"

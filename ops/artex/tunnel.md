@@ -22,12 +22,16 @@ nodes can see it.
 
 Do **not** do either of these:
 
-- Change `ARTEX_BIND_ADDR` to `0.0.0.0`. The UI has a setup-token first login,
-  but it's not meant to live on the public internet, and the MITM proxy on
-  `:8788` certainly isn't.
-- Put the VPS behind Cloudflare or a reverse proxy and reach it that way. ARTEX
-  isn't a public-facing app; the attack surface of exposing a pentesting tool
-  outweighs the convenience.
+- Change `ARTEX_BIND_ADDR` to `0.0.0.0`. ARTEX must keep binding to loopback;
+  the MITM proxy on `:8788` especially must never face the internet.
+- Expose ARTEX's port directly, or put any **unauthenticated** reverse proxy in
+  front. A pentesting tool's login page does not belong naked on the internet.
+
+The one supported public path is the bundled `caddy` service, and only because
+it is gated by a **client certificate** (mutual TLS, see `make-client-cert.sh`
+and the README's "Access gate"): Caddy refuses the handshake without your cert,
+so ARTEX is never actually naked on the internet. ARTEX itself still binds
+loopback; Caddy reaches it over the private docker network.
 
 ## Troubleshooting
 

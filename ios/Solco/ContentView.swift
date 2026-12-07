@@ -4,8 +4,8 @@ import SwiftUI
 struct ContentView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage("solco.onboarding.completed") private var onboardingCompleted = false
-    @State private var phoneSection: SolcoSection = .discover
-    @State private var tabletSection: SolcoSection? = .discover
+    @State private var phoneSection: SolcoSection = .home
+    @State private var tabletSection: SolcoSection? = .home
     @StateObject private var audioPlayer = AudiusMusicPlayer()
 
     var body: some View {
@@ -19,16 +19,61 @@ struct ContentView: View {
             }
         }
         .environmentObject(audioPlayer)
-        .background(SolcoPalette.background.ignoresSafeArea())
+        .solcoScreenBackground()
+        // I brani offline sono dell'account che li ha scaricati (come il sito). Solo con una risposta
+        // del server: senza rete non si cancella nulla.
+        .task {
+            do {
+                let user = try await APIClient.shared.currentSession()
+                OfflineStore.shared.claim(userID: user?.id)
+            } catch {}
+        }
+        // Limite Free finito: Premium in primo piano, come il blocco del player del sito.
+        .sheet(isPresented: Binding(
+            get: { audioPlayer.paywallReason != nil },
+            set: { if !$0 { audioPlayer.paywallReason = nil } }
+        )) {
+            NavigationStack {
+                PremiumView()
+                    .safeAreaInset(edge: .top) {
+                        if let reason = audioPlayer.paywallReason {
+                            Text(reason)
+                                .font(.solcoBody(.footnote, weight: .semibold))
+                                .foregroundStyle(SolcoPalette.ink)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(12)
+                                .background(SolcoPalette.brandGradient)
+                        }
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Chiudi") { audioPlayer.paywallReason = nil }
+                        }
+                    }
+            }
+            .environmentObject(audioPlayer)
+            .preferredColorScheme(.dark)
+        }
     }
 
     private var phoneNavigation: some View {
         TabView(selection: $phoneSection) {
-            ForEach(SolcoSection.allCases) { section in
+            ForEach(SolcoSection.tabs) { section in
                 NavigationStack {
                     sectionContent(section)
                         .safeAreaInset(edge: .bottom, spacing: 0) {
                             AudiusMiniPlayer()
+                        }
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                NavigationLink {
+                                    ProfileView()
+                                } label: {
+                                    Image(systemName: "person.crop.circle")
+                                        .foregroundStyle(SolcoPalette.lime)
+                                }
+                                .accessibilityLabel(Text("Profilo"))
+                            }
                         }
                 }
                 .tabItem {
@@ -57,12 +102,12 @@ struct ContentView: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(SolcoPalette.background)
+            .solcoScreenBackground()
             .navigationTitle("SOLCO")
             .navigationSplitViewColumnWidth(min: 230, ideal: 260)
         } detail: {
             NavigationStack {
-                sectionContent(tabletSection ?? .discover)
+                sectionContent(tabletSection ?? .home)
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         AudiusMiniPlayer()
                     }
@@ -73,16 +118,18 @@ struct ContentView: View {
     @ViewBuilder
     private func sectionContent(_ section: SolcoSection) -> some View {
         switch section {
+        case .home:
+            HomeView()
         case .discover:
             DiscoveryView()
-        case .community:
-            CommunityView()
-        case .messages:
-            MessagesInboxView()
-        case .player:
-            PlayerLandingView()
-        case .account:
-            AccountView()
+        case .radio:
+            RadioView()
+        case .podcasts:
+            PodcastsView()
+        case .library:
+            LibraryView()
+        case .profile:
+            ProfileView()
         }
     }
 }
@@ -109,16 +156,16 @@ private struct OnboardingView: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 SolcoMark()
-                    .stroke(SolcoPalette.lime, style: SolcoMark().strokeStyle(in: CGRect(x: 0, y: 0, width: 42, height: 42)))
+                    .stroke(SolcoPalette.brandGradient, style: SolcoMark().strokeStyle(in: CGRect(x: 0, y: 0, width: 42, height: 42)))
                     .frame(width: 42, height: 42)
                     .accessibilityLabel(Text("brand.accessibility"))
                 Text("SOLCO")
-                    .font(.system(.headline, design: .rounded).weight(.bold))
+                    .font(.solcoDisplay(.headline, weight: .bold))
                     .tracking(2.5)
                     .foregroundStyle(SolcoPalette.foreground)
                 Spacer()
                 Text("onboarding.counter \(selectedPage + 1) \(OnboardingPage.all.count)")
-                    .font(.subheadline.monospacedDigit())
+                    .font(.solcoBody(.subheadline).monospacedDigit())
                     .foregroundStyle(SolcoPalette.muted)
             }
             .padding(.horizontal, 24)
@@ -130,14 +177,15 @@ private struct OnboardingView: View {
                         Spacer(minLength: 12)
                         Image(systemName: page.symbol)
                             .font(.system(size: markSize * 0.55, weight: .light))
-                            .foregroundStyle(SolcoPalette.lime)
+                            .foregroundStyle(SolcoPalette.brandGradient)
+                            .shadow(color: SolcoPalette.lime.opacity(0.35), radius: 24)
                             .frame(maxWidth: .infinity, minHeight: markSize + 36, alignment: .leading)
                         Text(LocalizedStringKey(page.title))
-                            .font(.system(.largeTitle, design: .rounded).weight(.semibold))
+                            .font(.solcoDisplay(.largeTitle, weight: .semibold))
                             .foregroundStyle(SolcoPalette.foreground)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(LocalizedStringKey(page.body))
-                            .font(.body)
+                            .font(.solcoBody(.body))
                             .lineSpacing(6)
                             .foregroundStyle(SolcoPalette.muted)
                             .fixedSize(horizontal: false, vertical: true)
@@ -153,7 +201,7 @@ private struct OnboardingView: View {
             HStack(spacing: 8) {
                 ForEach(OnboardingPage.all) { page in
                     Capsule()
-                        .fill(selectedPage == page.id ? SolcoPalette.lime : SolcoPalette.border)
+                        .fill(selectedPage == page.id ? AnyShapeStyle(SolcoPalette.brandGradient) : AnyShapeStyle(SolcoPalette.border))
                         .frame(width: selectedPage == page.id ? 24 : 7, height: 7)
                 }
             }
@@ -161,7 +209,7 @@ private struct OnboardingView: View {
 
             Button(action: advance) {
                 Text(selectedPage == OnboardingPage.all.count - 1 ? "onboarding.start" : "common.continue")
-                    .font(.system(.headline, design: .rounded).weight(.semibold))
+                    .font(.solcoDisplay(.headline, weight: .semibold))
                     .frame(maxWidth: .infinity, minHeight: 54)
             }
             .buttonStyle(SolcoPrimaryButtonStyle())
@@ -169,7 +217,7 @@ private struct OnboardingView: View {
             .padding(.bottom, 24)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(SolcoPalette.background)
+        .solcoScreenBackground()
     }
 
     private func advance() {
@@ -198,24 +246,5 @@ struct SolcoMark: Shape {
 
     func strokeStyle(in rect: CGRect) -> StrokeStyle {
         StrokeStyle(lineWidth: rect.width * 35.2 / 512, lineCap: .round, lineJoin: .round)
-    }
-}
-
-struct SolcoPrimaryButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(SolcoPalette.ink)
-            .background(SolcoPalette.lime.opacity(configuration.isPressed ? 0.82 : 1))
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-    }
-}
-
-struct SolcoSecondaryButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(SolcoPalette.foreground)
-            .background(SolcoPalette.surface.opacity(configuration.isPressed ? 0.65 : 1))
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(SolcoPalette.border, lineWidth: 1))
     }
 }

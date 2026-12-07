@@ -1,7 +1,11 @@
 // @polsia:user-owned — abbonamenti con PayPal Subscriptions sull'account PayPal Business del
 // titolare (PAYPAL_CLIENT_ID / PAYPAL_CLIENT_SECRET, PAYPAL_ENV=live|sandbox).
 // Prodotto e piani PayPal vengono creati alla prima richiesta dai prezzi del listino Solco.
+// Lo stato arriva dalla conferma al ritorno, dal webhook verificato da PayPal
+// (/api/subscriptions/paypal/webhook, PAYPAL_WEBHOOK_ID) e da una riverifica oraria: il webhook è
+// solo un innesco, si rilegge sempre l'abbonamento da PayPal.
 import 'server-only';
+import { createHash } from 'node:crypto';
 import { planPrice } from '@/lib/business/stripe-subscriptions.server';
 import type { BillingPeriod, PaidPlanId } from '@/lib/contracts/subscriptions';
 import { prisma } from '@/lib/db';
@@ -86,6 +90,8 @@ async function paypalRequest(
   path: string,
   body: unknown,
   fetcher: FetchLike,
+  /** PayPal-Request-Id: la stessa richiesta ripetuta non crea un secondo oggetto su PayPal. */
+  requestId?: string,
 ): Promise<PayPalObject> {
   const token = await accessToken(fetcher);
   let response: Response;
@@ -96,6 +102,7 @@ async function paypalRequest(
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
         Accept: 'application/json',
+        ...(method === 'POST' && requestId ? { 'PayPal-Request-Id': requestId } : {}),
       },
       body: method === 'POST' ? JSON.stringify(body ?? {}) : undefined,
       cache: 'no-store',
@@ -120,6 +127,8 @@ async function ensureProduct(fetcher: FetchLike) {
     '/v1/catalogs/products',
     { name: 'Solco Premium', type: 'SERVICE', category: 'SOFTWARE' },
     fetcher,
+    // Due richieste in parallelo alla prima attivazione: un solo prodotto su PayPal.
+    'solco-product-v1',
   );
   const id = String(product.id ?? '');
   if (!id) throw new PayPalSubscriptionError('paypal_error', 'Prodotto PayPal non creato.');
@@ -170,6 +179,7 @@ export async function ensurePayPalPlan(
       payment_preferences: { auto_bill_outstanding: true, payment_failure_threshold: 3 },
     },
     fetcher,
+    `solco-plan-${key}`,
   );
   const id = String(plan.id ?? '');
   if (!id) throw new PayPalSubscriptionError('paypal_error', 'Piano PayPal non creato.');
@@ -190,6 +200,7 @@ export async function createPayPalSubscription(
     trialDays?: number;
   },
   fetcher: FetchLike = fetch,
+  now = new Date(),
 ) {
   const paypalPlanId = await ensurePayPalPlan(
     input.planId,
@@ -197,6 +208,11 @@ export async function createPayPalSubscription(
     fetcher,
     input.trialDays ?? 0,
   );
+  const minute = Math.floor(now.getTime() / 60_000);
+  const requestId = `solco-sub-${createHash('sha256')
+    .update([input.userId, input.planId, input.period, input.trialDays ?? 0, minute].join('|'))
+    .digest('hex')
+    .slice(0, 40)}`;
   const subscription = await paypalRequest(
     'POST',
     '/v1/billing/subscriptions',
@@ -213,6 +229,7 @@ export async function createPayPalSubscription(
       },
     },
     fetcher,
+    requestId,
   );
   const links = Array.isArray(subscription.links) ? (subscription.links as PayPalObject[]) : [];
   const approve = links.find((link) => link.rel === 'approve')?.href;
@@ -278,6 +295,31 @@ export async function confirmPayPalSubscription(
       'L’abbonamento non è stato approvato su PayPal.',
     );
   }
+  const row = await storePayPalSubscription(subscriptionId, sub, userId, {
+    planId: meta.planId,
+    period: meta.period,
+  });
+  return prisma.payPalSubscription.findUniqueOrThrow({ where: { id: row.id } });
+}
+
+/**
+ * Salva lo stato letto da PayPal. Dopo una disdetta PayPal non indica più il prossimo addebito:
+ * si conserva quello già salvato, che è la fine del periodo pagato (accesso fino a lì).
+ */
+async function storePayPalSubscription(
+  subscriptionId: string,
+  sub: PayPalObject,
+  userId: string,
+  meta: { planId: string; period: string },
+  now = new Date(),
+) {
+  const status = String(sub.status ?? 'APPROVAL_PENDING');
+  const next = nextBilling(sub);
+  const existing = await prisma.payPalSubscription.findUnique({
+    where: { paypalSubscriptionId: subscriptionId },
+    select: { nextBillingAt: true },
+  });
+  const nextBillingAt = next ?? (status === 'CANCELLED' ? (existing?.nextBillingAt ?? null) : null);
   const row = await prisma.payPalSubscription.upsert({
     where: { paypalSubscriptionId: subscriptionId },
     create: {
@@ -286,24 +328,134 @@ export async function confirmPayPalSubscription(
       period: meta.period,
       paypalSubscriptionId: subscriptionId,
       status,
-      nextBillingAt: nextBilling(sub),
+      nextBillingAt,
+      checkedAt: now,
     },
-    update: { status, nextBillingAt: nextBilling(sub), checkedAt: new Date() },
+    update: { status, nextBillingAt, checkedAt: now },
   });
   if (paypalPaymentVerified(sub) && !row.firstPaidAt) await markPayPalFirstPayment(row.id);
-  return prisma.payPalSubscription.findUniqueOrThrow({ where: { id: row.id } });
+  return row;
 }
 
 /**
- * Stati PayPal che danno accesso (APPROVED = pagamento autorizzato, attivazione in corso su
- * PayPal). Nessuna scadenza: conta lo stato salvato. Condivisi col conteggio admin dei Pro.
+ * Rilegge un abbonamento da PayPal e lo salva (crea la riga se l'utente non è tornato sul sito).
+ * L'utente viene dal custom_id scritto dal NOSTRO checkout. Ritorna false se non è di Solco.
  */
-export const PAYPAL_ACCESS_STATUSES: ReadonlySet<string> = new Set(['ACTIVE', 'APPROVED']);
+export async function syncPayPalSubscription(subscriptionId: string, fetcher: FetchLike = fetch) {
+  const sub = await paypalRequest(
+    'GET',
+    `/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}`,
+    null,
+    fetcher,
+  );
+  const meta = parseCustomId(sub.custom_id);
+  if (!meta.userId || !meta.planId || !meta.period) return false;
+  if (String(sub.status ?? '') === 'APPROVAL_PENDING') return false;
+  await storePayPalSubscription(subscriptionId, sub, meta.userId, {
+    planId: meta.planId,
+    period: meta.period,
+  });
+  return true;
+}
+
+export function paypalWebhookId() {
+  return process.env.PAYPAL_WEBHOOK_ID?.trim() ?? '';
+}
+
+/** Intestazioni che PayPal firma su ogni webhook. */
+const PAYPAL_SIGNATURE_HEADERS = {
+  auth_algo: 'paypal-auth-algo',
+  cert_url: 'paypal-cert-url',
+  transmission_id: 'paypal-transmission-id',
+  transmission_sig: 'paypal-transmission-sig',
+  transmission_time: 'paypal-transmission-time',
+} as const;
+
+/**
+ * Verifica un webhook con l'API di PayPal (verify-webhook-signature): firma, certificato e
+ * webhook_id dell'endpoint. Solo verification_status SUCCESS è valido.
+ */
+export async function verifyPayPalWebhook(
+  headers: Headers,
+  event: unknown,
+  fetcher: FetchLike = fetch,
+) {
+  const webhookId = paypalWebhookId();
+  if (!webhookId) return false;
+  const fields: Record<string, string> = {};
+  for (const [field, header] of Object.entries(PAYPAL_SIGNATURE_HEADERS)) {
+    const value = headers.get(header);
+    if (!value) return false;
+    fields[field] = value;
+  }
+  // Il certificato deve venire da PayPal (lo controlla anche PayPal; qui si scarta subito il resto).
+  try {
+    const host = new URL(fields.cert_url ?? '').hostname;
+    if (!/(^|\.)paypal\.com$/.test(host)) return false;
+  } catch {
+    return false;
+  }
+  const result = await paypalRequest(
+    'POST',
+    '/v1/notifications/verify-webhook-signature',
+    { ...fields, webhook_id: webhookId, webhook_event: event },
+    fetcher,
+  );
+  return result.verification_status === 'SUCCESS';
+}
+
+/**
+ * Applica un evento PayPal GIÀ VERIFICATO: prende l'id dell'abbonamento e rilegge da PayPal.
+ * Ritorna 1 se ha sincronizzato un abbonamento Solco, 0 se l'evento non è pertinente.
+ */
+export async function handlePayPalEvent(event: PayPalObject, fetcher: FetchLike = fetch) {
+  const type = String(event.event_type ?? '');
+  const resource = (event.resource ?? {}) as PayPalObject;
+  let subscriptionId: string | null = null;
+  if (type.startsWith('BILLING.SUBSCRIPTION.')) subscriptionId = String(resource.id ?? '') || null;
+  else if (type.startsWith('PAYMENT.SALE.')) {
+    subscriptionId = String(resource.billing_agreement_id ?? '') || null;
+  }
+  if (!subscriptionId || !/^I-[A-Z0-9]{6,40}$/.test(subscriptionId)) return 0;
+  return (await syncPayPalSubscription(subscriptionId, fetcher)) ? 1 : 0;
+}
+
+/**
+ * Stati PayPal che POSSONO dare accesso; le regole di tempo sono in isPayPalSubscriptionActive.
+ * Condivisi col conteggio admin dei Pro.
+ */
+export const PAYPAL_ACCESS_STATUSES: ReadonlySet<string> = new Set([
+  'ACTIVE',
+  'APPROVED',
+  'CANCELLED',
+]);
+/** APPROVED (approvato, primo pagamento non ancora incassato) vale al massimo un giorno. */
+export const PAYPAL_APPROVED_GRACE_MS = 24 * 60 * 60 * 1000;
+/**
+ * ACTIVE ma con il prossimo addebito passato da più di così: rinnovo non incassato (PayPal ritenta)
+ * o stato non più verificabile. L'accesso finisce invece di restare aperto per sempre.
+ */
+export const PAYPAL_RENEWAL_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Come per Stripe, decide l'ULTIMO abbonamento PayPal creato dall'utente. */
 export const LATEST_PAYPAL_SUBSCRIPTION_ORDER = Object.freeze({ createdAt: 'desc' } as const);
 
-export function isPayPalSubscriptionActive(row: { status: string } | null) {
-  return row != null && PAYPAL_ACCESS_STATUSES.has(row.status);
+export function isPayPalSubscriptionActive(
+  row: { status: string; nextBillingAt?: Date | null; createdAt?: Date } | null,
+  now = new Date(),
+) {
+  if (!row) return false;
+  const nowMs = now.getTime();
+  switch (row.status) {
+    case 'ACTIVE':
+      return !row.nextBillingAt || row.nextBillingAt.getTime() + PAYPAL_RENEWAL_GRACE_MS > nowMs;
+    case 'APPROVED':
+      return !!row.createdAt && row.createdAt.getTime() + PAYPAL_APPROVED_GRACE_MS > nowMs;
+    case 'CANCELLED':
+      // Disdetto: accesso fino alla fine del periodo già pagato, come promesso nella pagina Piani.
+      return !!row.nextBillingAt && row.nextBillingAt.getTime() > nowMs;
+    default:
+      return false; // SUSPENDED (pagamenti falliti), EXPIRED, APPROVAL_PENDING
+  }
 }
 
 export async function getUserPayPalSubscription(
@@ -324,16 +476,23 @@ export async function getUserPayPalSubscription(
       null,
       fetcher,
     );
-    if (!row.firstPaidAt && paypalPaymentVerified(sub)) await markPayPalFirstPayment(row.id);
-    return await prisma.payPalSubscription.update({
-      where: { id: row.id },
-      data: {
-        status: String(sub.status ?? row.status),
-        nextBillingAt: nextBilling(sub),
-        checkedAt: now,
-      },
-    });
+    await storePayPalSubscription(
+      row.paypalSubscriptionId,
+      { ...sub, status: sub.status ?? row.status },
+      row.userId,
+      { planId: row.planId, period: row.period },
+      now,
+    );
+    return await prisma.payPalSubscription.findUniqueOrThrow({ where: { id: row.id } });
   } catch {
+    // PayPal non raggiungibile: si tiene lo stato salvato, ma isPayPalSubscriptionActive chiude
+    // l'accesso se il prossimo addebito è passato da troppo. Prossimo tentativo fra 5 minuti.
+    await prisma.payPalSubscription
+      .updateMany({
+        where: { id: row.id },
+        data: { checkedAt: new Date(now.getTime() - RECHECK_MS + 5 * 60_000) },
+      })
+      .catch(() => undefined);
     return row;
   }
 }

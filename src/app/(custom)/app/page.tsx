@@ -1,8 +1,8 @@
-// @polsia:user-owned — installa Solco su Android (APK) e su iPhone/iPad (profilo, senza App Store).
+// @polsia:user-owned — installa Solco su Android (Google Play o APK) e su iPhone/iPad (profilo, senza App Store).
 // Il pulsante del profilo iOS (ios-profile-download.tsx) si adatta al contesto: dentro la web app
 // già installata spiega che il profilo c'è già, nei browser iOS diversi da Safari invita ad aprire
 // la pagina in Safari (solo Safari consegna un profilo a Impostazioni).
-import { Apple, Download, Smartphone } from 'lucide-react';
+import { Apple, Download, Play, Smartphone } from 'lucide-react';
 import type { Metadata } from 'next';
 import { IosAppInstall } from '@/components/custom/install/ios-app-install';
 import { IosProfileDownload } from '@/components/custom/install/ios-profile-download';
@@ -12,6 +12,7 @@ import {
   ANDROID_APP_MIN_VERSION,
   ANDROID_APP_PACKAGE,
   ANDROID_APP_VERSION,
+  ANDROID_PLAY_STORE_URL,
 } from '@/lib/android-app';
 import {
   altStoreInstallUrl,
@@ -26,12 +27,12 @@ import styles from './app.module.css';
 
 export const metadata: Metadata = {
   title: 'Installa l’app',
-  description: 'Installa Solco su Android o su iPhone e iPad, senza passare dagli store.',
+  description: 'Installa Solco su Android da Google Play o con l’APK, e su iPhone e iPad.',
   alternates: { canonical: '/app' },
 };
 
 const androidSteps = [
-  'Tocca “Scarica l’APK” dal telefono Android.',
+  'Senza Google Play: tocca “Scarica l’APK” dal telefono Android.',
   'Apri il file scaricato. Se Android lo chiede, consenti al browser di installare app sconosciute.',
   'Tocca “Installa” e apri Solco dalla schermata Home.',
 ];
@@ -56,8 +57,8 @@ export default function InstallAppPage() {
     <main className={styles.page}>
       <h1>Installa Solco</h1>
       <p className={styles.lead}>
-        Player, Libreria, radio e piani in un’app nativa, senza passare dagli store. Riusa il tuo
-        account e la tua Libreria di Solco.
+        Player, Libreria, radio e piani in un’app nativa: su Android da Google Play, su iPhone senza
+        App Store. Riusa il tuo account e la tua Libreria di Solco.
       </p>
 
       <section className={styles.platform} id="android" aria-labelledby="android-heading">
@@ -65,12 +66,24 @@ export default function InstallAppPage() {
           <Smartphone />
         </div>
         <h2 id="android-heading">Android</h2>
-        <Button asChild size="lg">
-          <a href="/solco.apk" download="solco.apk">
-            <Download aria-hidden="true" />
-            Scarica l’APK
-          </a>
-        </Button>
+        <div className={styles.buttons}>
+          <Button asChild size="lg">
+            <a href={ANDROID_PLAY_STORE_URL} target="_blank" rel="noopener noreferrer">
+              <Play aria-hidden="true" />
+              Scarica da Google Play
+            </a>
+          </Button>
+          <Button asChild size="lg" variant="outline">
+            <a href="/solco.apk" download="solco.apk">
+              <Download aria-hidden="true" />
+              Scarica l’APK
+            </a>
+          </Button>
+        </div>
+        <p className={styles.meta}>
+          Con Google Play gli aggiornamenti arrivano da soli. L’APK è la stessa app, da installare a
+          mano se preferisci non usare lo store.
+        </p>
         <p className={styles.meta}>
           Versione {ANDROID_APP_VERSION} · {ANDROID_APP_MIN_VERSION} · pacchetto{' '}
           {ANDROID_APP_PACKAGE}

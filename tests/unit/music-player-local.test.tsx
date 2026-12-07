@@ -716,9 +716,9 @@ describe('player: brani locali e servizi di Solco', () => {
     return fetchMock.mock.calls.filter(([url]) => String(url) === '/api/rewards');
   }
 
-  it('premi: un ospite registrato che ascolta un brano Audius per 130 s manda i minuti', async () => {
+  it('premi tolti: 130 s di un brano Audius non mandano più minuti di ascolto', async () => {
     const ticks = await listenFor('Avvia audius', 130);
-    expect(ticks.length).toBeGreaterThan(0);
+    expect(ticks).toHaveLength(0);
   });
 
   it('premi: 130 s di un file locale non mandano nessun minuto né altro', async () => {

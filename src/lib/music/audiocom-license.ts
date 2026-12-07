@@ -271,7 +271,7 @@ export function isAudioComPlayable(
 /**
  * Prefisso degli id dei brani di audio.com nel player e nel registro degli ascolti Free
  * (`audiocom:<id>`, con <id> come AUDIOCOM_ID_PATTERN). Il prefisso proprio (non `upload:`) serve
- * al player per chiedere il permesso di /api/music/plays: account obbligatorio e conteggio nei 40
+ * al player per chiedere il permesso di /api/music/plays: account obbligatorio e conteggio nei 10
  * ascolti Free, come Audius e podcast (vedi play-quota.ts).
  */
 export const AUDIOCOM_QUALIFIED_PREFIX = 'audiocom:';

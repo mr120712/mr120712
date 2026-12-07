@@ -1,5 +1,5 @@
 // @polsia:user-owned — brani Audius (caricati dagli artisti stessi): completi e anche in background.
-// Free: ogni brano conta nei 40 ascolti del mese; Premium illimitato. Nascosta finché Audius
+// Free: ogni brano conta nei 10 ascolti del mese; Premium illimitato. Nascosta finché Audius
 // non è configurato (AUDIUS_API_KEY).
 'use client';
 
@@ -173,7 +173,7 @@ export function AudiusSection({
       <AudiusTrackList tracks={tracks} />
       <p className={styles.state}>
         Brani pubblicati dagli artisti su Audius. Brani completi e anche a schermo bloccato: con
-        Free contano nei 40 ascolti del mese, con Premium sono illimitati.
+        Free contano nei 10 ascolti del mese, con Premium sono illimitati.
       </p>
     </section>
   );

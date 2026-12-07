@@ -299,8 +299,8 @@ export function TelegramAnnouncePanel() {
 
       {webhook ? (
         <Panel
-          title="Bot interattivo (codici invito)"
-          description="Quando è attivo, chi tocca «Ricevi il codice su Telegram» apre il bot e riceve il proprio codice referral in chat."
+          title="Bot interattivo"
+          description="Quando è attivo, chi collega l’account da Impostazioni → Telegram usa il bot in chat (ricerca, i propri brani, assistenza)."
         >
           <ul className="grid gap-2 text-sm">
             <li className="flex items-center gap-2">

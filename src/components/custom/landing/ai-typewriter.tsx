@@ -7,12 +7,12 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 const PROMPTS = [
-  'rock anni ’80 per guidare di notte',
-  'musica per studiare senza parole',
-  'jazz caldo per una cena tra amici',
-  'radio dal vivo da Tokyo',
-  'podcast di storia sotto i 30 minuti',
-  'una playlist come il mio brano preferito',
+  'Rock anni ’80',
+  'Musica per studiare',
+  'Jazz per cena',
+  'Radio da Tokyo',
+  'Podcast di storia',
+  'Playlist indie',
 ] as const;
 
 export function AiTypewriter({ className }: { className?: string }) {

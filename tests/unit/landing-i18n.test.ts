@@ -26,7 +26,6 @@ describe('landing in più lingue', () => {
       expect(shape(messages), code).toEqual(reference);
       const texts = [
         messages.languageLabel,
-        messages.login,
         messages.kicker,
         messages.titleLine1,
         messages.titleLine2,

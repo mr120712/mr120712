@@ -28,6 +28,8 @@ final class AudiusMusicPlayer: ObservableObject {
     @Published private(set) var currentSeconds = 0.0
     @Published private(set) var durationSeconds = 0.0
     @Published private(set) var errorMessage: String?
+    /// Il limite Free è finito: le schermate mostrano Premium (ContentView).
+    @Published var paywallReason: String?
 
     private var player: AVPlayer?
     private var timeControlObservation: NSKeyValueObservation?
@@ -58,12 +60,14 @@ final class AudiusMusicPlayer: ObservableObject {
         updateNowPlaying()
     }
 
-    func play(track: AudiusTrack, queue tracks: [AudiusTrack]) async {
-        guard track.canPlayFullTrack else {
-            stopAfterAccessDenial("Apri la scheda album: Solco Pro e i diritti devono essere verificati per il brano.")
+    func play(track rawTrack: AudiusTrack, queue tracks: [AudiusTrack]) async {
+        // Brani Audius senza album verificato: stream del sito con il limite Free (come il sito).
+        let track = rawTrack.withQuotaStream
+        guard track.isPlayable else {
+            stopAfterAccessDenial("Questo brano non si può ascoltare in Solco.")
             return
         }
-        var nextQueue = tracks.filter(\.canPlayFullTrack)
+        var nextQueue = tracks.map(\.withQuotaStream).filter(\.isPlayable)
         var index = nextQueue.firstIndex(where: { $0.id == track.id })
         if index == nil {
             nextQueue.insert(track, at: 0)
@@ -120,7 +124,9 @@ final class AudiusMusicPlayer: ObservableObject {
         errorMessage = nil
         defer { if generation == loadGeneration { isLoading = false } }
         do {
-            try await verifyAccess(for: track)
+            // Le fonti del sito (evidenza, radio, podcast, Audius con limite) hanno già avuto il
+            // permesso all'avvio: la route di stream ricontrolla sessione e limite a ogni richiesta.
+            if track.playback == nil { try await verifyAccess(for: track) }
         } catch {
             guard generation == loadGeneration else { return }
             stopAfterAccessDenial("L’accesso Solco Pro o i diritti del brano non sono più verificati. Audio fermato.")
@@ -218,13 +224,27 @@ final class AudiusMusicPlayer: ObservableObject {
 
         let streamURL: URL
         do {
-            try await verifyAccess(for: track)
-            streamURL = try APIClient.shared.absoluteURL(
-                path: "/api/music/albums/\(track.albumId ?? "")/tracks/\(track.id)/stream"
-            )
+            if let playback = track.playback, playback.kind == .offline {
+                // File scaricato su questo iPhone: nessuna rete, nessun limite.
+                streamURL = URL(fileURLWithPath: playback.stream)
+            } else if let playback = track.playback {
+                try await requestPermit(for: playback)
+                guard let url = APIClient.shared.resolvedURL(playback.stream) else { throw SolcoAPIError.invalidAddress }
+                streamURL = url
+            } else {
+                try await verifyAccess(for: track)
+                streamURL = try APIClient.shared.absoluteURL(
+                    path: "/api/music/albums/\(track.albumId ?? "")/tracks/\(track.id)/stream"
+                )
+            }
+        } catch let denial as PlayDenied {
+            guard generation == loadGeneration else { return }
+            stopAfterAccessDenial(denial.message)
+            if denial.needsPremium { paywallReason = denial.message }
+            return
         } catch {
             guard generation == loadGeneration else { return }
-            stopAfterAccessDenial("Il brano non è disponibile: Solco Pro, la fonte o i diritti non sono verificati.")
+            stopAfterAccessDenial("Il brano non è disponibile in questo momento. Riprova.")
             return
         }
         // Another track was chosen (or pause pressed) while this one was being verified.
@@ -243,6 +263,68 @@ final class AudiusMusicPlayer: ObservableObject {
         playWhenReady = true
         activePlayer.play()
         syncWithPlayer()
+        recordHistory(track)
+    }
+
+    /// Permesso del limite Free (POST /api/music/plays), come il player del sito. La radio non conta
+    /// nel limite: la sua route chiede solo l'accesso.
+    private func requestPermit(for playback: TrackPlayback) async throws {
+        guard playback.kind != .radio else { return }
+        let (status, data) = try await APIClient.shared.sendReadingErrors(
+            method: "POST",
+            path: "/api/music/plays",
+            json: ["qualifiedId": playback.qualifiedId]
+        )
+        let permit = try? APIClient.shared.decodeBody(PlayPermit.self, from: data)
+        if (200..<300).contains(status), permit?.allowed == true { return }
+        switch permit?.reason {
+        case "login_required":
+            throw PlayDenied(message: "Per ascoltare serve un account gratuito: accedi dal Profilo.", needsPremium: false)
+        case "monthly_limit":
+            let limit = permit?.limit.map(String.init) ?? ""
+            let what = playback.kind == .featured ? "avvii dei brani in evidenza" : "ascolti gratuiti"
+            throw PlayDenied(
+                message: "Hai usato i \(limit) \(what) di questo mese. Con Premium ascolti senza limiti.",
+                needsPremium: true
+            )
+        default:
+            if status == 401 {
+                throw PlayDenied(message: "Per ascoltare serve un account gratuito: accedi dal Profilo.", needsPremium: false)
+            }
+            throw SolcoAPIError.unavailable
+        }
+    }
+
+    /// Ascolti recenti della Libreria (come il sito). Mai bloccante, mai per i brani in evidenza (il
+    /// registro del sito non ne accetta l'id).
+    private func recordHistory(_ track: AudiusTrack) {
+        let mode: String
+        switch track.playback?.kind {
+        case .featured, .offline: return
+        case .radio: mode = "radio"
+        case .podcast: mode = "podcast"
+        case .audius, .none: mode = "audius"
+        }
+        let qualifiedId = track.playback?.qualifiedId ?? "audius:\(track.id)"
+        var entry: [String: Any] = [
+            "qualifiedId": qualifiedId,
+            "title": String(track.title.prefix(400)),
+            "artistName": String(track.displayArtist.prefix(300)),
+            "sourceLabel": mode == "radio" ? "Radio" : mode == "podcast" ? "Podcast" : "Audius",
+            "playbackMode": mode,
+        ]
+        func orNull(_ value: Any?) -> Any { value ?? NSNull() }
+        entry["artworkUrl"] = orNull(track.artworkUrl.flatMap { $0.hasPrefix("https://") ? $0 : nil })
+        entry["sourceUrl"] = NSNull()
+        entry["albumId"] = orNull(track.playback == nil ? track.albumId : nil)
+        entry["durationSeconds"] = orNull(track.durationSeconds)
+        Task.detached {
+            _ = try? await APIClient.shared.sendRaw(
+                method: "POST",
+                path: "/api/music/library",
+                json: ["action": "record_play", "track": entry]
+            )
+        }
     }
 
     private func verifyAccess(for track: AudiusTrack) async throws {
@@ -675,6 +757,7 @@ private final class BackgroundPlaybackAssertion {
 
 struct AudiusMiniPlayer: View {
     @EnvironmentObject private var audio: AudiusMusicPlayer
+    @State private var lyricsFor: AudiusTrack?
 
     var body: some View {
         Group {
@@ -693,24 +776,32 @@ struct AudiusMiniPlayer: View {
                             }
                         }
                         .frame(width: 44, height: 44)
-                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                        .clipShape(RoundedRectangle(cornerRadius: SolcoRadius.small))
 
                         VStack(alignment: .leading, spacing: 3) {
                             Text(track.title)
-                                .font(.subheadline.weight(.semibold))
+                                .font(.solcoBody(.subheadline, weight: .semibold))
                                 .foregroundStyle(SolcoPalette.foreground)
                                 .lineLimit(1)
                             Text(track.displayArtist)
-                                .font(.caption)
+                                .font(.solcoBody(.caption))
                                 .foregroundStyle(SolcoPalette.muted)
                                 .lineLimit(1)
                             if let artist = track.artistUrl, let url = URL(string: artist) {
                                 Link("Profilo Audius", destination: url)
-                                    .font(.caption2.weight(.medium))
+                                    .font(.solcoBody(.caption2, weight: .medium))
                                     .foregroundStyle(SolcoPalette.aqua)
                             }
                         }
                         Spacer(minLength: 3)
+                        if track.playback?.kind == .featured {
+                            Button {
+                                lyricsFor = track
+                            } label: {
+                                Image(systemName: "quote.bubble")
+                            }
+                            .accessibilityLabel(Text("Testo del brano"))
+                        }
                         Button(action: audio.previousTrack) {
                             Image(systemName: "backward.end.fill")
                         }
@@ -749,7 +840,7 @@ struct AudiusMiniPlayer: View {
                         Spacer()
                         Text(playerTime(audio.durationSeconds))
                     }
-                    .font(.caption.monospacedDigit())
+                    .font(.solcoBody(.caption).monospacedDigit())
                     .foregroundStyle(SolcoPalette.muted)
                     DisclosureGroup("Coda · \(audio.queue.count)") {
                         ForEach(audio.queue) { queued in
@@ -769,7 +860,7 @@ struct AudiusMiniPlayer: View {
                                         }
                                     }
                                     .frame(width: 34, height: 34)
-                                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                                    .clipShape(RoundedRectangle(cornerRadius: SolcoRadius.small))
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(queued.title).lineLimit(1)
                                         Text(queued.displayArtist).lineLimit(1)
@@ -777,22 +868,22 @@ struct AudiusMiniPlayer: View {
                                     }
                                     Spacer(minLength: 4)
                                 }
-                                .font(.caption)
+                                .font(.solcoBody(.caption))
                                 .foregroundStyle(queued.id == audio.currentTrack?.id ? SolcoPalette.lime : SolcoPalette.muted)
                             }
                             .buttonStyle(.plain)
                             if let artist = queued.artistUrl, let url = URL(string: artist) {
                                 Link("Profilo artista Audius", destination: url)
-                                    .font(.caption2.weight(.medium))
+                                    .font(.solcoBody(.caption2, weight: .medium))
                                     .foregroundStyle(SolcoPalette.aqua)
                             }
                         }
                     }
-                    .font(.caption.weight(.medium))
+                    .font(.solcoBody(.caption, weight: .medium))
                     .foregroundStyle(SolcoPalette.foreground)
                     if let errorMessage = audio.errorMessage {
                         Text(errorMessage)
-                            .font(.caption)
+                            .font(.solcoBody(.caption))
                             .foregroundStyle(SolcoPalette.aqua)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
@@ -801,12 +892,23 @@ struct AudiusMiniPlayer: View {
                 .padding(.horizontal, 14)
                 .padding(.top, 9)
                 .padding(.bottom, 6)
-                .background(SolcoPalette.surface)
+                // Vetro caldo come la barra del sito, con il filo del gradiente del marchio in alto.
+                .background {
+                    ZStack {
+                        Rectangle().fill(.ultraThinMaterial)
+                        SolcoPalette.surface.opacity(0.78)
+                    }
+                    .environment(\.colorScheme, .dark)
+                }
                 .overlay(alignment: .top) {
-                    Rectangle().fill(SolcoPalette.border).frame(height: 1)
+                    Rectangle().fill(SolcoPalette.brandGradient).frame(height: 1).opacity(0.7)
                 }
                 .accessibilityElement(children: .contain)
             }
+        }
+        .sheet(item: $lyricsFor) { track in
+            LyricsSheet(pathname: track.id, title: track.title)
+                .environmentObject(audio)
         }
     }
 
@@ -859,4 +961,10 @@ struct YouTubeOfficialPlayer: UIViewRepresentable {
         let width = max(200, proposal.width ?? 320)
         return CGSize(width: width, height: max(200, width * 9 / 16))
     }
+}
+
+/// Rifiuto del permesso di ascolto, con il messaggio da mostrare.
+struct PlayDenied: Error {
+    let message: String
+    let needsPremium: Bool
 }

@@ -16,6 +16,7 @@ private enum SearchContentState {
 }
 
 struct DiscoveryView: View {
+    @EnvironmentObject private var audio: AudiusMusicPlayer
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab: MusicTab = .audius
     @State private var query = ""
@@ -47,7 +48,7 @@ struct DiscoveryView: View {
 
                 if let notice {
                     Text(notice)
-                        .font(.footnote)
+                        .font(.solcoBody(.footnote))
                         .foregroundStyle(SolcoPalette.aqua)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.updatesFrequently)
@@ -62,7 +63,7 @@ struct DiscoveryView: View {
             .frame(maxWidth: .infinity, alignment: .top)
         }
         .scrollIndicators(.hidden)
-        .background(SolcoPalette.background)
+        .solcoScreenBackground()
         .navigationTitle("nav.discover")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: requestKey) { await loadContent() }
@@ -75,12 +76,17 @@ struct DiscoveryView: View {
 
     private var discoveryHero: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Segui il suono.")
-                .font(.system(.largeTitle, design: .serif))
+            SolcoKicker("Solco · Scopri")
+            // Come il titolo del sito: seconda parte con il gradiente del marchio.
+            (Text("Segui ")
                 .foregroundStyle(SolcoPalette.foreground)
+             + Text("il suono.")
+                .foregroundStyle(SolcoPalette.brandGradient))
+                .font(.solcoDisplay(.largeTitle, weight: .bold))
+                .tracking(-0.6)
                 .accessibilityAddTraits(.isHeader)
-            Text("Esplora il catalogo Audius e i video musicali YouTube. L’ascolto integrale su Solco richiede diritti verificati e Solco Pro attivo.")
-                .font(.subheadline)
+            Text("Cerca brani su Audius e video musicali su YouTube. Con il piano Free i brani contano nei 10 ascolti del mese; con Premium sono illimitati.")
+                .font(.solcoBody(.subheadline))
                 .foregroundStyle(SolcoPalette.foreground)
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -97,15 +103,22 @@ struct DiscoveryView: View {
                         .clipped()
                 }
                 LinearGradient(
-                    colors: [Color.black.opacity(0.94), Color.black.opacity(0.66)],
+                    colors: [SolcoPalette.background.opacity(0.96), SolcoPalette.background.opacity(0.62)],
                     startPoint: .bottomLeading,
                     endPoint: .topTrailing
+                )
+                RadialGradient(
+                    colors: [SolcoPalette.lime.opacity(0.18), .clear],
+                    center: .topTrailing,
+                    startRadius: 0,
+                    endRadius: 260
                 )
             }
             .accessibilityHidden(true)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(SolcoPalette.border))
+        .clipShape(RoundedRectangle(cornerRadius: SolcoRadius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: SolcoRadius.card, style: .continuous).strokeBorder(SolcoPalette.border))
+        .shadow(color: .black.opacity(0.32), radius: 20, x: 0, y: 10)
     }
 
     private var searchField: some View {
@@ -121,19 +134,19 @@ struct DiscoveryView: View {
                 .onSubmit { submitSearch() }
             Button(action: submitSearch) {
                 Text("Cerca")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.solcoBody(.subheadline, weight: .semibold))
                     .foregroundStyle(SolcoPalette.ink)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 40)
-                    .background(SolcoPalette.lime, in: RoundedRectangle(cornerRadius: 12))
+                    .background(SolcoPalette.brandGradient, in: RoundedRectangle(cornerRadius: SolcoRadius.control, style: .continuous))
             }
             .buttonStyle(.plain)
             .disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .padding(.horizontal, 14)
         .frame(minHeight: 58)
-        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 17).stroke(SolcoPalette.border, lineWidth: 1))
+        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: SolcoRadius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: SolcoRadius.card).stroke(SolcoPalette.border, lineWidth: 1))
     }
 
     private var sourceTabs: some View {
@@ -144,38 +157,42 @@ struct DiscoveryView: View {
                     selectedVideoID = nil
                 } label: {
                     Text(item.label)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.solcoBody(.subheadline, weight: .semibold))
                         .foregroundStyle(tab == item ? SolcoPalette.ink : SolcoPalette.muted)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(
-                            tab == item ? SolcoPalette.lime : SolcoPalette.surface,
-                            in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .background {
+                            RoundedRectangle(cornerRadius: SolcoRadius.control, style: .continuous)
+                                .fill(tab == item ? AnyShapeStyle(SolcoPalette.brandGradient) : AnyShapeStyle(SolcoPalette.surface))
+                        }
+                        .overlay(
+                            RoundedRectangle(cornerRadius: SolcoRadius.control, style: .continuous)
+                                .stroke(tab == item ? Color.clear : SolcoPalette.border, lineWidth: 1)
                         )
-                        .overlay(RoundedRectangle(cornerRadius: 13).stroke(SolcoPalette.border, lineWidth: 1))
+                        .animation(.easeOut(duration: 0.18), value: tab)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(tab == item ? .isSelected : [])
             }
         }
         .padding(5)
-        .background(SolcoPalette.elevated, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .background(SolcoPalette.elevated, in: RoundedRectangle(cornerRadius: SolcoRadius.card, style: .continuous))
     }
 
     private var youtubeNotice: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("YouTube usa la propria API di ricerca e il player ufficiale. Il video resta visibile e può includere annunci.")
-                .font(.footnote)
+                .font(.solcoBody(.footnote))
                 .lineSpacing(3)
                 .foregroundStyle(SolcoPalette.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle("Accetto l’uso della YouTube Data API", isOn: $youtubeConsent)
-                .font(.subheadline.weight(.medium))
+                .font(.solcoBody(.subheadline, weight: .medium))
                 .tint(SolcoPalette.lime)
                 .foregroundStyle(SolcoPalette.foreground)
         }
         .padding(14)
-        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 15).stroke(SolcoPalette.border, lineWidth: 1))
+        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: SolcoRadius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: SolcoRadius.card).stroke(SolcoPalette.border, lineWidth: 1))
     }
 
     @ViewBuilder
@@ -215,11 +232,11 @@ struct DiscoveryView: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("AUDIUS · ADESSO")
-                        .font(.caption.weight(.bold))
+                        .font(.solcoBody(.caption, weight: .bold))
                         .tracking(1.8)
                         .foregroundStyle(SolcoPalette.aqua)
                     Text("Brani di tendenza")
-                        .font(.system(.title2, design: .rounded).weight(.semibold))
+                        .font(.solcoDisplay(.title2, weight: .semibold))
                         .foregroundStyle(SolcoPalette.foreground)
                 }
                 Spacer()
@@ -273,28 +290,28 @@ struct DiscoveryView: View {
             VStack(alignment: .leading, spacing: 4) {
                 sourcePill("Album · Audius")
                 Text(album.title)
-                    .font(.headline)
+                    .font(.solcoDisplay(.headline))
                     .foregroundStyle(SolcoPalette.foreground)
                     .lineLimit(2)
                 Text(album.artistName ?? Copy.unknownArtist)
-                    .font(.subheadline)
+                    .font(.solcoBody(.subheadline))
                     .foregroundStyle(SolcoPalette.muted)
                     .lineLimit(1)
                 if let trackCount = album.trackCount {
                     Text("\(trackCount) brani · Apri tracklist")
-                        .font(.caption)
+                        .font(.solcoBody(.caption))
                         .foregroundStyle(SolcoPalette.aqua)
                 }
             }
             Spacer(minLength: 4)
             Image(systemName: "chevron.right")
-                .font(.caption.weight(.bold))
+                .font(.solcoBody(.caption, weight: .bold))
                 .foregroundStyle(SolcoPalette.muted)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 17).stroke(SolcoPalette.border, lineWidth: 1))
+        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: SolcoRadius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: SolcoRadius.card).stroke(SolcoPalette.border, lineWidth: 1))
     }
 
     private func audiusRow(_ track: AudiusTrack, number: Int) -> some View {
@@ -304,30 +321,51 @@ struct DiscoveryView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 7) {
                         Text(String(format: "%02d", number))
-                            .font(.caption.monospacedDigit().weight(.semibold))
+                            .font(.solcoBody(.caption, weight: .semibold).monospacedDigit())
                             .foregroundStyle(SolcoPalette.lime)
                         sourcePill("Solco · Audius")
                     }
                     Text(track.title)
-                        .font(.headline)
+                        .font(.solcoDisplay(.headline))
                         .foregroundStyle(SolcoPalette.foreground)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(track.displayArtist)
-                        .font(.subheadline)
+                        .font(.solcoBody(.subheadline))
                         .foregroundStyle(SolcoPalette.muted)
                         .lineLimit(1)
                     if let urlString = track.artistUrl, let url = URL(string: urlString) {
                         Link("Profilo artista Audius", destination: url)
-                            .font(.caption.weight(.medium))
+                            .font(.solcoBody(.caption, weight: .medium))
                             .foregroundStyle(SolcoPalette.aqua)
                     }
                 }
                 Spacer(minLength: 0)
-                Text("Apri album per verificare l’ascolto")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(SolcoPalette.muted)
-                    .multilineTextAlignment(.trailing)
+                if track.withQuotaStream.isPlayable {
+                    // Come il sito: ascolto completo, con Free nei 10 ascolti del mese.
+                    Button {
+                        Task {
+                            if audio.currentTrack?.id == track.id {
+                                await audio.togglePlayback()
+                            } else {
+                                await audio.play(track: track, queue: visibleTracks)
+                            }
+                        }
+                    } label: {
+                        Image(systemName: audio.currentTrack?.id == track.id && audio.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(SolcoPalette.ink)
+                            .frame(width: 44, height: 44)
+                            .background(SolcoPalette.brandGradient, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Ascolta \(track.title)"))
+                } else {
+                    Text("Non disponibile in Solco")
+                        .font(.solcoBody(.caption, weight: .medium))
+                        .foregroundStyle(SolcoPalette.muted)
+                        .multilineTextAlignment(.trailing)
+                }
             }
             HStack(spacing: 8) {
                 Button {
@@ -338,12 +376,12 @@ struct DiscoveryView: View {
                 .buttonStyle(SolcoSecondaryButtonStyle())
                 playlistMenu(source: "audius", sourceId: track.id)
             }
-            .font(.footnote.weight(.medium))
+            .font(.solcoBody(.footnote, weight: .medium))
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 17).stroke(SolcoPalette.border, lineWidth: 1))
+        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: SolcoRadius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: SolcoRadius.card).stroke(SolcoPalette.border, lineWidth: 1))
     }
 
     private func youtubeResults(_ videos: [YouTubeVideo]) -> some View {
@@ -356,12 +394,12 @@ struct DiscoveryView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             sourcePill("YouTube")
                             Text(video.title)
-                                .font(.headline)
+                                .font(.solcoDisplay(.headline))
                                 .foregroundStyle(SolcoPalette.foreground)
                                 .lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
                             Text(video.channelTitle)
-                                .font(.subheadline)
+                                .font(.solcoBody(.subheadline))
                                 .foregroundStyle(SolcoPalette.muted)
                                 .lineLimit(1)
                         }
@@ -394,7 +432,7 @@ struct DiscoveryView: View {
                         .buttonStyle(SolcoSecondaryButtonStyle())
                         playlistMenu(source: "youtube", sourceId: video.videoId)
                     }
-                    .font(.footnote.weight(.medium))
+                    .font(.solcoBody(.footnote, weight: .medium))
 
                     if selectedVideoID == video.videoId {
                         if scenePhase == .active {
@@ -402,14 +440,14 @@ struct DiscoveryView: View {
                                 .frame(maxWidth: .infinity)
                         } else {
                             Text("Player YouTube sospeso mentre Solco è in background.")
-                                .font(.footnote)
+                                .font(.solcoBody(.footnote))
                                 .foregroundStyle(SolcoPalette.muted)
                         }
                     }
                 }
                 .padding(14)
-                .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 17).stroke(SolcoPalette.border, lineWidth: 1))
+                .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: SolcoRadius.card, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: SolcoRadius.card).stroke(SolcoPalette.border, lineWidth: 1))
             }
         }
     }
@@ -436,7 +474,7 @@ struct DiscoveryView: View {
             Label("Playlist", systemImage: "text.badge.plus")
                 .padding(.horizontal, 12)
                 .frame(minHeight: 38)
-                .background(SolcoPalette.elevated, in: RoundedRectangle(cornerRadius: 12))
+                .background(SolcoPalette.elevated, in: RoundedRectangle(cornerRadius: SolcoRadius.control))
         }
         .foregroundStyle(SolcoPalette.foreground)
     }
@@ -457,7 +495,7 @@ struct DiscoveryView: View {
         }
         .frame(width: size, height: size)
         .background(SolcoPalette.elevated)
-        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: SolcoRadius.control, style: .continuous))
         .accessibilityLabel(Text("Copertina: \(label)"))
     }
 
@@ -470,7 +508,7 @@ struct DiscoveryView: View {
 
     private func sourcePill(_ title: String) -> some View {
         Text(title.uppercased())
-            .font(.system(size: 9, weight: .bold, design: .rounded))
+            .font(.solcoBody(.caption2, weight: .bold))
             .tracking(0.8)
             .foregroundStyle(SolcoPalette.aqua)
             .lineLimit(1)
@@ -478,25 +516,25 @@ struct DiscoveryView: View {
 
     private func sectionTitle(_ title: String) -> some View {
         Text(title)
-            .font(.system(.title3, design: .rounded).weight(.semibold))
+            .font(.solcoDisplay(.title3, weight: .semibold))
             .foregroundStyle(SolcoPalette.foreground)
     }
 
     private func stateCard(title: String, message: String) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(title)
-                .font(.headline)
+                .font(.solcoDisplay(.headline))
                 .foregroundStyle(SolcoPalette.foreground)
             Text(message)
-                .font(.subheadline)
+                .font(.solcoBody(.subheadline))
                 .lineSpacing(3)
                 .foregroundStyle(SolcoPalette.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(17)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(SolcoPalette.border, lineWidth: 1))
+        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: SolcoRadius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: SolcoRadius.card).stroke(SolcoPalette.border, lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
 
@@ -588,11 +626,11 @@ struct AccountView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Text("account.eyebrow")
-                    .font(.caption.weight(.bold))
+                    .font(.solcoBody(.caption, weight: .bold))
                     .tracking(2)
                     .foregroundStyle(SolcoPalette.aqua)
                 Text("account.title")
-                    .font(.system(.largeTitle, design: .rounded).weight(.semibold))
+                    .font(.solcoDisplay(.largeTitle, weight: .semibold))
                     .foregroundStyle(SolcoPalette.foreground)
 
                 if isLoading {
@@ -602,10 +640,10 @@ struct AccountView: View {
                 } else if let user {
                     VStack(alignment: .leading, spacing: 14) {
                         Text(user.name ?? user.email)
-                            .font(.title3.weight(.semibold))
+                            .font(.solcoDisplay(.title3, weight: .semibold))
                             .foregroundStyle(SolcoPalette.foreground)
                         Text(user.email)
-                            .font(.subheadline)
+                            .font(.solcoBody(.subheadline))
                             .foregroundStyle(SolcoPalette.muted)
                         WithAudiusPlayer { audio in
                             Button {
@@ -619,11 +657,11 @@ struct AccountView: View {
                     }
                     .padding(18)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: 18))
+                    .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: SolcoRadius.card))
                 } else {
                     if let errorMessage {
                         Text(errorMessage)
-                            .font(.subheadline)
+                            .font(.solcoBody(.subheadline))
                             .foregroundStyle(SolcoPalette.muted)
                             .accessibilityAddTraits(.isStaticText)
                     }
@@ -634,7 +672,7 @@ struct AccountView: View {
                 }
 
                 Text("account.securityNote")
-                    .font(.footnote)
+                    .font(.solcoBody(.footnote))
                     .lineSpacing(4)
                     .foregroundStyle(SolcoPalette.muted)
             }
@@ -642,7 +680,7 @@ struct AccountView: View {
             .padding(22)
             .frame(maxWidth: .infinity, alignment: .top)
         }
-        .background(SolcoPalette.background)
+        .solcoScreenBackground()
         .navigationTitle("nav.account")
         .navigationBarTitleDisplayMode(.inline)
         .task { await loadSession() }
@@ -690,7 +728,7 @@ struct AuthFormView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(isCreatingAccount ? "auth.createTitle" : "auth.signInTitle")
-                .font(.system(.title2, design: .rounded).weight(.semibold))
+                .font(.solcoDisplay(.title2, weight: .semibold))
                 .foregroundStyle(SolcoPalette.foreground)
 
             if isCreatingAccount {
@@ -714,7 +752,7 @@ struct AuthFormView: View {
 
             if let errorMessage {
                 Text(errorMessage)
-                    .font(.footnote)
+                    .font(.solcoBody(.footnote))
                     .foregroundStyle(SolcoPalette.muted)
                     .accessibilityAddTraits(.updatesFrequently)
             }
@@ -743,8 +781,8 @@ struct AuthFormView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(SolcoPalette.border, lineWidth: 1))
+        .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: SolcoRadius.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: SolcoRadius.card).stroke(SolcoPalette.border, lineWidth: 1))
     }
 
     private func submit() async {
@@ -777,8 +815,8 @@ private extension View {
         self
             .padding(.horizontal, 14)
             .frame(minHeight: 48)
-            .background(SolcoPalette.elevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(SolcoPalette.border, lineWidth: 1))
+            .background(SolcoPalette.elevated, in: RoundedRectangle(cornerRadius: SolcoRadius.control, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: SolcoRadius.control).stroke(SolcoPalette.border, lineWidth: 1))
             .foregroundStyle(SolcoPalette.foreground)
     }
 }

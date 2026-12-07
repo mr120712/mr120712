@@ -10,7 +10,6 @@ import {
   Crown,
   Disc3,
   Download,
-  Gift,
   GraduationCap,
   Library,
   type LucideIcon,
@@ -93,7 +92,6 @@ const groups: { title: string; links: MegaLink[] }[] = [
     title: 'Solco',
     links: [
       { href: '/piani', label: 'Premium', hint: 'Senza limiti', icon: Crown },
-      { href: '/premi#invita', label: 'Invita amici', hint: 'Premi per te e per loro', icon: Gift },
       { href: '/app', label: 'Installa l’app', hint: 'Android e iPhone', icon: Smartphone },
       { href: '/guida', label: 'Guida', hint: 'Primi passi su Solco', icon: Sparkles },
     ],

@@ -1,6 +1,7 @@
 # @polsia:user-owned — monitoraggio automatico di Solco dall'esterno.
-# Ogni ora controlla il sito pubblico (scripts/monitor/check-site.ts); una volta al giorno apre
-# anche le pagine in un browser vero (scripts/monitor/browser-check.ts). Quando un controllo
+# Una volta al giorno (05:47 UTC) controlla il sito pubblico (scripts/monitor/check-site.ts) e apre
+# anche le pagine in un browser vero (scripts/monitor/browser-check.ts). Prima il controllo del sito
+# girava ogni ora: ridotto a uno al giorno per CPU e costi. Quando un controllo
 # trova un nuovo problema il job fallisce e GitHub manda un'email al proprietario del repo.
 # Nessun segreto: solo richieste anonime al sito pubblico.
 #
@@ -19,7 +20,6 @@ name: Monitoraggio Solco
 
 on:
   schedule:
-    - cron: '23 * * * *'
     - cron: '47 5 * * *'
   workflow_dispatch:
     inputs:

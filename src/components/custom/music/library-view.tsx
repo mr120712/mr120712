@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api-client';
 import { YouTubePlaylistImportResponseSchema } from '@/lib/contracts/library';
 import type { MusicCollection } from '@/lib/contracts/music';
+import { useDeviceLibraryAccess } from '@/lib/local-music/device-owner';
 import { LIBRARY_PLAYLIST_PARAM } from '@/lib/music/library-links';
 import styles from './discover.module.css';
 
@@ -385,6 +386,7 @@ function HistoryTab() {
 
 export function LibraryView() {
   const library = useLibrary();
+  const deviceLibrary = useDeviceLibraryAccess();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -406,8 +408,9 @@ export function LibraryView() {
         </p>
       </header>
 
-      {/* First and account-free: the listener's own files work signed out and offline. */}
-      <LocalMusicSection />
+      {/* First: the listener's own files work offline. Only for the account that owns this device
+          (another account's or a guest's view never shows them: see device-owner.ts). */}
+      {deviceLibrary === 'show' ? <LocalMusicSection /> : null}
 
       {!library.signedIn && !online ? (
         // Offline the session cannot be checked, and /login and /signup are not cached: no links

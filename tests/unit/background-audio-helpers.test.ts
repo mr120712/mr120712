@@ -7,13 +7,6 @@ import {
   setAudioSessionType,
 } from '@/lib/music/audio-session';
 import {
-  createListeningClock,
-  LISTEN_MAX_BACKLOG_SECONDS,
-  observeListening,
-  restartListeningSample,
-  restoreListening,
-} from '@/lib/music/listening-time';
-import {
   applyPositionState,
   artworkSize,
   FALLBACK_ARTWORK,
@@ -470,59 +463,6 @@ describe('preparazione del brano successivo', () => {
     expect(
       predictPlayBlock({ ...free, playsUsed: 39 }, { qualifiedId: 'audiocom:111', replay: false }),
     ).toBeNull();
-  });
-});
-
-describe('tempo di ascolto per i premi (dal tempo del brano, non dai timer)', () => {
-  it('invia 60 secondi dopo un minuto di riproduzione reale', () => {
-    const clock = createListeningClock();
-    const sent: number[] = [];
-    for (let second = 0; second <= 61; second += 1) {
-      const seconds = observeListening(clock, { position: second, nowMs: second * 1000 });
-      if (seconds) sent.push(seconds);
-    }
-    expect(sent).toEqual([60]);
-  });
-
-  it('ignora seek in avanti, ritorni a zero e il tempo in pausa', () => {
-    const clock = createListeningClock();
-    observeListening(clock, { position: 10, nowMs: 0 });
-    observeListening(clock, { position: 100, nowMs: 250 }); // seek forward
-    observeListening(clock, { position: 0, nowMs: 500 }); // loop or new track
-    expect(clock.pendingSeconds).toBe(0);
-    observeListening(clock, { position: 1, nowMs: 1500 });
-    expect(clock.pendingSeconds).toBe(1);
-    restartListeningSample(clock); // paused for ten minutes
-    observeListening(clock, { position: 1, nowMs: 600_000 });
-    observeListening(clock, { position: 1.5, nowMs: 600_500 });
-    expect(clock.pendingSeconds).toBeCloseTo(1.5);
-  });
-
-  it('conta anche quando gli eventi arrivano radi (pagina in background)', () => {
-    const clock = createListeningClock();
-    observeListening(clock, { position: 0, nowMs: 0 });
-    expect(observeListening(clock, { position: 65, nowMs: 65_000 })).toBe(60);
-    expect(clock.pendingSeconds).toBe(5);
-  });
-
-  it('porta il resto da un brano all’altro e rispetta l’intervallo minimo del server', () => {
-    const clock = createListeningClock();
-    observeListening(clock, { position: 0, nowMs: 0 });
-    expect(observeListening(clock, { position: 60, nowMs: 60_000 })).toBe(60);
-    // New track: the position restarts from zero, the remainder stays.
-    observeListening(clock, { position: 0, nowMs: 61_000 });
-    expect(observeListening(clock, { position: 59, nowMs: 120_000 })).toBe(0);
-    expect(observeListening(clock, { position: 61, nowMs: 122_000 })).toBe(60);
-    clock.pendingSeconds = 120;
-    expect(observeListening(clock, { position: 61.2, nowMs: 130_000 })).toBe(0);
-  });
-
-  it('rimette in conto un invio fallito, entro il massimo accumulabile', () => {
-    const clock = createListeningClock();
-    restoreListening(clock, 60);
-    expect(clock.pendingSeconds).toBe(60);
-    restoreListening(clock, 10_000);
-    expect(clock.pendingSeconds).toBe(LISTEN_MAX_BACKLOG_SECONDS);
   });
 });
 

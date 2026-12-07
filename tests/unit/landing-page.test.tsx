@@ -73,11 +73,13 @@ function choose(value: string) {
 }
 
 describe('LandingPage', () => {
-  it('mostra un pulsante di accesso ben visibile verso /login', () => {
+  it('mostra un solo pulsante Accedi / Registrati nella sezione iniziale', () => {
     render();
-    const loginLinks = Array.from(container.querySelectorAll('a[href="/login"]'));
-    expect(loginLinks.length).toBeGreaterThan(0);
-    expect(loginLinks.some((a) => /accedi/i.test(a.textContent ?? ''))).toBe(true);
+    const loginLinks = container.querySelectorAll(
+      'section[aria-labelledby="landing-title"] a[href="/login"]',
+    );
+    expect(loginLinks).toHaveLength(1);
+    expect(loginLinks[0]?.textContent).toBe('Accedi / Registrati');
   });
 
   it('è compatta: nessun video', () => {
@@ -86,12 +88,11 @@ describe('LandingPage', () => {
     expect(container.textContent).toContain('Tutta la musica.');
   });
 
-  it('offre accesso e link legali, senza registrazione né «Inizia gratis»', () => {
+  it('offre il punto di accesso comune e i link legali', () => {
     render();
     expect(container.querySelector('a[href="/login"]')).toBeTruthy();
     expect(container.querySelector('a[href="/terms"]')).toBeTruthy();
     expect(container.querySelector('a[href="/privacy"]')).toBeTruthy();
-    // Il pulsante hero «Inizia gratis» verso /signup è stato rimosso dalla landing.
     expect(container.querySelector('a[href="/signup"]')).toBeNull();
   });
 
