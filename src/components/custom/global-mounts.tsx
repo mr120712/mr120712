@@ -7,6 +7,7 @@
 
 import { AmbientDepth } from '@/components/custom/ambient-depth';
 import { AppTabBar } from '@/components/custom/app-tab-bar';
+import { ConnectionStatus } from '@/components/custom/connection-status';
 import { MotionKitProvider } from '@/components/custom/motion-kit/motion-kit-provider';
 import { FeaturedOfflineSyncMount } from '@/components/custom/music/featured-offline-sync-mount';
 import { ServiceWorkerRegistration } from '@/components/custom/service-worker-registration';
@@ -22,6 +23,8 @@ export function GlobalMounts() {
       <AmbientDepth />
       <SolcoSupportChat />
       <AppTabBar />
+      {/* Avviso «offline» / «il server non risponde» e aggiornamento dei dati al ritorno. */}
+      <ConnectionStatus />
       <Snowfall />
       <ServiceWorkerRegistration />
       <TelegramMiniApp />
