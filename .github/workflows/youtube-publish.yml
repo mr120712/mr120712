@@ -1,0 +1,46 @@
+# @polsia:user-owned — automazione AI: pubblica su YouTube i video messi in
+# gs://solco_bucket/youtube/da-pubblicare/ (scripts/youtube/publish.ts, guida: docs/youtube-publish.md).
+# Ogni ora, oppure subito da Actions → «Pubblica su YouTube» → Run workflow.
+#
+# Secret del repository (Settings → Secrets and variables → Actions):
+#   GCS_BUCKET, GCS_SERVICE_ACCOUNT_JSON, YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET,
+#   YOUTUBE_REFRESH_TOKEN, ANTHROPIC_API_KEY. Variabile facoltativa YOUTUBE_PRIVACY.
+name: Pubblica su YouTube
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: youtube-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # Le dipendenze del repository (SDK di Anthropic, zod) dalla cache; niente build del sito.
+      - name: Dipendenze
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Pubblica
+        env:
+          GCS_BUCKET: ${{ secrets.GCS_BUCKET }}
+          GCS_SERVICE_ACCOUNT_JSON: ${{ secrets.GCS_SERVICE_ACCOUNT_JSON }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          YOUTUBE_PRIVACY: ${{ vars.YOUTUBE_PRIVACY }}
+        run: node scripts/youtube/publish.ts

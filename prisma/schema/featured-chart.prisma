@@ -1,0 +1,17 @@
+// @polsia:user-owned — ascolti dei brani in evidenza per la classifica «Brani più ascoltati» della
+// Home. Una riga per brano, persona e giorno (Italia): la classifica conta al massimo un ascolto al
+// giorno per persona, negli ultimi 30 giorni. Si scrive all'avvio del brano (route di stream), per
+// Free e Premium. Nessun dato mostrato per persona: in pubblico esce solo il totale per brano.
+
+model FeaturedTrackPlay {
+  /// Pathname del file nello store (id del brano in evidenza).
+  pathname  String
+  userId    String
+  /// Giorno di calendario in Italia, "YYYY-MM-DD".
+  day       String
+  createdAt DateTime @default(now())
+
+  @@id([pathname, userId, day])
+  @@index([createdAt])
+  @@map("featured_track_play")
+}

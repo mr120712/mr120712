@@ -1,0 +1,1182 @@
+/* @polsia:user-owned — sequenza cinematografica interattiva 4D dal vinile a Solcomusic.
+ * Palette fedele alla landing (#080808, #111111, #141414, #202020, #404040, #525252, #bcbcbc, #dedede, #f5f5f5).
+ * Tre piani di profondità separati; il testo vive fuori dal livello trasformato (mai scalato o distorto). */
+
+.runway {
+  --vj-progress: 0;
+  --vj-scale: 1;
+  --vj-rotation: -14.3deg;
+  --vj-light-angle: -34deg;
+  --vj-light-intensity: 0.48;
+  --vj-accent: 0;
+  --vj-impulse: 0;
+  --vj-brand: 0;
+  --vj-w-groove: 1;
+  --vj-w-ui: 0;
+  --vj-w-player: 0;
+  --vj-tilt-x: 0deg;
+  --vj-tilt-y: 0deg;
+  --vj-back-x: 0px;
+  --vj-back-y: 0px;
+  --vj-back-scale: 1;
+  --vj-fore-x: 0px;
+  --vj-fore-y: 0px;
+  --vj-reflection-opacity: 0.24;
+  position: relative;
+  margin-top: clamp(14px, 2.2vw, 24px);
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: clamp(560px, 78svh, 760px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #080808;
+  isolation: isolate;
+  overflow: clip;
+}
+
+/* ---------- Livello visivo trasformato (3 piani di profondità, aria-hidden) ---------- */
+
+.visualViewport {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: clip;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Piano 1: Fondo scuro dietro */
+.backPlane {
+  position: absolute;
+  inset: -12%;
+  background:
+    radial-gradient(ellipse 68% 64% at 64% 50%, rgb(222 222 222 / 11%), transparent 62%),
+    radial-gradient(ellipse 56% 52% at 66% 52%, rgb(82 82 82 / 14%), transparent 70%),
+    radial-gradient(ellipse 90% 70% at 50% 100%, #030303, transparent 74%), #060606;
+  transform: translate3d(var(--vj-back-x), var(--vj-back-y), 0) scale(var(--vj-back-scale));
+  will-change: transform;
+}
+
+.backEchoRing {
+  position: absolute;
+  left: 64%;
+  top: 50%;
+  width: min(62vw, 660px);
+  aspect-ratio: 1;
+  border: 1px solid rgb(255 255 255 / 9%);
+  border-radius: 50%;
+  box-shadow:
+    0 0 60px rgb(255 255 255 / 4%),
+    inset 0 0 60px rgb(255 255 255 / 3%);
+  opacity: calc(0.32 + var(--vj-light-intensity) * 0.36);
+  transform: translate(-50%, -50%) scale(calc(0.92 + var(--vj-progress) * 0.34));
+}
+
+/* Piano 2: Vinile al centro (ancorato al centro esatto 50% 50%, zoom 1× → 2×) */
+.vinylAnchor {
+  position: absolute;
+  left: 64%;
+  top: 50%;
+  width: clamp(270px, 34vw, 410px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+}
+
+.perspectiveRig {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  transform-style: preserve-3d;
+  transform: perspective(940px) rotateX(var(--vj-tilt-x)) rotateY(var(--vj-tilt-y));
+  will-change: transform;
+}
+
+/* Nucleo dello zoom: esattamente scale(1) a 0% fino a scale(2) a 100%, origin 50% 50%. */
+.zoomCore {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  transform-origin: 50% 50%;
+  transform: scale(var(--vj-scale));
+  will-change: transform;
+}
+
+/* Ombra di appoggio del vinile */
+.recordShadow {
+  position: absolute;
+  inset: 7%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(0 0 0 / 88%) 48%, transparent 74%);
+  filter: blur(22px);
+  transform: translateY(8%);
+  opacity: calc(0.85 - var(--vj-brand) * 0.25);
+}
+
+/* Vinile reale di Solco: stessa texture radiale/conica e colori della landing attuale */
+.record {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 1px solid #525252;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle,
+      #050505 0 2.3%,
+      #c6c6c6 2.8% 8.5%,
+      #eeeeee 9% 9.7%,
+      #d7d7d7 10.5% 23.5%,
+      #252525 23.8% 24.4%,
+      transparent 24.8%
+    ), repeating-radial-gradient(circle, transparent 0 2px, rgb(215 215 215 / 11%) 3px 4px),
+    conic-gradient(
+      from 25deg,
+      #111111,
+      #525252 14%,
+      #202020 29%,
+      #050505 48%,
+      #525252 67%,
+      #111111 83%
+    ), #111111;
+  box-shadow:
+    inset 0 0 24px #050505,
+    inset 0 0 0 1px rgb(255 255 255 / 10%),
+    0 4px 0 #202020,
+    0 5px 0 #525252,
+    0 20px 44px rgb(0 0 0 / 84%);
+  transform: rotate(var(--vj-rotation));
+  will-change: transform;
+}
+
+/* Luce radente che rivela i solchi */
+.grazingLight {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from var(--vj-light-angle),
+    transparent 0deg,
+    rgb(255 255 255 / 34%) 14deg,
+    rgb(222 222 222 / 14%) 28deg,
+    transparent 46deg 178deg,
+    rgb(255 255 255 / 24%) 194deg,
+    transparent 220deg 360deg
+  );
+  mix-blend-mode: screen;
+  opacity: calc(var(--vj-light-intensity) * 0.92);
+}
+
+/* Solchi vettoriali nitidi + breve accento di distorsione SOLO tra i capitoli (mai sul testo) */
+.grooveSvg {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  overflow: visible;
+  opacity: calc(0.45 + var(--vj-accent) * 0.5 + var(--vj-w-groove) * 0.2);
+  transform: scale(calc(1 + var(--vj-accent) * 0.045)) skewX(calc(var(--vj-accent) * 4deg));
+}
+
+.grooveRing {
+  fill: none;
+  stroke: rgb(238 238 238 / 26%);
+  stroke-width: 0.75;
+}
+
+.grooveRingAccent {
+  fill: none;
+  stroke: rgb(255 255 255 / 58%);
+  stroke-width: calc(0.8 + var(--vj-accent) * 1.4);
+  stroke-dasharray: 42 18 12 24;
+  opacity: calc(0.18 + var(--vj-accent) * 0.82);
+}
+
+/* Impulso concentrico dai solchi (Capitolo 4: 75–100%) */
+.impulseRing {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  border: 1.5px solid rgb(245 245 245 / 72%);
+  box-shadow:
+    0 0 32px rgb(255 255 255 / 26%),
+    inset 0 0 24px rgb(255 255 255 / 16%);
+  opacity: var(--vj-impulse);
+  transform: scale(calc(0.42 + var(--vj-brand) * 0.72));
+}
+
+/* ---------- Livelli interni dell'interfaccia reale Solco (Capitoli 2, 3, 4) ---------- */
+
+.depthStageOverlay {
+  position: absolute;
+  left: 64%;
+  top: 50%;
+  width: min(460px, 44vw);
+  transform: translate(-50%, -50%) perspective(940px) rotateX(var(--vj-tilt-x))
+    rotateY(var(--vj-tilt-y));
+  display: grid;
+  place-items: center;
+  will-change: transform;
+}
+
+/* Capitolo 2 (25–50%): struttura reale dell'interfaccia Solco che emerge dalle linee concentriche */
+.interfaceCard {
+  grid-area: 1 / 1;
+  width: 100%;
+  padding: 16px;
+  border: 1px solid rgb(222 222 222 / 24%);
+  border-radius: 16px;
+  background: rgb(14 14 14 / 86%);
+  box-shadow:
+    0 24px 60px rgb(0 0 0 / 74%),
+    inset 0 1px 0 rgb(255 255 255 / 12%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  opacity: var(--vj-w-ui);
+  transform: translate3d(0, calc((1 - var(--vj-w-ui)) * 20px), 0)
+    scale(calc(0.92 + var(--vj-w-ui) * 0.08));
+}
+
+.uiTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgb(255 255 255 / 11%);
+}
+
+.uiBrandPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #f5f5f5;
+  font-family: var(--font-display), sans-serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.uiBrandPill svg {
+  width: 15px;
+  height: 15px;
+  color: #dedede;
+}
+
+.uiNavRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.uiNavChip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  background: rgb(255 255 255 / 4%);
+  color: #bcbcbc;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.uiNavChipActive {
+  background: #dedede;
+  border-color: #dedede;
+  color: #0a0a0a;
+}
+
+.uiSearchBar {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 999px;
+  border: 1px solid #404040;
+  background: #141414;
+  color: #bcbcbc;
+  font-size: 0.78rem;
+}
+
+.uiSearchBar svg {
+  width: 14px;
+  height: 14px;
+  color: #dedede;
+  flex: none;
+}
+
+.uiRoutesGrid {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.uiRouteTile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  background: linear-gradient(180deg, #1b1b1b, #111111);
+  color: #f5f5f5;
+  font-size: 0.74rem;
+  font-weight: 650;
+}
+
+.uiRouteTile svg {
+  width: 15px;
+  height: 15px;
+  color: #dedede;
+}
+
+.uiGrooveBars {
+  margin-top: 12px;
+  display: grid;
+  gap: 5px;
+}
+
+.uiGrooveBars span {
+  display: block;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgb(222 222 222 / 48%), rgb(222 222 222 / 10%));
+}
+
+.uiGrooveBars span:nth-child(2) {
+  width: 78%;
+}
+
+.uiGrooveBars span:nth-child(3) {
+  width: 56%;
+}
+
+/* Capitolo 3 (50–75%): tre tracce che convergono nel player reale di Solco */
+.playerComposite {
+  grid-area: 1 / 1;
+  width: 100%;
+  display: grid;
+  gap: 10px;
+  opacity: var(--vj-w-player);
+  transform: translate3d(0, calc((1 - var(--vj-w-player)) * 22px), 0)
+    scale(calc(0.92 + var(--vj-w-player) * 0.08));
+}
+
+.trackStreams {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.trackNode {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid rgb(222 222 222 / 22%);
+  background: rgb(16 16 16 / 88%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.trackNodeHead {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #f5f5f5;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.trackNodeHead svg {
+  width: 14px;
+  height: 14px;
+  color: #dedede;
+  flex: none;
+}
+
+.trackNodeDetail {
+  color: #bcbcbc;
+  font-size: 0.65rem;
+  line-height: 1.25;
+}
+
+.convergeSvg {
+  display: block;
+  width: 100%;
+  height: 30px;
+  overflow: visible;
+}
+
+.convergePath {
+  fill: none;
+  stroke: rgb(222 222 222 / 55%);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.playerDeck {
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgb(222 222 222 / 30%);
+  background: rgb(14 14 14 / 92%);
+  box-shadow:
+    0 24px 56px rgb(0 0 0 / 82%),
+    inset 0 1px 0 rgb(255 255 255 / 14%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.playerDeckHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.playerDeckLabel {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #bcbcbc;
+}
+
+.playerDeckBadges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.liveBadge,
+.speedBadge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+}
+
+.liveBadge {
+  background: #f5f5f5;
+  color: #080808;
+}
+
+.speedBadge {
+  border: 1px solid #404040;
+  background: #202020;
+  color: #dedede;
+}
+
+.playerSeek {
+  position: relative;
+  height: 4px;
+  border-radius: 999px;
+  background: #2a2a2a;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.playerSeekFill {
+  display: block;
+  height: 100%;
+  width: 64%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8a8a8a, #f5f5f5);
+}
+
+.playerControlsRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  color: #bcbcbc;
+}
+
+.playerControlsRow svg {
+  width: 16px;
+  height: 16px;
+}
+
+.playerPlayChip {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #f5f5f5;
+  color: #080808;
+}
+
+.playerPlayChip svg {
+  width: 17px;
+  height: 17px;
+  fill: currentColor;
+}
+
+/* Capitolo 4 (75–100%): alone centrale dietro i solchi 2× */
+.brandHalo {
+  grid-area: 1 / 1;
+  width: min(320px, 68%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid rgb(245 245 245 / 22%);
+  background: radial-gradient(circle, rgb(245 245 245 / 12%), transparent 66%);
+  opacity: var(--vj-brand);
+  transform: scale(calc(0.86 + var(--vj-brand) * 0.14));
+}
+
+/* Piano 3: Riflessi in primo piano + particelle leggere su canvas */
+.forePlane {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: clip;
+}
+
+.foreReflection {
+  position: absolute;
+  inset: -8%;
+  background:
+    radial-gradient(ellipse 46% 34% at 68% 36%, rgb(255 255 255 / 22%), transparent 62%),
+    linear-gradient(122deg, transparent 36%, rgb(255 255 255 / 7%) 49%, transparent 62%);
+  mix-blend-mode: screen;
+  opacity: var(--vj-reflection-opacity);
+  transform: translate3d(var(--vj-fore-x), var(--vj-fore-y), 0);
+  will-change: transform;
+}
+
+.particleCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Velatura scura protettiva: garantisce leggibilità impeccabile del testo su ogni capitolo */
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(8 8 8 / 94%) 0%,
+      rgb(8 8 8 / 82%) 38%,
+      rgb(8 8 8 / 34%) 66%,
+      rgb(8 8 8 / 12%) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgb(8 8 8 / 58%) 0%,
+      transparent 22%,
+      transparent 76%,
+      rgb(8 8 8 / 86%) 100%
+    );
+}
+
+/* ---------- Livello editoriale e controlli (FUORI dal livello trasformato, mai scalato) ---------- */
+
+.topMeta {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: clamp(16px, 2.2vw, 24px) clamp(18px, 3vw, 34px) 0;
+}
+
+.masthead {
+  margin: 0;
+  font-family: var(--font-display), "Inter", sans-serif;
+  font-size: clamp(0.84rem, 1.15vw, 0.96rem);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #bcbcbc;
+}
+
+.mastheadAccent {
+  color: #f5f5f5;
+  font-weight: 700;
+}
+
+.telemetry {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.76rem;
+  color: #bcbcbc;
+  font-variant-numeric: tabular-nums;
+}
+
+.telemetryHint {
+  color: #bcbcbc;
+}
+
+.scaleBadge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid #404040;
+  background: rgb(20 20 20 / 88%);
+  color: #f5f5f5;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.editorialBody {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  max-width: 540px;
+  padding: clamp(20px, 3vw, 34px);
+}
+
+.chapterEyebrow {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #dedede;
+}
+
+.chapterRange {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #404040;
+  background: rgb(20 20 20 / 90%);
+  color: #bcbcbc;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+
+.brandReveal {
+  margin: 0;
+  font-family: var(--font-display), "Inter", sans-serif;
+  font-size: clamp(1.35rem, 2.4vw, 1.9rem);
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: #ffffff;
+  text-shadow: 0 0 28px rgb(255 255 255 / 22%);
+}
+
+.chapterHeadline {
+  margin: 0;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: clamp(2.35rem, 4.9vw, 4.4rem);
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+  color: #f5f5f5;
+  overflow-wrap: break-word;
+}
+
+.chapterCopy {
+  margin: 0;
+  max-width: 40ch;
+  font-size: clamp(0.95rem, 1.35vw, 1.1rem);
+  line-height: 1.5;
+  color: #d4d4d4;
+}
+
+.ctaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.cta,
+.ctaSpotlight {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 28px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 1rem;
+  text-decoration: none;
+  transition:
+    background-color 220ms ease,
+    color 220ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    transform 160ms ease;
+}
+
+.cta {
+  background: #141414;
+  color: #f5f5f5;
+  border: 1px solid #525252;
+}
+
+.cta:hover {
+  background: #202020;
+  border-color: #dedede;
+  transform: translateY(-1px);
+}
+
+.ctaSpotlight {
+  background: #f5f5f5;
+  color: #080808;
+  border: 1px solid #ffffff;
+  box-shadow: 0 12px 36px rgb(255 255 255 / 18%);
+}
+
+.ctaSpotlight:hover {
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+
+.cta:focus-visible,
+.ctaSpotlight:focus-visible,
+.chapterButton:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+/* Barra accessibile dei 4 capitoli */
+.chapterBar {
+  position: relative;
+  z-index: 5;
+  padding: 0 clamp(16px, 3vw, 34px) clamp(14px, 2.2vw, 22px);
+}
+
+.progressTrack {
+  position: relative;
+  height: 2px;
+  margin-bottom: 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 14%);
+  overflow: hidden;
+}
+
+.progressFill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform: scaleX(var(--vj-progress));
+  background: linear-gradient(90deg, #9a9a9a, #ffffff);
+}
+
+.chapterNav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.chapterButton {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 10px;
+  background: rgb(16 16 16 / 74%);
+  color: #bcbcbc;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
+.chapterButton:hover {
+  border-color: rgb(255 255 255 / 32%);
+  background: rgb(26 26 26 / 88%);
+  color: #f5f5f5;
+}
+
+.chapterButton[aria-pressed="true"] {
+  border-color: #dedede;
+  background: rgb(32 32 32 / 94%);
+  color: #ffffff;
+}
+
+.chapterButtonNum {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #9e9e9e;
+  font-variant-numeric: tabular-nums;
+}
+
+.chapterButton[aria-pressed="true"] .chapterButtonNum {
+  color: #dedede;
+}
+
+.chapterButtonName {
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Modalità scroll naturale su iPhone e dispositivi touch ---------- */
+
+.runway[data-input-mode="scroll"] {
+  height: 310svh;
+}
+
+.runway[data-input-mode="scroll"] .stage {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  min-height: 540px;
+  border-radius: 12px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .runway:not([data-input-mode="reduced"]) {
+    height: 310svh;
+  }
+
+  .runway:not([data-input-mode="reduced"]) .stage {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    min-height: 540px;
+    border-radius: 12px;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+/* ---------- Layout responsivo mobile / tablet stretto ---------- */
+
+@media (max-width: 860px) {
+  .backEchoRing {
+    left: 50%;
+    top: 32%;
+    width: min(82vw, 380px);
+  }
+
+  .vinylAnchor {
+    left: 50%;
+    top: 32%;
+    width: clamp(190px, 52vw, 270px);
+  }
+
+  .depthStageOverlay {
+    left: 50%;
+    top: 32%;
+    width: min(90%, 340px);
+  }
+
+  .scrim {
+    background: linear-gradient(
+      180deg,
+      rgb(8 8 8 / 68%) 0%,
+      rgb(8 8 8 / 12%) 18%,
+      rgb(8 8 8 / 28%) 42%,
+      rgb(8 8 8 / 92%) 62%,
+      rgb(8 8 8 / 98%) 100%
+    );
+  }
+
+  .topMeta {
+    padding: 12px 14px 0;
+  }
+
+  .telemetryHint {
+    display: none;
+  }
+
+  .editorialBody {
+    justify-content: flex-end;
+    max-width: none;
+    gap: 8px;
+    padding: 12px 16px 10px;
+  }
+
+  .chapterHeadline {
+    font-size: clamp(1.85rem, 7.6vw, 2.55rem);
+  }
+
+  .chapterCopy {
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+
+  .brandReveal {
+    font-size: 1.15rem;
+    letter-spacing: 0.18em;
+  }
+
+  .cta,
+  .ctaSpotlight {
+    min-height: 46px;
+    padding: 0 22px;
+    font-size: 0.95rem;
+  }
+
+  .chapterBar {
+    padding: 0 12px 12px;
+  }
+
+  .chapterNav {
+    gap: 6px;
+  }
+
+  .chapterButton {
+    min-height: 44px;
+    padding: 7px 6px;
+    align-items: center;
+    text-align: center;
+  }
+
+  .chapterButtonRange {
+    display: none;
+  }
+
+  .chapterButtonName {
+    font-size: 0.68rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .interfaceCard {
+    padding: 11px;
+  }
+
+  .uiRoutesGrid {
+    gap: 6px;
+  }
+
+  .uiRouteTile {
+    padding: 7px;
+    font-size: 0.68rem;
+  }
+
+  .trackNode {
+    padding: 7px;
+  }
+
+  .trackNodeDetail {
+    display: none;
+  }
+
+  .playerDeck {
+    padding: 10px 12px;
+  }
+}
+
+/* ---------- Modalità Riduci movimento: quattro passaggi statici in ordine, zero zoom/parallasse/particelle ---------- */
+
+.reducedStage {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #0d0d0d;
+  padding: clamp(20px, 3vw, 34px);
+  display: grid;
+  gap: 24px;
+}
+
+.reducedHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.reducedVinylStatic {
+  width: clamp(110px, 16vw, 156px);
+  aspect-ratio: 1;
+  border: 1px solid #525252;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle,
+      #050505 0 2.3%,
+      #c6c6c6 2.8% 8.5%,
+      #eeeeee 9% 9.7%,
+      #d7d7d7 10.5% 23.5%,
+      transparent 24.5%
+    ), repeating-radial-gradient(circle, transparent 0 2px, rgb(215 215 215 / 11%) 3px 4px),
+    conic-gradient(
+      from 25deg,
+      #111111,
+      #525252 14%,
+      #202020 29%,
+      #050505 48%,
+      #525252 67%,
+      #111111 83%
+    ), #111111;
+  box-shadow:
+    inset 0 0 18px #050505,
+    0 10px 24px rgb(0 0 0 / 70%);
+}
+
+.reducedList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.reducedStep {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: #141414;
+}
+
+.reducedStepSelected {
+  border-color: #f5f5f5;
+  background: #1a1a1a;
+}
+
+.reducedStepTitle {
+  margin: 0;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  font-weight: 400;
+  line-height: 1.08;
+  color: #f5f5f5;
+}
+
+.reducedStepBody {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.48;
+  color: #d4d4d4;
+}
+
+.reducedStepMeta {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  color: #bcbcbc;
+}
+
+.reducedFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 760px) {
+  .reducedHeader {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reducedList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .runway[data-input-mode="scroll"] {
+    height: auto;
+  }
+
+  .runway[data-input-mode="scroll"] .stage {
+    position: relative;
+    height: auto;
+  }
+
+  .zoomCore,
+  .perspectiveRig,
+  .backPlane,
+  .foreReflection,
+  .record,
+  .grooveSvg {
+    transform: none;
+    transition: none;
+  }
+
+  .particleCanvas {
+    display: none;
+  }
+
+  .cta,
+  .ctaSpotlight,
+  .chapterButton {
+    transition: none;
+  }
+}
+
+/* ---------- Vinile 3D (WebGL) ----------
+ * Livello sopra il disco in CSS e sotto le schede dei capitoli. Compare in dissolvenza dopo il
+ * primo fotogramma; da quel momento il disco in CSS e la sua ombra si spengono. Senza WebGL o con
+ * «riduci movimento» il livello resta vuoto e si vede il disco in CSS come prima. */
+.webglLayer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
+.webglLayer[data-vinyl3d="ready"] {
+  opacity: 1;
+}
+
+.webglLayer canvas {
+  display: block;
+}
+
+.record,
+.recordShadow {
+  transition: opacity 900ms ease;
+}
+
+.visualViewport:has(.webglLayer[data-vinyl3d="ready"]) .record,
+.visualViewport:has(.webglLayer[data-vinyl3d="ready"]) .recordShadow {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .webglLayer {
+    display: none;
+  }
+}
