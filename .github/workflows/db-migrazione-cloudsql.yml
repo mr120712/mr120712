@@ -126,6 +126,46 @@ jobs:
             echo "- Sito: CRON_SECRET non disponibile, /api/db-check non chiamato" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 
+      - uses: actions/checkout@v4
+        if: inputs.fase == 'diagnosi'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: inputs.fase == 'diagnosi'
+        with:
+          node-version: 24
+          cache: npm
+      - name: Diagnosi — transazione come il limite di richieste del sito (riga di prova, poi cancellata)
+        if: inputs.fase == 'diagnosi'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund >/dev/null
+          npx --no-install prisma generate --schema prisma/schema >/dev/null
+          cat > /tmp/tx.cjs <<'JS'
+          const { PrismaClient } = require('@prisma/client');
+          const [label, url] = [process.argv[2], process.argv[3]];
+          (async () => {
+            const db = new PrismaClient({ datasourceUrl: url, log: [] });
+            const where = { action_identityHash: { action: 'diagnosi-migrazione', identityHash: 'diagnosi' } };
+            const t0 = Date.now();
+            try {
+              await db.$transaction(async (tx) => {
+                await tx.actionRateLimit.findUnique({ where });
+                await tx.actionRateLimit.upsert({ where, create: { action: 'diagnosi-migrazione', identityHash: 'diagnosi', timestamps: [Date.now()] }, update: { timestamps: [Date.now()] } });
+              }, { isolationLevel: 'Serializable' });
+              await db.actionRateLimit.deleteMany({ where: { action: 'diagnosi-migrazione' } });
+              console.log(`${label}: OK in ${Date.now() - t0} ms`);
+            } catch (e) {
+              const msg = String(e && e.message || e).replace(/\/\/[^\s/@]+:[^\s/@]+@/g, '//•••@').split('\n').filter(Boolean).slice(-4).join(' | ');
+              console.log(`${label}: ERRORE ${e && e.code || ''} ${e && e.name || ''} — ${msg.slice(0, 600)}`);
+            } finally { await db.$disconnect(); }
+          })();
+          JS
+          pooled=$(node -e 'const u=new URL(process.argv[1]); u.hostname=u.hostname.replace(/^([^.]+)/,"$1-pooler"); u.searchParams.set("pgbouncer","true"); console.log(u.toString())' "$NEON_URL")
+          echo "::add-mask::$pooled"
+          node /tmp/tx.cjs "Neon diretto" "$NEON_URL" | tee -a "$GITHUB_STEP_SUMMARY"
+          node /tmp/tx.cjs "Neon pooler (come il sito)" "$pooled" | tee -a "$GITHUB_STEP_SUMMARY"
+          node /tmp/tx.cjs "Cloud SQL" "$CLOUDSQL_URL" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Versioni e protezione di Cloud SQL già migrato
         if: inputs.fase == 'prova' || inputs.fase == 'finale'
         run: |
