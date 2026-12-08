@@ -173,6 +173,13 @@ jobs:
         if: inputs.fase != 'ripristina-neon'
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
+          # Diagnosi senza mostrare segreti: come Prisma (parser URL standard) legge l'indirizzo.
+          node -e '
+            const u = new URL(process.env.CLOUDSQL_URL);
+            const p = decodeURIComponent(u.password);
+            const cls = [/[a-z]/.test(p) && "minuscole", /[A-Z]/.test(p) && "maiuscole", /[0-9]/.test(p) && "cifre", /[^A-Za-z0-9]/.test(p) && "SIMBOLI o spazi"].filter(Boolean).join(", ");
+            console.log(`Prisma legge: utente=${u.username} · password di ${p.length} caratteri (${cls}) · host=${u.hostname} · porta=${u.port} · database=${u.pathname.slice(1)} · parametri=${[...u.searchParams.keys()].join(",")}`);
+          '
           npx --no-install prisma migrate diff --from-url "$CLOUDSQL_URL" \
             --to-schema-datamodel prisma/schema --exit-code \
             && echo "Schema allineato." \
