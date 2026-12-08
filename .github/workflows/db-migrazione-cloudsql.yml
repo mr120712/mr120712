@@ -1,0 +1,178 @@
+# @polsia:user-owned — copia del database di produzione da Neon a Cloud SQL (guida:
+# docs/database-cloudsql.md). SOLO a mano: Actions → «Migrazione database Cloud SQL» → Run workflow.
+#
+# Fasi:
+#   • prova     — copia Neon → Cloud SQL e confronta le righe tabella per tabella. Il sito resta su
+#                 Neon e continua a scrivere: si può ripetere quante volte serve (ogni volta svuota e
+#                 ricarica Cloud SQL).
+#   • finale    — la copia vera, durante la pausa notturna: mette Neon in SOLA LETTURA, chiude le
+#                 connessioni aperte, copia, confronta e segna Cloud SQL come «migrato». Dopo, Cloud
+#                 SQL non si può più sovrascrivere da qui. Poi si punta Vercel a Cloud SQL (guida).
+#   • ripristina-neon — toglie la sola lettura da Neon (ritorno indietro se il passaggio non va).
+#
+# Secret (Settings → Environments → «database-produzione»):
+#   DATABASE_URL_PRODUZIONE = connessione DIRETTA (non «-pooler») a Neon (esiste già).
+#   CLOUDSQL_DATABASE_URL   = postgresql://UTENTE:PASSWORD@IP_PUBBLICO:5432/solco?sslmode=require
+# Nessun dato e nessun indirizzo finisce nel log: solo nomi di tabella e conteggi.
+name: Migrazione database Cloud SQL
+
+on:
+  workflow_dispatch:
+    inputs:
+      fase:
+        description: 'prova = copia di collaudo; finale = Neon in sola lettura + copia definitiva'
+        type: choice
+        options: [prova, finale, ripristina-neon]
+        default: prova
+      conferma:
+        description: 'Per «finale» scrivi esattamente: PASSA A CLOUD SQL'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-migrazione-cloudsql
+  cancel-in-progress: false
+
+jobs:
+  migrazione:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: database-produzione
+    env:
+      NEON_URL: ${{ secrets.DATABASE_URL_PRODUZIONE }}
+      CLOUDSQL_URL: ${{ secrets.CLOUDSQL_DATABASE_URL }}
+      FASE: ${{ inputs.fase }}
+      CHECKPOINT_DISABLE: '1'
+      PGCONNECT_TIMEOUT: '20'
+    steps:
+      - name: Controlli iniziali
+        env:
+          CONFERMA: ${{ inputs.conferma }}
+        run: |
+          [ -n "$NEON_URL" ] || { echo "::error::Manca DATABASE_URL_PRODUZIONE nell'environment database-produzione."; exit 1; }
+          if [ "$FASE" != "ripristina-neon" ]; then
+            [ -n "$CLOUDSQL_URL" ] || { echo "::error::Manca CLOUDSQL_DATABASE_URL nell'environment database-produzione."; exit 1; }
+          fi
+          if [ "$FASE" = "finale" ] && [ "$CONFERMA" != "PASSA A CLOUD SQL" ]; then
+            echo "::error::Per la fase finale scrivi esattamente «PASSA A CLOUD SQL» nel campo conferma."
+            exit 1
+          fi
+          case "$NEON_URL" in *-pooler.*) echo "::error::DATABASE_URL_PRODUZIONE punta al pooler di Neon: serve la connessione diretta."; exit 1;; esac
+
+      - name: Client PostgreSQL 18 (legge server dalla 9.2 alla 18)
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-18 >/dev/null
+          echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
+
+      - name: Ripristina Neon (toglie la sola lettura)
+        if: inputs.fase == 'ripristina-neon'
+        run: |
+          db=$(psql "$NEON_URL" -qAt -c 'select current_database()')
+          # Questa sessione deve poter scrivere anche con il database in sola lettura.
+          psql "$NEON_URL" -v ON_ERROR_STOP=1 -qAt \
+            -c 'SET default_transaction_read_only = off' \
+            -c "ALTER DATABASE \"$db\" RESET default_transaction_read_only"
+          echo "## Neon di nuovo scrivibile" >> "$GITHUB_STEP_SUMMARY"
+          echo "Le nuove connessioni a Neon possono scrivere. Se Vercel punta ancora a Neon, il sito è tornato normale." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Versioni e protezione di Cloud SQL già migrato
+        if: inputs.fase != 'ripristina-neon'
+        run: |
+          src=$(psql "$NEON_URL" -qAt -c 'show server_version_num')
+          dst=$(psql "$CLOUDSQL_URL" -qAt -c 'show server_version_num')
+          echo "Neon: PostgreSQL ${src:0:2} · Cloud SQL: PostgreSQL ${dst:0:2}"
+          if [ "$((dst / 10000))" -lt "$((src / 10000))" ]; then
+            echo "::error::Cloud SQL ha una versione di PostgreSQL più vecchia di Neon: crea l'istanza con la stessa versione (o più nuova)."
+            exit 1
+          fi
+          done=$(psql "$CLOUDSQL_URL" -qAt -c "select to_regclass('solco_migrazione.finale') is not null")
+          if [ "$done" = "t" ]; then
+            echo "::error::Cloud SQL è già stato migrato (fase finale eseguita): non lo sovrascrivo. È il database in uso."
+            exit 1
+          fi
+
+      - name: Neon in sola lettura e connessioni chiuse (solo fase finale)
+        if: inputs.fase == 'finale'
+        run: |
+          db=$(psql "$NEON_URL" -qAt -c 'select current_database()')
+          psql "$NEON_URL" -v ON_ERROR_STOP=1 -qAt -c "ALTER DATABASE \"$db\" SET default_transaction_read_only = on"
+          closed=$(psql "$NEON_URL" -qAt -c "select count(*) filter (where pg_terminate_backend(pid)) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() and usename = current_user")
+          echo "Neon in sola lettura; connessioni chiuse: $closed"
+          echo "## Neon in sola lettura" >> "$GITHUB_STEP_SUMMARY"
+          echo "Da ora il sito non salva nuovi dati finché Vercel non punta a Cloud SQL (o finché non lanci «ripristina-neon»)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Copia Neon → Cloud SQL
+        if: inputs.fase != 'ripristina-neon'
+        run: |
+          set -euo pipefail
+          pg_dump "$NEON_URL" --format=custom --schema=public --no-owner --no-privileges --file=solco.dump
+          echo "Copia letta: $(du -h solco.dump | cut -f1)"
+          # Lo schema public lo ricrea la copia stessa (pg_dump --schema=public lo include).
+          psql "$CLOUDSQL_URL" -v ON_ERROR_STOP=1 -q -c 'DROP SCHEMA IF EXISTS public CASCADE'
+          pg_restore --dbname="$CLOUDSQL_URL" --no-owner --no-privileges --exit-on-error --jobs=4 solco.dump
+          psql "$CLOUDSQL_URL" -q -c 'ANALYZE'
+          rm -f solco.dump
+
+      - name: Confronto righe tabella per tabella
+        if: inputs.fase != 'ripristina-neon'
+        run: |
+          set -euo pipefail
+          counts() {
+            psql "$1" -v ON_ERROR_STOP=1 -qAt -c "select format('select %L, count(*) from public.%I;', tablename, tablename) from pg_tables where schemaname = 'public' order by tablename" \
+              | psql "$1" -v ON_ERROR_STOP=1 -qAt -F ' ' | sort
+          }
+          counts "$NEON_URL" > neon.txt
+          counts "$CLOUDSQL_URL" > cloudsql.txt
+          {
+            echo "## Confronto ($FASE)"
+            echo
+            echo "| Tabella | Neon | Cloud SQL |"
+            echo "|---|---:|---:|"
+            join -a1 -a2 -e '—' -o 0,1.2,2.2 neon.txt cloudsql.txt | awk '{ mark = ($2 == $3) ? "" : " ⚠️"; printf "| %s%s | %s | %s |\n", $1, mark, $2, $3 }'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if ! diff -q neon.txt cloudsql.txt >/dev/null; then
+            if [ "$FASE" = "finale" ]; then
+              echo "::error::Le righe non coincidono: Cloud SQL NON è segnato come migrato. Lancia «ripristina-neon» per riaprire Neon."
+              exit 1
+            fi
+            echo "::warning::Righe diverse: normale in prova se il sito ha scritto durante la copia."
+          fi
+          [ -s neon.txt ] || { echo "::error::Nessuna tabella letta da Neon."; exit 1; }
+          echo "Tabelle confrontate: $(wc -l < neon.txt)"
+
+      - uses: actions/checkout@v4
+        if: inputs.fase != 'ripristina-neon'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: inputs.fase != 'ripristina-neon'
+        with:
+          node-version: 24
+          cache: npm
+      - name: Schema di Cloud SQL allineato a prisma/schema
+        if: inputs.fase != 'ripristina-neon'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install prisma migrate diff --from-url "$CLOUDSQL_URL" \
+            --to-schema-datamodel prisma/schema --exit-code \
+            && echo "Schema allineato." \
+            || { echo "::error::Lo schema copiato non coincide con prisma/schema (vedi il log)."; exit 1; }
+
+      - name: Segna Cloud SQL come migrato (solo fase finale)
+        if: inputs.fase == 'finale'
+        run: |
+          psql "$CLOUDSQL_URL" -v ON_ERROR_STOP=1 -q \
+            -c 'CREATE SCHEMA IF NOT EXISTS solco_migrazione' \
+            -c 'CREATE TABLE solco_migrazione.finale (completata timestamptz NOT NULL DEFAULT now())' \
+            -c 'INSERT INTO solco_migrazione.finale DEFAULT VALUES'
+          {
+            echo "## Copia finale completata"
+            echo "Ora su Vercel punta DATABASE_URL e DATABASE_URL_UNPOOLED a Cloud SQL e fai Redeploy (docs/database-cloudsql.md, passo 5)."
+          } >> "$GITHUB_STEP_SUMMARY"
