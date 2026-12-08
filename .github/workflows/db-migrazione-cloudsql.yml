@@ -52,7 +52,20 @@ jobs:
         env:
           CONFERMA: ${{ inputs.conferma }}
         run: |
+          # Toglie spazi, a capo e apici incollati per errore attorno agli indirizzi (lo snippet di Neon
+          # a volte è «psql '…'»), poi li passa puliti ai passi successivi. I valori restano mascherati.
+          pulisci() { printf '%s' "$1" | tr -d '\r\n' | sed -E "s/^[[:space:]]*(psql[[:space:]]+)?[\"']?//; s/[\"']?[[:space:]]*$//"; }
+          NEON_URL=$(pulisci "$NEON_URL"); CLOUDSQL_URL=$(pulisci "$CLOUDSQL_URL")
+          for v in NEON_URL CLOUDSQL_URL; do
+            [ -n "${!v}" ] || continue
+            echo "::add-mask::${!v}"
+            { echo "$v<<FINE_URL"; echo "${!v}"; echo "FINE_URL"; } >> "$GITHUB_ENV"
+          done
           [ -n "$NEON_URL" ] || { echo "::error::Manca DATABASE_URL_PRODUZIONE nell'environment database-produzione."; exit 1; }
+          case "$NEON_URL" in postgres://*|postgresql://*) ;; *) echo "::error::DATABASE_URL_PRODUZIONE deve iniziare con postgresql://"; exit 1;; esac
+          if [ -n "$CLOUDSQL_URL" ]; then
+            case "$CLOUDSQL_URL" in postgres://*|postgresql://*) ;; *) echo "::error::CLOUDSQL_DATABASE_URL deve iniziare con postgresql://"; exit 1;; esac
+          fi
           if [ "$FASE" != "ripristina-neon" ]; then
             [ -n "$CLOUDSQL_URL" ] || { echo "::error::Manca CLOUDSQL_DATABASE_URL nell'environment database-produzione."; exit 1; }
           fi
