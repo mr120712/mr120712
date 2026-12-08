@@ -407,6 +407,8 @@ const MAX_START_FAILURE_SKIPS = 3;
  * connessione è appesa senza un 'error' (encoder bloccato, cambio di rete), si riconnette.
  */
 const LIVE_STALL_MS = 12_000;
+/** Stream fermo senza dati anche dopo il ritentativo: il player si ferma invece di girare a vuoto. */
+const STALLED_STREAM_MESSAGE = 'La connessione al brano si è bloccata. Premi Play per riprovare.';
 /** Lotto dell'autoplay continuo: una richiesta appesa non lascia il player in 'loading' per sempre. */
 const AUTOPLAY_FETCH_TIMEOUT_MS = 15_000;
 const YOUTUBE_HIDDEN_NOTICE =
@@ -731,6 +733,8 @@ async function resolveSongTrack(
     const response = await fetch(`/api/music/resolve-song?${params.toString()}`, {
       credentials: 'same-origin',
       cache: 'no-store',
+      // Senza limite una rete appesa lascerebbe il player in «caricamento» (Play/Pausa disattivi).
+      signal: AbortSignal.timeout(PLAYBACK_CHECK_TIMEOUT_MS),
     });
     const body = (await response.json().catch(() => null)) as {
       video?: {
@@ -1577,6 +1581,9 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         ? trackStreamPath(track)
         : safeStreamPath(streamPath, track);
       if (!safePath || !trackStreamPath(track)) {
+        // Annulla un avvio ancora in corso (es. ricerca di un brano importato): non deve partire
+        // sopra questo errore quando risponde.
+        playRequestRef.current += 1;
         releaseAudio();
         setStatus('error');
         setErrorMessage(
@@ -2307,6 +2314,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     // A local file plays from its object URL: without one (not made yet) the normal path reads it.
     const src = deckSource(next, localAudioRef.current);
     if (src === null) return false;
+    // Il timer di blocco del brano precedente non deve impedire di sorvegliare questo.
+    clearTimer(stallTimerRef);
     const request = ++playRequestRef.current;
     try {
       ytPlayerRef.current?.pauseVideo();
@@ -2365,6 +2374,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const startOnSpare = (index: number, next: ActiveTrack, spare: HTMLAudioElement) => {
     const old = decks.current;
     if (!old) return;
+    // Il timer di blocco del brano precedente non deve impedire di sorvegliare questo.
+    clearTimer(stallTimerRef);
     const request = ++playRequestRef.current;
     try {
       ytPlayerRef.current?.pauseVideo();
@@ -2660,6 +2671,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     position: number | null,
     src: string = track.streamPath,
   ) => {
+    // Il timer di blocco del brano precedente non deve impedire di sorvegliare questo.
+    clearTimer(stallTimerRef);
     const request = ++playRequestRef.current;
     pendingSeekRef.current =
       position !== null && position > 1
@@ -2910,8 +2923,22 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     }
     // Brano o episodio fermo a metà: riapre lo stream dallo stesso punto (stesso limite di
     // ritentativi di un errore di rete). Un file del dispositivo non si blocca per la rete.
-    if (isLocalTrack(track) || audio.currentTime <= 0) return;
-    if (mediaRetryRef.current >= MAX_MEDIA_RETRIES) return;
+    if (isLocalTrack(track)) return;
+    if (audio.currentTime <= 0 || mediaRetryRef.current >= MAX_MEDIA_RETRIES) {
+      // Mai partito o ritentativo già fatto: invece di restare in «caricamento» per sempre (Play e
+      // Pausa ignorano i clic mentre carica), si ferma con un errore. Il punto resta ricordato: il
+      // prossimo Play, il ritorno in primo piano o della rete riprendono da lì.
+      const stoppedAt =
+        retryPositionRef.current > 0 ? retryPositionRef.current : audio.currentTime;
+      if (stoppedAt > 0) {
+        rememberResumePoint(track, stoppedAt);
+        dropResumeRef.current = track.qualifiedId;
+      }
+      releaseAudio();
+      setStatus('error');
+      setErrorMessage(STALLED_STREAM_MESSAGE);
+      return;
+    }
     mediaRetryRef.current += 1;
     retryPositionRef.current = audio.currentTime;
     setStatus('loading');
@@ -3842,24 +3869,34 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       if (request !== playRequestRef.current || currentTrackRef.current) return;
       // Un brano di audio.com salvato con l'id storico `upload:audiocom~<id>` torna in coda come
       // `audiocom:<id>`: suona ancora, ma con accesso e conteggio Free (withCurrentPlayId).
-      const restored = items
-        .map((item) => {
-          const path = item ? trackStreamPath(item) : null;
-          return path ? { ...withCurrentPlayId(item), streamPath: path } : null;
-        })
-        .filter((item): item is ActiveTrack => item !== null);
-      const track = restored[index];
+      const mapped = items.map((item) => {
+        const path = item ? trackStreamPath(item) : null;
+        return path ? { ...withCurrentPlayId(item), streamPath: path } : null;
+      });
+      const restored = mapped.filter((item): item is ActiveTrack => item !== null);
+      // L'indice salvato si riferisce alla coda completa: se un elemento prima di quello corrente
+      // non si può più ripristinare (link scaduto), l'indice va ricalcolato, altrimenti si
+      // riprenderebbe un altro brano al punto di quello salvato.
+      const track = mapped[index] ?? null;
       if (!track) return;
+      const restoredIndex = restored.indexOf(track);
+      // Coda salvata a fine brano: ripartire dall'ultimo secondo farebbe subito «finito».
+      const atEnd =
+        position !== null &&
+        typeof track.durationSeconds === 'number' &&
+        track.durationSeconds > 0 &&
+        position >= track.durationSeconds - 5;
+      const resumeAt = atEnd ? null : position;
       setQueue(restored);
-      setQueueIndex(index);
+      setQueueIndex(restoredIndex);
       setCurrentTrack(track);
       setStatus('idle');
-      if (!isLiveTrack(track) && position !== null && position > 5) {
+      if (!isLiveTrack(track) && resumeAt !== null && resumeAt > 5) {
         // YouTube (e i brani importati, che diventano video) non usano mai questo punto.
         if (!isYouTubeTrack(track) && track.playbackMode !== 'song') {
-          pendingSeekRef.current = { qualifiedId: track.qualifiedId, seconds: position };
+          pendingSeekRef.current = { qualifiedId: track.qualifiedId, seconds: resumeAt };
         }
-        setElapsedSeconds(position);
+        setElapsedSeconds(resumeAt);
       }
     };
     if (!savedQueue.some((item) => item?.playbackMode === 'local')) {

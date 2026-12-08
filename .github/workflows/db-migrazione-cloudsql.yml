@@ -94,7 +94,10 @@ jobs:
             -c "ALTER DATABASE \"$db\" RESET default_transaction_read_only"
           # Le connessioni già aperte (anche quelle tenute dal pooler) restano in sola lettura finché
           # non si riaprono: si chiudono, e il pooler ne apre di nuove, scrivibili.
-          closed=$(psql "$NEON_URL" -qAt -c "select count(*) filter (where pg_terminate_backend(pid)) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() and usename = current_user")
+          # Il sito può collegarsi con un utente diverso da quello del secret: si chiudono le
+          # connessioni di tutti gli utenti dell'app (non quelle di sistema di Neon).
+          psql "$NEON_URL" -qAt -F ' ' -c "select coalesce(usename, '?'), count(*) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() group by 1" | sed 's/^/Connessioni aperte per utente: /'
+          closed=$(psql "$NEON_URL" -qAt -c "select count(*) filter (where pg_terminate_backend(pid)) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() and backend_type = 'client backend' and usename not in ('cloud_admin')" 2>&1 | tail -1)
           echo "Connessioni in sola lettura chiuse: $closed"
           echo "## Neon di nuovo scrivibile" >> "$GITHUB_STEP_SUMMARY"
           echo "Le nuove connessioni a Neon possono scrivere. Se Vercel punta ancora a Neon, il sito è tornato normale." >> "$GITHUB_STEP_SUMMARY"
