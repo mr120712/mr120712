@@ -140,7 +140,7 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund >/dev/null
           npx --no-install prisma generate --schema prisma/schema >/dev/null
-          cat > /tmp/tx.cjs <<'JS'
+          cat > ./tx-diagnosi.cjs <<'JS'
           const { PrismaClient } = require('@prisma/client');
           const [label, url] = [process.argv[2], process.argv[3]];
           (async () => {
@@ -162,9 +162,9 @@ jobs:
           JS
           pooled=$(node -e 'const u=new URL(process.argv[1]); u.hostname=u.hostname.replace(/^([^.]+)/,"$1-pooler"); u.searchParams.set("pgbouncer","true"); console.log(u.toString())' "$NEON_URL")
           echo "::add-mask::$pooled"
-          node /tmp/tx.cjs "Neon diretto" "$NEON_URL" | tee -a "$GITHUB_STEP_SUMMARY"
-          node /tmp/tx.cjs "Neon pooler (come il sito)" "$pooled" | tee -a "$GITHUB_STEP_SUMMARY"
-          node /tmp/tx.cjs "Cloud SQL" "$CLOUDSQL_URL" | tee -a "$GITHUB_STEP_SUMMARY"
+          node ./tx-diagnosi.cjs "Neon diretto" "$NEON_URL" | tee -a "$GITHUB_STEP_SUMMARY"
+          node ./tx-diagnosi.cjs "Neon pooler (come il sito)" "$pooled" | tee -a "$GITHUB_STEP_SUMMARY"
+          node ./tx-diagnosi.cjs "Cloud SQL" "$CLOUDSQL_URL" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Versioni e protezione di Cloud SQL già migrato
         if: inputs.fase == 'prova' || inputs.fase == 'finale'
