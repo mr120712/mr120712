@@ -115,6 +115,8 @@ jobs:
               'ultima visita: ' || coalesce((select max(\"createdAt\")::text from \"SiteVisit\"), '—'),
               'ultimo limite scritto: ' || coalesce((select max(\"updatedAt\")::text from \"ActionRateLimit\"), '—')" 2>&1 | sed -E 's#postgres(ql)?://[^ ]*#<url>#g'
           }
+          host() { node -e 'try{console.log(new URL(process.argv[1]).hostname)}catch{console.log("?")}' "$1"; }
+          echo "- Host del secret Neon: $(host "$NEON_URL")" | tee -a "$GITHUB_STEP_SUMMARY"
           { echo "## Diagnosi"; echo; echo "- **Neon**: $(stato "$NEON_URL")"; echo "- **Cloud SQL**: $(stato "$CLOUDSQL_URL")"; } | tee -a "$GITHUB_STEP_SUMMARY"
           if [ -n "$CRON_SECRET" ]; then
             r=$(curl -sS --max-time 30 -H "Authorization: Bearer $CRON_SECRET" https://www.solcomusic.online/api/db-check || true)
