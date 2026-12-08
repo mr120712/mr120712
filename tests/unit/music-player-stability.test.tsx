@@ -1261,3 +1261,61 @@ describe('link verso i piani dal player', () => {
     expect(fakeRouter.push).toHaveBeenCalledWith('/piani', '/piani', expect.anything());
   });
 });
+
+describe('correzioni della revisione del player', () => {
+  it('coda ripristinata: un elemento non più valido prima di quello corrente non sposta il brano', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const invalid: MusicPlayerTrack = { ...episode1, qualifiedId: 'podcast:non-valido' };
+    window.localStorage.setItem(
+      PLAYER_STORAGE_KEY,
+      JSON.stringify({ owner: 'u1', queue: [invalid, audiusA, audiusB], index: 1, position: 120 }),
+    );
+    const { container } = await mountPlayer();
+    // Prima: l'indice salvato (1) puntava a Brezza nella coda filtrata, al punto di Alba.
+    expect(text(container, 'current')).toBe(audiusA.qualifiedId);
+    expect(text(container, 'queue')).toBe('2');
+  });
+
+  it('coda salvata a fine brano: Play riparte dall’inizio invece di finire subito', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    window.localStorage.setItem(
+      PLAYER_STORAGE_KEY,
+      JSON.stringify({ owner: 'u1', queue: [audiusA], index: 0, position: 198 }),
+    );
+    const { container, first, a } = await mountPlayer();
+    await act(async () => {
+      button(container, 'Riproduci Alba').click();
+      await flush();
+    });
+    await settle();
+    expect(first.getAttribute('src')).toBe(STREAM_A);
+    await loadedMetadata(first, a, 200);
+    expect(a.currentTime).toBe(0);
+  });
+
+  it('stream appeso anche dopo il ritentativo: si ferma con un errore invece di restare in caricamento', async () => {
+    const timers = vi.spyOn(window, 'setTimeout');
+    const { container, first, a } = await mountPlayer();
+    await start(container, 'Avvia Alba');
+    await fire(first, 'playing');
+    a.currentTime = 60;
+    a.paused = false;
+    const fireWatchdog = async () => {
+      await fire(first, 'waiting');
+      const calls = timers.mock.calls.filter(([, delay]) => delay === 12_000);
+      const watchdog = calls[calls.length - 1];
+      expect(watchdog).toBeDefined();
+      await act(async () => {
+        (watchdog?.[0] as () => void)();
+        await flush();
+      });
+    };
+    const before = play().mock.calls.length;
+    await fireWatchdog();
+    // Primo blocco: riapre lo stream dallo stesso punto.
+    expect(play().mock.calls.length).toBe(before + 1);
+    await fireWatchdog();
+    expect(text(container, 'status')).toBe('error');
+    expect(text(container, 'error')).toContain('Premi Play per riprovare');
+  });
+});
