@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Configurazione di CodeRabbit (revisione automatica delle pull request) per Solco.
+# Si attiva solo dopo aver installato l'app CodeRabbit sul repository (github.com/apps/coderabbitai).
+language: it-IT
+tone_instructions: >-
+  Rispondi in italiano, in modo breve e concreto. Segnala prima i bug reali e i problemi di
+  sicurezza, poi il resto. Niente complimenti generici.
+early_access: false
+
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  sequence_diagrams: false
+  auto_review:
+    enabled: true
+    drafts: false
+    # Il branch predefinito del repository è claude/new-session-e8afhd; le PR verso main contano comunque.
+    base_branches:
+      - claude/new-session-e8afhd
+      - main
+  path_filters:
+    - '!package-lock.json'
+    - '!**/*.lock'
+    - '!.polsia/**'
+    - '!public/**'
+    - '!next-env.d.ts'
+    - '!tsconfig.tsbuildinfo'
+    - '!**/*.min.js'
+    - '!ads-engine/**'
+  path_instructions:
+    - path: 'src/app/api/**/route.ts'
+      instructions: >-
+        Ogni route handler deve importare 'server-only', validare l'input con zod e restituire
+        NextResponse.json con lo stato giusto (400 validazione, 409 conflitto, 500 inatteso). I metodi
+        POST/PUT/PATCH/DELETE devono iniziare con il controllo sameOrigin da @/lib/same-origin (mai
+        confrontare Origin con request.url o con l'host). Le route admin devono autorizzare l'utente
+        in modo indipendente dalla UI. Nessun segreto, token o indirizzo di database nei log o nelle
+        risposte.
+    - path: 'src/**/*.{ts,tsx}'
+      instructions: >-
+        Vietati 'use server' (Server Actions) e il fetch di dati dentro i Server Component. I file
+        'use client' non possono importare @/lib/db, @prisma/client, server-only o next/headers. I
+        dati passano da apiFetch con un contratto zod condiviso in src/lib/contracts.
+    - path: 'src/components/custom/music/**'
+      instructions: >-
+        Player musicale: controlla le corse tra richieste asincrone (risultati vecchi applicati a un
+        brano più nuovo), i timer e i listener non rimossi, gli stati che restano su «loading» senza
+        via d'uscita, play() rifiutato su iOS e l'accessibilità dei controlli.
+    - path: 'prisma/schema/**'
+      instructions: >-
+        _base.prisma (datasource e generator) non si modifica. Segnala modifiche allo schema che
+        perdono dati o che richiedono una migrazione esplicita.
+    - path: '.github/workflows/**'
+      instructions: >-
+        Nessun segreto stampato nei log (anche in messaggi d'errore di psql/curl). Permessi minimi.
+        Le operazioni sul database di produzione devono restare manuali (workflow_dispatch) e protette.
+    - path: 'tests/**'
+      instructions: >-
+        Verifica che i test controllino il comportamento e non il dettaglio di implementazione, e che
+        non dipendano dalla rete o dall'ora reale.
+  tools:
+    biome:
+      enabled: true
+    actionlint:
+      enabled: true
+    gitleaks:
+      enabled: true
+    shellcheck:
+      enabled: true
+
+chat:
+  auto_reply: true
