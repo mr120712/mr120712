@@ -131,6 +131,16 @@ jobs:
           else
             echo "- Sito: CRON_SECRET non disponibile, /api/db-check non chiamato" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
+          # Worker yt-dlp (bot Telegram): /health pubblico su Render e la sveglia passando dal sito
+          # (che usa YTDLP_SERVICE_URL di Vercel, senza mostrarlo).
+          for h in https://s2a76b51c9520ac.onrender.com https://solco-ytdlp-worker.fly.dev; do
+            w=$(curl -sS -m 60 -w ' HTTP %{http_code} in %{time_total}s' "$h/health" 2>&1 | head -c 1500)
+            echo "- **Worker $h/health**: $w" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          if [ -n "$CRON_SECRET" ]; then
+            k=$(curl -sS -m 90 -w ' HTTP %{http_code}' -H "Authorization: Bearer $CRON_SECRET" https://www.solcomusic.online/api/cron/ytdlp-keepwarm 2>&1 | head -c 400)
+            echo "- **Worker via sito (ytdlp-keepwarm)**: $k" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
 
       - uses: actions/checkout@v4
         if: inputs.fase == 'diagnosi'

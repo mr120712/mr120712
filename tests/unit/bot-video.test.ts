@@ -233,10 +233,18 @@ describe('resolveVideoDownload', () => {
     expect(await failure(503, { detail: 'worker not configured: set WORKER_API_KEY' })).toContain(
       'WORKER_API_KEY',
     );
-    // Codice sconosciuto o corpo non JSON → resta lo stato HTTP, come prima.
-    expect(await failure(502, { detail: 'download failed' })).toBe(
-      'il servizio ha risposto HTTP 502',
-    );
+    // Errore generico di yt-dlp: suggerisce di riprovare e, se si ripete, di aggiornare yt-dlp.
+    expect(await failure(502, { detail: 'download failed' })).toContain('aggiornare yt-dlp');
+    expect(await failure(502, { detail: 'extraction failed' })).toContain('aggiornare yt-dlp');
+    // 502 senza JSON: è la piattaforma del worker (processo interrotto), non yt-dlp.
+    const gateway = async (status: number) => {
+      const fetchMock = vi.fn(async () => new Response('<html>Bad Gateway</html>', { status }));
+      const out = await resolveVideoDownload(intent, env, fetchMock as unknown as typeof fetch);
+      return out.status === 'failed' ? out.detail : `unexpected:${out.status}`;
+    };
+    expect(await gateway(502)).toContain('si è interrotto durante il download');
+    // Codice sconosciuto → resta lo stato HTTP, come prima.
+    expect(await failure(502, { detail: 'altro errore' })).toBe('il servizio ha risposto HTTP 502');
     expect(await failure(500, 'x')).toBe('il servizio ha risposto HTTP 500');
     // Un `detail` non stringa (es. errori di validazione FastAPI) non rompe nulla.
     expect(await failure(422, { detail: [{ msg: 'field required' }] })).toBe(

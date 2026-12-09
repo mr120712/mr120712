@@ -213,6 +213,16 @@ const WORKER_FAILURE_HINTS = new Map<string, string>([
     'YouTube ha risposto, ma nessuno dei client provati ha dato un file scaricabile: riprova tra qualche minuto',
   ],
   ['file too large or not downloadable', 'il file è troppo grande o non è scaricabile'],
+  // Errore di yt-dlp non riconosciuto: quasi sempre yt-dlp è rimasto indietro rispetto a un cambio
+  // di YouTube. Si aggiorna ricostruendo l'immagine del worker (yt-dlp non è pinnato).
+  [
+    'extraction failed',
+    'yt-dlp sul worker non è riuscito a leggere il video: riprova; se succede con tutti i video, ridistribuisci il worker (senza cache) per aggiornare yt-dlp',
+  ],
+  [
+    'download failed',
+    'yt-dlp sul worker non è riuscito a scaricare il file: riprova; se succede con tutti i video, ridistribuisci il worker (senza cache) per aggiornare yt-dlp',
+  ],
 ]);
 
 /**
@@ -260,6 +270,11 @@ async function workerFailureDetail(res: Response): Promise<string> {
   }
   if (res.status === 503 && code.startsWith('worker not configured')) {
     return 'il worker non ha ancora una chiave: imposta WORKER_API_KEY sul worker e ridistribuiscilo';
+  }
+  if (body === null && (res.status === 502 || res.status === 503 || res.status === 504)) {
+    // Nessuna risposta JSON del worker: l'errore è della piattaforma che lo ospita (processo
+    // interrotto a metà download, di solito per memoria esaurita, o riavvio in corso).
+    return `il worker si è interrotto durante il download (HTTP ${res.status}: memoria esaurita o riavvio): riprova tra un minuto; se si ripete, il video è troppo pesante per il piano del worker`;
   }
   return `il servizio ha risposto HTTP ${res.status}`;
 }
