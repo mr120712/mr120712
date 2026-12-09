@@ -91,6 +91,41 @@ describe('GET /api/cron/ytdlp-keepwarm', () => {
     );
   });
 
+  it('riassume leve anti-bot ed esito dell’ultimo download, senza segreti', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          mode: 'serve',
+          cookies: true,
+          cookies_info: { account: 'segreto@example.com' },
+          antibot: {
+            proxy: false,
+            proxy_info: { scheme: 'http', error: null },
+            warp: { enabled: true, state: 'ready', colo: 'FRA' },
+            last: {
+              status: 'failed',
+              client: 'tv',
+              exit: 'warp',
+              attempts: 3,
+              seconds: 41.2,
+              at: 1,
+            },
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+    const body = await (await GET(req(SECRET))).json();
+    expect(body.worker).toEqual({
+      cookies: true,
+      proxy: false,
+      warp: 'ready',
+      last: { status: 'failed', client: 'tv', exit: 'warp', attempts: 3, seconds: 41.2, at: 1 },
+    });
+    expect(JSON.stringify(body)).not.toContain('segreto');
+  });
+
   it('502 quando /health risponde con status non-OK', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('down', { status: 503 }));
     const res = await GET(req(SECRET));
