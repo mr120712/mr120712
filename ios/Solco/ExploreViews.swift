@@ -8,9 +8,8 @@ struct ExploreGrid: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SolcoSectionHeader(title: "Esplora")
+            SolcoSectionHeader(title: "Scorciatoie")
             LazyVGrid(columns: columns, spacing: 12) {
-                tile("Generi", "square.grid.2x2") { GenresView() }
                 tile("Record Pool", "opticaldisc") { PoolView() }
                 tile("Classici", "clock.arrow.circlepath") { ClassicsView() }
                 tile("Crea playlist", "wand.and.stars") { CreatePlaylistView() }

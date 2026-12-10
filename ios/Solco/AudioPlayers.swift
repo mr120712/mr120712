@@ -164,13 +164,21 @@ final class AudiusMusicPlayer: ObservableObject {
         deactivateSession()
     }
 
+    func selectQueueItem(at index: Int) async {
+        guard queue.indices.contains(index) else { return }
+        queueIndex = index
+        await playCurrent()
+    }
+
     func previousTrack() {
-        if currentSeconds > 3 || queueIndex <= 0 {
+        if currentTrack?.playback?.isLive == true {
+            guard queueIndex > 0 else { return }
+        } else if currentSeconds > 3 || queueIndex <= 0 {
             seek(to: 0)
-        } else {
-            queueIndex -= 1
-            Task { await playCurrent() }
+            return
         }
+        queueIndex -= 1
+        Task { await playCurrent() }
     }
 
     func nextTrack() {
@@ -757,154 +765,141 @@ private final class BackgroundPlaybackAssertion {
 
 struct AudiusMiniPlayer: View {
     @EnvironmentObject private var audio: AudiusMusicPlayer
-    @State private var lyricsFor: AudiusTrack?
+    @State private var showsPlayer = false
 
     var body: some View {
         Group {
             if let track = audio.currentTrack {
-                VStack(spacing: 7) {
-                    HStack(spacing: 11) {
-                        Group {
-                            if let artwork = track.artworkUrl, let url = URL(string: artwork) {
-                                AsyncImage(url: url) { image in
-                                    image.resizable().scaledToFill()
-                                } placeholder: {
-                                    coverFallback
-                                }
-                            } else {
-                                coverFallback
-                            }
-                        }
-                        .frame(width: 44, height: 44)
-                        .clipShape(RoundedRectangle(cornerRadius: SolcoRadius.small))
-
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(track.title)
-                                .font(.solcoBody(.subheadline, weight: .semibold))
-                                .foregroundStyle(SolcoPalette.foreground)
-                                .lineLimit(1)
-                            Text(track.displayArtist)
-                                .font(.solcoBody(.caption))
-                                .foregroundStyle(SolcoPalette.muted)
-                                .lineLimit(1)
-                            if let artist = track.artistUrl, let url = URL(string: artist) {
-                                Link("Profilo Audius", destination: url)
-                                    .font(.solcoBody(.caption2, weight: .medium))
-                                    .foregroundStyle(SolcoPalette.aqua)
-                            }
-                        }
-                        Spacer(minLength: 3)
-                        if track.playback?.kind == .featured {
-                            Button {
-                                lyricsFor = track
-                            } label: {
-                                Image(systemName: "quote.bubble")
-                            }
-                            .accessibilityLabel(Text("Testo del brano"))
-                        }
-                        Button(action: audio.previousTrack) {
-                            Image(systemName: "backward.end.fill")
-                        }
-                        .accessibilityLabel(Text("Brano precedente"))
+                VStack(spacing: 0) {
+                    HStack(spacing: 2) {
                         Button {
-                            Task { await audio.togglePlayback() }
+                            showsPlayer = true
                         } label: {
-                            if audio.isLoading || audio.isBuffering {
-                                ProgressView()
-                                    .controlSize(.small)
-                                    .tint(SolcoPalette.lime)
-                            } else {
-                                Image(systemName: audio.isPlaying ? "pause.fill" : "play.fill")
+                            HStack(spacing: 10) {
+                                SolcoArtwork(url: track.artworkUrl, symbol: track.playerSymbol)
+                                    .frame(width: 44, height: 44)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(track.title)
+                                        .font(.solcoBody(.subheadline, weight: .semibold))
+                                        .foregroundStyle(SolcoPalette.foreground)
+                                        .lineLimit(1)
+                                    Text(track.playback?.isLive == true ? "LIVE · \(track.displayArtist)" : track.displayArtist)
+                                        .font(.solcoBody(.caption))
+                                        .foregroundStyle(SolcoPalette.muted)
+                                        .lineLimit(1)
+                                }
+                                Spacer(minLength: 0)
                             }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
-                        .accessibilityLabel(Text(audio.isPlaying || audio.isLoading ? "Pausa" : "Riprendi"))
+                        .accessibilityLabel("Apri il player: \(track.title)")
+                        SolcoPlayPauseButton(size: 44)
                         Button(action: audio.nextTrack) {
                             Image(systemName: "forward.end.fill")
+                                .frame(width: 44, height: 44)
                         }
                         .disabled(audio.queueIndex + 1 >= audio.queue.count)
-                        .accessibilityLabel(Text("Brano successivo"))
+                        .accessibilityLabel("Brano successivo")
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(SolcoPalette.lime)
-                    Slider(
-                        value: Binding(
-                            get: { audio.currentSeconds },
-                            set: { audio.seek(to: $0) }
-                        ),
-                        in: 0...max(audio.durationSeconds, 1)
-                    )
-                    .tint(SolcoPalette.lime)
-                    .accessibilityLabel(Text("Avanzamento del brano"))
-                    HStack {
-                        Text(playerTime(audio.currentSeconds))
-                        Spacer()
-                        Text(playerTime(audio.durationSeconds))
-                    }
-                    .font(.solcoBody(.caption).monospacedDigit())
-                    .foregroundStyle(SolcoPalette.muted)
-                    DisclosureGroup("Coda · \(audio.queue.count)") {
-                        ForEach(audio.queue) { queued in
-                            Button {
-                                Task { await audio.play(track: queued, queue: audio.queue) }
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Group {
-                                        if let artwork = queued.artworkUrl, let url = URL(string: artwork) {
-                                            AsyncImage(url: url) { image in
-                                                image.resizable().scaledToFill()
-                                            } placeholder: {
-                                                coverFallback
-                                            }
-                                        } else {
-                                            coverFallback
-                                        }
-                                    }
-                                    .frame(width: 34, height: 34)
-                                    .clipShape(RoundedRectangle(cornerRadius: SolcoRadius.small))
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(queued.title).lineLimit(1)
-                                        Text(queued.displayArtist).lineLimit(1)
-                                            .foregroundStyle(SolcoPalette.muted)
-                                    }
-                                    Spacer(minLength: 4)
-                                }
-                                .font(.solcoBody(.caption))
-                                .foregroundStyle(queued.id == audio.currentTrack?.id ? SolcoPalette.lime : SolcoPalette.muted)
-                            }
-                            .buttonStyle(.plain)
-                            if let artist = queued.artistUrl, let url = URL(string: artist) {
-                                Link("Profilo artista Audius", destination: url)
-                                    .font(.solcoBody(.caption2, weight: .medium))
-                                    .foregroundStyle(SolcoPalette.aqua)
-                            }
-                        }
-                    }
-                    .font(.solcoBody(.caption, weight: .medium))
                     .foregroundStyle(SolcoPalette.foreground)
-                    if let errorMessage = audio.errorMessage {
-                        Text(errorMessage)
+                    .padding(8)
+
+                    if track.playback?.isLive != true && audio.durationSeconds > 0 {
+                        ProgressView(value: min(1, max(0, audio.currentSeconds / audio.durationSeconds)))
+                            .tint(SolcoPalette.lime)
+                            .padding(.horizontal, 10)
+                            .accessibilityHidden(true)
+                    }
+                    if let message = audio.errorMessage {
+                        Text(message)
                             .font(.solcoBody(.caption))
-                            .foregroundStyle(SolcoPalette.aqua)
+                            .foregroundStyle(SolcoPalette.destructive)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 10)
+                            .padding(.bottom, 8)
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.top, 9)
-                .padding(.bottom, 6)
-                // Vetro caldo come la barra del sito, con il filo del gradiente del marchio in alto.
-                .background {
-                    ZStack {
-                        Rectangle().fill(.ultraThinMaterial)
-                        SolcoPalette.surface.opacity(0.78)
-                    }
-                    .environment(\.colorScheme, .dark)
-                }
-                .overlay(alignment: .top) {
-                    Rectangle().fill(SolcoPalette.brandGradient).frame(height: 1).opacity(0.7)
-                }
+                .solcoCard(cornerRadius: 18)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
                 .accessibilityElement(children: .contain)
             }
+        }
+        .fullScreenCover(isPresented: $showsPlayer) {
+            SolcoNowPlayingView()
+                .environmentObject(audio)
+                .preferredColorScheme(.dark)
+        }
+    }
+}
+
+private struct SolcoPlayPauseButton: View {
+    @EnvironmentObject private var audio: AudiusMusicPlayer
+    let size: CGFloat
+
+    var body: some View {
+        Button {
+            Task { await audio.togglePlayback() }
+        } label: {
+            Group {
+                if audio.isLoading || audio.isBuffering {
+                    ProgressView().tint(SolcoPalette.ink)
+                } else {
+                    Image(systemName: audio.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: size * 0.39, weight: .semibold))
+                        .foregroundStyle(SolcoPalette.ink)
+                }
+            }
+            .frame(width: size, height: size)
+            .background(SolcoPalette.lime, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(audio.isPlaying || audio.isLoading ? "Pausa" : "Riprendi"))
+    }
+}
+
+private struct SolcoNowPlayingView: View {
+    @EnvironmentObject private var audio: AudiusMusicPlayer
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var lyricsFor: AudiusTrack?
+    @State private var queueExpanded = true
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollView {
+                if let track = audio.currentTrack {
+                    VStack(alignment: .leading, spacing: 22) {
+                        let layout = sizeClass == .regular
+                            ? AnyLayout(HStackLayout(alignment: .center, spacing: 32))
+                            : AnyLayout(VStackLayout(alignment: .center, spacing: 22))
+                        layout {
+                            SolcoArtwork(url: track.artworkUrl, symbol: track.playerSymbol)
+                                .aspectRatio(1, contentMode: .fit)
+                                .frame(maxWidth: sizeClass == .regular ? 420 : 330)
+                                .clipShape(RoundedRectangle(cornerRadius: 20))
+                                .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(SolcoPalette.border))
+                            listeningPanel(track)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        trackActions(track)
+                        queue
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 22)
+                    .frame(maxWidth: 960)
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .scrollIndicators(.hidden)
+        }
+        .solcoScreenBackground()
+        .onChange(of: audio.currentTrack == nil) { _, isEmpty in
+            if isEmpty { dismiss() }
         }
         .sheet(item: $lyricsFor) { track in
             LyricsSheet(pathname: track.id, title: track.title)
@@ -912,16 +907,160 @@ struct AudiusMiniPlayer: View {
         }
     }
 
-    private var coverFallback: some View {
-        Image(systemName: "waveform")
-            .foregroundStyle(SolcoPalette.muted)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(SolcoPalette.elevated)
+    private var header: some View {
+        HStack {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.down")
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Riduci il player")
+            Spacer()
+            SolcoKicker("Ora in ascolto")
+            Spacer()
+            Button {
+                audio.stop()
+                dismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Chiudi player")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(SolcoPalette.foreground)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
+    }
+
+    private func listeningPanel(_ track: AudiusTrack) -> some View {
+        let live = track.playback?.isLive == true
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(track.title)
+                .font(.solcoEditorial(size: 42))
+                .foregroundStyle(SolcoPalette.foreground)
+                .accessibilityAddTraits(.isHeader)
+            Text(live ? "LIVE · \(track.displayArtist)" : track.displayArtist)
+                .font(.solcoBody(.subheadline))
+                .foregroundStyle(SolcoPalette.muted)
+            if let message = audio.errorMessage {
+                Text(message)
+                    .font(.solcoBody(.footnote))
+                    .foregroundStyle(SolcoPalette.destructive)
+            }
+            if live {
+                Text("In diretta")
+                    .font(.solcoBody(.caption, weight: .semibold))
+                    .foregroundStyle(SolcoPalette.lime)
+            } else {
+                Slider(
+                    value: Binding(
+                        get: { min(audio.currentSeconds, max(audio.durationSeconds, 1)) },
+                        set: { audio.seek(to: $0) }
+                    ),
+                    in: 0...max(audio.durationSeconds, 1)
+                )
+                .tint(SolcoPalette.lime)
+                .disabled(audio.durationSeconds <= 0 || audio.isLoading)
+                .accessibilityLabel("Avanzamento del brano")
+                HStack {
+                    Text(playerTime(audio.currentSeconds))
+                    Spacer()
+                    Text(audio.durationSeconds > 0 ? playerTime(audio.durationSeconds) : "--:--")
+                }
+                .font(.solcoBody(.caption).monospacedDigit())
+                .foregroundStyle(SolcoPalette.muted)
+            }
+            HStack(spacing: 20) {
+                Button(action: audio.previousTrack) {
+                    Image(systemName: "backward.end.fill")
+                        .frame(width: 48, height: 48)
+                }
+                .disabled(live && audio.queueIndex <= 0)
+                .accessibilityLabel("Brano precedente")
+                SolcoPlayPauseButton(size: 64)
+                Button(action: audio.nextTrack) {
+                    Image(systemName: "forward.end.fill")
+                        .frame(width: 48, height: 48)
+                }
+                .disabled(audio.queueIndex + 1 >= audio.queue.count)
+                .accessibilityLabel("Brano successivo")
+            }
+            .font(.system(size: 22, weight: .semibold))
+            .buttonStyle(.plain)
+            .foregroundStyle(SolcoPalette.foreground)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    @ViewBuilder
+    private func trackActions(_ track: AudiusTrack) -> some View {
+        if track.playback?.kind == .featured || track.artistUrl != nil {
+            VStack(alignment: .leading, spacing: 8) {
+                Divider().overlay(SolcoPalette.border)
+                if track.playback?.kind == .featured {
+                    Button {
+                        lyricsFor = track
+                    } label: {
+                        Label("Testo del brano", systemImage: "quote.bubble")
+                            .frame(minHeight: 44)
+                    }
+                }
+                if let artist = track.artistUrl, let url = URL(string: artist) {
+                    Link(destination: url) {
+                        Label("Profilo artista Audius", systemImage: "arrow.up.right")
+                            .frame(minHeight: 44)
+                    }
+                }
+            }
+            .font(.solcoBody(.subheadline, weight: .semibold))
+            .foregroundStyle(SolcoPalette.lime)
+        }
+    }
+
+    private var queue: some View {
+        DisclosureGroup(isExpanded: $queueExpanded) {
+            VStack(spacing: 6) {
+                ForEach(Array(audio.queue.enumerated()), id: \.offset) { index, track in
+                    Button {
+                        Task { await audio.selectQueueItem(at: index) }
+                    } label: {
+                        SolcoListRow(
+                            title: track.title,
+                            subtitle: track.displayArtist,
+                            artworkUrl: track.artworkUrl,
+                            symbol: track.playerSymbol,
+                            isCurrent: index == audio.queueIndex
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(index == audio.queueIndex ? .isSelected : [])
+                }
+            }
+            .padding(.top, 8)
+        } label: {
+            Label("Coda · \(audio.queue.count) brani", systemImage: "music.note.list")
+                .font(.solcoDisplay(.headline))
+                .foregroundStyle(SolcoPalette.foreground)
+                .frame(minHeight: 44)
+        }
+        .padding(.horizontal, 10)
+        .padding(.bottom, 8)
+        .solcoCard(cornerRadius: 16)
     }
 
     private func playerTime(_ seconds: Double) -> String {
         let value = max(0, Int(seconds.isFinite ? seconds : 0))
         return "\(value / 60):\(String(format: "%02d", value % 60))"
+    }
+}
+
+private extension AudiusTrack {
+    var playerSymbol: String {
+        switch playback?.kind {
+        case .radio: return "dot.radiowaves.left.and.right"
+        case .podcast: return "mic"
+        default: return "music.note"
+        }
     }
 }
 

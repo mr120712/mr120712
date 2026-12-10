@@ -19,8 +19,8 @@ struct DiscoveryView: View {
     @EnvironmentObject private var audio: AudiusMusicPlayer
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab: MusicTab = .audius
-    @State private var query = ""
-    @State private var submittedQuery = ""
+    @State private var query: String
+    @State private var submittedQuery: String
     @State private var contentState: SearchContentState = .idle
     @State private var search: MusicSearchResponse?
     @State private var trending: MusicTrendingResponse?
@@ -28,6 +28,11 @@ struct DiscoveryView: View {
     @State private var selectedVideoID: String?
     @State private var youtubeConsent = false
     @State private var notice: String?
+
+    init(initialQuery: String = "") {
+        _query = State(initialValue: initialQuery)
+        _submittedQuery = State(initialValue: initialQuery)
+    }
 
     private var requestKey: String { "\(tab.rawValue):\(submittedQuery):\(youtubeConsent)" }
     private var visibleTracks: [AudiusTrack] { search?.tracks ?? trending?.tracks ?? [] }

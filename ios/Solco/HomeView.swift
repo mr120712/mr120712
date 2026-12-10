@@ -12,12 +12,17 @@ struct HomeView: View {
     @State private var history: [HistoryEntry] = []
     @State private var loading = true
     @State private var failed = false
+    @State private var search = ""
+    @State private var submittedSearch = ""
+    @State private var showsSearch = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 hero
+                listeningRoutes
                 MoodChipsRow()
+                ExploreGrid()
                 if let access, !access.premium, access.signedIn {
                     quotaCard(access)
                 }
@@ -33,11 +38,10 @@ struct HomeView: View {
                 } else {
                     FeaturedChartRow(ranked: ranked)
                 }
-                RecommendationsRow()
                 if !history.isEmpty {
                     recentRow
                 }
-                ExploreGrid()
+                RecommendationsRow()
             }
             .frame(maxWidth: 900, alignment: .leading)
             .padding(.horizontal, 20)
@@ -49,25 +53,132 @@ struct HomeView: View {
         .solcoScreenBackground()
         .navigationTitle("Home")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $showsSearch) {
+            DiscoveryView(initialQuery: submittedSearch)
+        }
         .refreshable { await load() }
         .task { await load() }
     }
 
     private var hero: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SolcoKicker("Solco")
-            (Text("Musica che ")
-                .foregroundStyle(SolcoPalette.foreground)
-             + Text("lascia il segno.")
-                .foregroundStyle(SolcoPalette.brandGradient))
-                .font(.solcoDisplay(.largeTitle, weight: .bold))
-                .tracking(-0.6)
+        VStack(alignment: .leading, spacing: 16) {
+            SolcoKicker("Musica, radio e podcast")
+            (Text("Segui il ").font(.solcoEditorial(size: 54)).foregroundColor(SolcoPalette.foreground)
+             + Text("suono.").font(.solcoEditorial(size: 54, italic: true)).foregroundColor(SolcoPalette.lime))
                 .accessibilityAddTraits(.isHeader)
-            Text("Brani in evidenza scelti da Solco, radio da tutto il mondo e podcast.")
+            Text("Dai brani che ami a quelli che scoprirai oggi. Tutto in un unico player.")
                 .font(.solcoBody(.subheadline))
                 .foregroundStyle(SolcoPalette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(SolcoPalette.lime)
+                    .accessibilityHidden(true)
+                TextField("Cerca brani e artisti", text: $search)
+                    .font(.solcoBody(.subheadline))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .onSubmit(openSearch)
+                Button(action: openSearch) {
+                    Image(systemName: "arrow.right")
+                        .foregroundStyle(SolcoPalette.lime)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Apri Cerca")
+            }
+            .padding(.leading, 14)
+            .background(SolcoPalette.surface, in: Capsule())
+            .overlay(Capsule().strokeBorder(SolcoPalette.input))
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .padding(22)
+        .frame(maxWidth: .infinity, minHeight: 338, alignment: .bottomLeading)
+        .background {
+            ZStack {
+                SolcoPalette.background
+                GeometryReader { geometry in
+                    Image("VinylArtwork")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geometry.size.width, height: geometry.size.height, alignment: .trailing)
+                        .clipped()
+                }
+                LinearGradient(
+                    colors: [SolcoPalette.background, SolcoPalette.background.opacity(0.9), .clear],
+                    startPoint: .bottom,
+                    endPoint: .top
+                )
+            }
+            .accessibilityHidden(true)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 24))
+        .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(SolcoPalette.border))
+        .foregroundStyle(SolcoPalette.foreground)
+    }
+
+    private func openSearch() {
+        submittedSearch = String(search.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
+        showsSearch = true
+    }
+
+    private var listeningRoutes: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                SolcoSectionHeader(title: "Esplora Solco")
+                Spacer()
+                Image(systemName: "arrow.down.right")
+                    .foregroundStyle(SolcoPalette.lime)
+                    .accessibilityHidden(true)
+            }
+            Divider().overlay(SolcoPalette.border)
+            listeningRoute("Generi", "Trova il tuo prossimo suono", symbol: "opticaldisc") {
+                GenresView()
+            }
+            listeningRoute("Radio dal vivo", "Sintonizzati sul mondo", symbol: "dot.radiowaves.left.and.right") {
+                RadioView()
+            }
+            listeningRoute("Podcast", "Storie da ascoltare", symbol: "mic") {
+                PodcastsView()
+            }
+        }
+    }
+
+    private func listeningRoute<Destination: View>(
+        _ title: String, _ description: String, symbol: String,
+        @ViewBuilder destination: () -> Destination
+    ) -> some View {
+        NavigationLink {
+            destination()
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: symbol)
+                    .font(.system(size: 18))
+                    .foregroundStyle(SolcoPalette.lime)
+                    .frame(width: 42, height: 42)
+                    .background(SolcoPalette.elevated, in: Circle())
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.solcoBody(.subheadline, weight: .semibold))
+                        .foregroundStyle(SolcoPalette.foreground)
+                    Text(description)
+                        .font(.solcoBody(.caption))
+                        .foregroundStyle(SolcoPalette.muted)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(SolcoPalette.lime)
+                    .accessibilityHidden(true)
+            }
+            .padding(10)
+            .frame(minHeight: 64)
+            .background(SolcoPalette.surface, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(SolcoPalette.border))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func quotaCard(_ access: MusicAccess) -> some View {

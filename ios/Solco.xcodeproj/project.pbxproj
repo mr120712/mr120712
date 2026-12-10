@@ -26,6 +26,9 @@
 		A00000000000000000000035 /* Inter-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000035 /* Inter-Medium.ttf */; };
 		A00000000000000000000036 /* Inter-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000036 /* Inter-SemiBold.ttf */; };
 		A00000000000000000000037 /* Inter-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000037 /* Inter-Bold.ttf */; };
+		A000000000000000000000F3 /* InstrumentSerif-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = B000000000000000000000F3 /* InstrumentSerif-OFL.txt */; };
+		A000000000000000000000F2 /* InstrumentSerif-Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B000000000000000000000F2 /* InstrumentSerif-Italic.ttf */; };
+		A000000000000000000000F1 /* InstrumentSerif-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B000000000000000000000F1 /* InstrumentSerif-Regular.ttf */; };
 		A00000000000000000000040 /* SiteModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000040 /* SiteModels.swift */; };
 		A00000000000000000000041 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000041 /* HomeView.swift */; };
 		A00000000000000000000042 /* RadioPodcastViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000042 /* RadioPodcastViews.swift */; };
@@ -62,6 +65,9 @@
 		B00000000000000000000035 /* Inter-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Inter-Medium.ttf; sourceTree = "<group>"; };
 		B00000000000000000000036 /* Inter-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Inter-SemiBold.ttf; sourceTree = "<group>"; };
 		B00000000000000000000037 /* Inter-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Inter-Bold.ttf; sourceTree = "<group>"; };
+		B000000000000000000000F3 /* InstrumentSerif-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = file; path = InstrumentSerif-OFL.txt; sourceTree = "<group>"; };
+		B000000000000000000000F2 /* InstrumentSerif-Italic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = InstrumentSerif-Italic.ttf; sourceTree = "<group>"; };
+		B000000000000000000000F1 /* InstrumentSerif-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = InstrumentSerif-Regular.ttf; sourceTree = "<group>"; };
 		B00000000000000000000040 /* SiteModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteModels.swift; sourceTree = "<group>"; };
 		B00000000000000000000041 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		B00000000000000000000042 /* RadioPodcastViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioPodcastViews.swift; sourceTree = "<group>"; };
@@ -144,6 +150,9 @@
 				B00000000000000000000035 /* Inter-Medium.ttf */,
 				B00000000000000000000036 /* Inter-SemiBold.ttf */,
 				B00000000000000000000037 /* Inter-Bold.ttf */,
+				B000000000000000000000F3 /* InstrumentSerif-OFL.txt */,
+				B000000000000000000000F2 /* InstrumentSerif-Italic.ttf */,
+				B000000000000000000000F1 /* InstrumentSerif-Regular.ttf */,
 			);
 			path = Fonts;
 			sourceTree = "<group>";
@@ -301,6 +310,9 @@
 				A00000000000000000000035 /* Inter-Medium.ttf in Resources */,
 				A00000000000000000000036 /* Inter-SemiBold.ttf in Resources */,
 				A00000000000000000000037 /* Inter-Bold.ttf in Resources */,
+				A000000000000000000000F3 /* InstrumentSerif-OFL.txt in Resources */,
+				A000000000000000000000F2 /* InstrumentSerif-Italic.ttf in Resources */,
+				A000000000000000000000F1 /* InstrumentSerif-Regular.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

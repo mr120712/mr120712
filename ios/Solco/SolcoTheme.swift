@@ -157,6 +157,12 @@ enum SolcoFonts {
 }
 
 extension Font {
+    /// Titoli editoriali della Home e del player web, con Dynamic Type.
+    static func solcoEditorial(size: CGFloat, italic: Bool = false) -> Font {
+        .custom(italic ? "InstrumentSerif-Italic" : "InstrumentSerif-Regular", size: size, relativeTo: .largeTitle)
+    }
+
+
     /// Titoli: Space Grotesk (--font-display), scalato con Dynamic Type.
     static func solcoDisplay(_ style: Font.TextStyle, weight: SolcoFontWeight = .semibold) -> Font {
         .custom(SolcoFonts.displayName(weight), size: SolcoFonts.size(for: style), relativeTo: style)
