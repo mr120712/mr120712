@@ -23,7 +23,7 @@ export const DEFAULT_PAGES = ['/', '/search', '/radio', '/podcasts', '/generi', 
 export const DEFAULT_APIS = [
   `${SOLCO_ORIGIN}/health`,
   `${SOLCO_ORIGIN}/api/ai-reserve/health`,
-  'https://s2a76b51c9520ac.onrender.com/health',
+  'https://s2a76b51c9520ac-tbbb.onrender.com/health',
 ];
 
 // ─────────────────────────────────────────────────────────── backends (where the agents think)
