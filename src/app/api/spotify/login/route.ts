@@ -15,8 +15,10 @@ import {
   notConfiguredResponse,
   SPOTIFY_AUTHORIZE_URL,
   SPOTIFY_IMPORT_PAGE,
+  SPOTIFY_PLAYBACK_SCOPES,
   SPOTIFY_SCOPES,
   spotifyConfig,
+  spotifyPlaybackEnabled,
   spotifyPrivateHeaders,
 } from '@/lib/spotify/config.server';
 import { oauthCookieHeader, sealOAuthCookie } from '@/lib/spotify/connection.server';
@@ -61,18 +63,22 @@ export async function GET(request: Request) {
 
   const state = createOAuthState();
   const verifier = createCodeVerifier();
+  const playback =
+    spotifyPlaybackEnabled() && new URL(request.url).searchParams.get('playback') === '1';
+  const scopes = playback ? [...SPOTIFY_SCOPES, ...SPOTIFY_PLAYBACK_SCOPES] : SPOTIFY_SCOPES;
   const sealed = await sealOAuthCookie({
     state,
     verifier,
     userId: user.id,
     issuedAt: Date.now(),
+    ...(playback ? { playback: true } : {}),
   });
   const authorize = new URL(SPOTIFY_AUTHORIZE_URL);
   authorize.search = new URLSearchParams({
     client_id: config.clientId,
     response_type: 'code',
     redirect_uri: config.redirectUri,
-    scope: SPOTIFY_SCOPES.join(' '),
+    scope: scopes.join(' '),
     state,
     code_challenge_method: 'S256',
     code_challenge: await codeChallengeS256(verifier),

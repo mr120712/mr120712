@@ -45,6 +45,8 @@ export const appCapabilities: AppCapabilities = {
  *   imgSrc     → images beyond the base `https:` allowance (rare)
  * e.g. { frameSrc: ['https://js.stripe.com'], connectSrc: ['https://*.supabase.co'] }
  */
+const spotifyPlaybackEnabled = process.env.SPOTIFY_WEB_PLAYBACK_ENABLED === 'true';
+
 export const cspExtraSources: CspExtraSources = {
   // audio.com: SOLO l'iframe del player ufficiale (https://audio.com/embed/v2/audio/{id}) per i
   // brani della ricerca che Solco non riproduce (licenza non CC commerciale). Lo script embed.js
@@ -55,6 +57,7 @@ export const cspExtraSources: CspExtraSources = {
     'https://authorize.music.apple.com',
     'https://www.tiktok.com',
     'https://audio.com',
+    ...(spotifyPlaybackEnabled ? ['https://sdk.scdn.co'] : []),
   ],
   // Apple Music (MusicKit JS): catalogue API, playback licences and audio segments.
   // Vercel Blob: il client carica i byte DIRETTO dal browser. In @vercel/blob 2.x il PUT va al
@@ -63,6 +66,9 @@ export const cspExtraSources: CspExtraSources = {
   // blob.vercel-storage.com restano per le altre operazioni; la riproduzione usa media-src https.
   connectSrc: [
     'https://api.music.apple.com',
+    ...(spotifyPlaybackEnabled
+      ? ['https://*.spotify.com', 'https://*.scdn.co', 'wss://*.spotify.com']
+      : []),
     'https://*.apple.com',
     'https://*.mzstatic.com',
     'https://vercel.com',

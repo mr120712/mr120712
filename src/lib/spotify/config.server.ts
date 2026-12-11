@@ -20,6 +20,12 @@ export const SPOTIFY_SCOPES = [
   'playlist-read-collaborative',
   'user-library-read',
 ] as const;
+export const SPOTIFY_PLAYBACK_SCOPES = ['streaming', 'user-modify-playback-state'] as const;
+
+export function spotifyPlaybackEnabled(): boolean {
+  return process.env.SPOTIFY_WEB_PLAYBACK_ENABLED === 'true';
+}
+
 /** Solco page that hosts "Importa da Spotify"; every redirect lands here. */
 export const SPOTIFY_IMPORT_PAGE = '/library';
 export const SPOTIFY_CALLBACK_PATH = '/api/spotify/callback';

@@ -2,6 +2,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { LibraryView } from '@/components/custom/music/library-view';
+import { spotifyConfig, spotifyPlaybackEnabled } from '@/lib/spotify/config.server';
 
 export const metadata: Metadata = {
   title: 'Libreria',
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 export default function LibraryPage() {
   return (
     <Suspense>
-      <LibraryView />
+      <LibraryView spotifyPlayback={spotifyPlaybackEnabled() && spotifyConfig() !== null} />
     </Suspense>
   );
 }
