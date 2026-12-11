@@ -28,7 +28,7 @@ const mocks = vi.hoisted(() => ({
   findUser: vi.fn(),
   enforceRateLimit: vi.fn(),
   botSearch: vi.fn(async (_query?: string) => [] as unknown[]),
-  sendAudio: vi.fn(async (_chatId?: string, _url?: string, _opts?: unknown) => true),
+  sendAudio: vi.fn(async (_chatId?: string, _audio?: string | File, _opts?: unknown) => true),
   listUploads: vi.fn(async (_userId?: string) => [] as Array<{ id: string; title: string }>),
   getUpload: vi.fn(
     async (_userId?: string, _id?: string) =>
@@ -69,7 +69,10 @@ vi.mock('@/lib/business/bot-video.server', async (importOriginal) => {
     deleteWorkerFile: mocks.deleteWorkerFile,
   };
 });
-vi.mock('@/lib/business/bot-video-mp3.server', () => ({ importBotVideoAsMp3: mocks.importMp3 }));
+vi.mock('@/lib/business/bot-video-mp3.server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/business/bot-video-mp3.server')>()),
+  importBotVideoAsMp3: mocks.importMp3,
+}));
 vi.mock('@/lib/business/bot-featured.server', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/business/bot-featured.server')>();
   return {
@@ -641,6 +644,13 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
         filesize: null,
       },
     };
+    const savedMp3 = {
+      status: 'ok',
+      uploadId: 'up-1',
+      title: 'Canzone',
+      byteLength: 4,
+      bytes: new Uint8Array([0x49, 0x44, 0x33, 0x04]).buffer,
+    };
     const texts = () => mocks.send.mock.calls.map((call) => String(call[1]));
     beforeEach(() => {
       process.env.BOT_VIDEO_EXPERIMENTAL = '1';
@@ -667,19 +677,14 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
       expect(failure).toContain(
         '<a href="https://www.youtube.com/watch?v=AbCdEf12345">Apri su YouTube</a>',
       );
-      expect(failure).toContain('rispondi al video con /video');
       expect(mocks.sendVideo).not.toHaveBeenCalled();
+      expect(mocks.sendAudio).not.toHaveBeenCalled();
       expect(mocks.importMp3).not.toHaveBeenCalled();
     });
 
-    it('dopo il video converte in MP3 e lo salva fra i brani dell’account collegato', async () => {
+    it('converte il video, salva l’MP3 e consegna lo stesso file come audio Telegram', async () => {
       linkedToAdmin();
-      mocks.importMp3.mockResolvedValue({
-        status: 'ok',
-        uploadId: 'up-1',
-        title: 'Canzone',
-        byteLength: 3 * 1024 * 1024,
-      });
+      mocks.importMp3.mockResolvedValue(savedMp3);
       await post(req(msg('/video https://youtu.be/abc')));
       expect(mocks.importMp3).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -690,15 +695,23 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
           budgetMs: expect.any(Number),
         }),
       );
+      const audio = mocks.sendAudio.mock.calls[0]?.[1];
+      expect(audio).toBeInstanceOf(File);
+      if (!(audio instanceof File)) throw new Error('MP3 non inviato come file');
+      expect(audio.name).toBe('canzone.mp3');
+      expect(audio.type).toBe('audio/mpeg');
+      expect(await audio.arrayBuffer()).toEqual(savedMp3.bytes);
+      expect(mocks.sendVideo).not.toHaveBeenCalled();
       const done = texts().find((text) => text.includes('è su Solco in MP3'));
-      expect(done).toContain('3.0 MB');
+      expect(done).toContain('MP3 inviato in chat.');
       expect(done).toContain('https://solco.test/scarica');
     });
 
     it('video consegnato in chat: dopo l’MP3 il worker lo cancella subito', async () => {
       linkedToAdmin();
       mocks.deleteWorkerFile.mockClear();
-      mocks.importMp3.mockResolvedValue({ status: 'ok', uploadId: 'u', title: 'C', byteLength: 1 });
+      mocks.importMp3.mockResolvedValue(savedMp3);
+      mocks.sendAudio.mockResolvedValue(false);
       const small = {
         ...video,
         result: {
@@ -716,7 +729,8 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
     it('video arrivato solo come link: resta sul worker (il link deve funzionare)', async () => {
       linkedToAdmin();
       mocks.deleteWorkerFile.mockClear();
-      mocks.importMp3.mockResolvedValue({ status: 'ok', uploadId: 'u', title: 'C', byteLength: 1 });
+      mocks.importMp3.mockResolvedValue(savedMp3);
+      mocks.sendAudio.mockResolvedValue(false);
       await post(req(msg('/video https://youtu.be/abc')));
       expect(mocks.deleteWorkerFile).not.toHaveBeenCalled();
     });

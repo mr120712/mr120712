@@ -485,36 +485,36 @@ export async function copyTelegramAttachment(chatId: string, messageId: number):
 }
 
 /**
- * Invia un file audio da un URL pubblico: Telegram lo scarica dall'URL e lo consegna in chat (nessun
- * download lato nostro). Limite di Telegram per l'invio da URL: ~20 MB. Ritorna true solo se Telegram
- * conferma `ok:true`; su file troppo grande o URL non raggiungibile ritorna false (il chiamante fa
- * da fallback con un link). Non lancia mai.
+ * Invia un file audio da un URL pubblico o carica il file già disponibile al server.
+ * Telegram accetta circa 20 MB da URL e 50 MB in multipart. Non lancia mai.
  */
 export async function sendTelegramAudio(
   chatId: string,
-  audioUrl: string,
-  options: { title?: string; caption?: string } = {},
+  audio: string | File,
+  options: { title?: string; caption?: string; timeoutMs?: number } = {},
 ): Promise<boolean> {
   const token = env.TELEGRAM_BOT_TOKEN;
   if (!token) return false;
-  const signal =
-    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-      ? AbortSignal.timeout(45000)
-      : undefined;
   try {
+    const signal = AbortSignal.timeout(options.timeoutMs ?? 45_000);
+    const fields = {
+      chat_id: chatId,
+      audio,
+      ...(options.title ? { title: options.title } : {}),
+      ...(options.caption ? { caption: options.caption, parse_mode: 'HTML' } : {}),
+    };
+    const body = typeof audio === 'string' ? JSON.stringify(fields) : new FormData();
+    if (body instanceof FormData) {
+      for (const [name, value] of Object.entries(fields)) body.set(name, value);
+    }
     const res = await fetch(`https://api.telegram.org/bot${token}/sendAudio`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: chatId,
-        audio: audioUrl,
-        ...(options.title ? { title: options.title } : {}),
-        ...(options.caption ? { caption: options.caption, parse_mode: 'HTML' } : {}),
-      }),
+      ...(typeof body === 'string' ? { headers: { 'content-type': 'application/json' } } : {}),
+      body,
       signal,
     });
     const data = (await res.json().catch(() => null)) as { ok?: boolean } | null;
-    return Boolean(data?.ok);
+    return data?.ok === true;
   } catch {
     return false;
   }

@@ -39,7 +39,7 @@ import {
   videoCommandRegex,
   workerFileName,
 } from '@/lib/business/bot-video.server';
-import { importBotVideoAsMp3 } from '@/lib/business/bot-video-mp3.server';
+import { importBotVideoAsMp3, mp3Slug } from '@/lib/business/bot-video-mp3.server';
 import { askDeepseek } from '@/lib/business/deepseek-chat.server';
 import {
   DEEPSEEK_COMMAND,
@@ -456,6 +456,7 @@ async function handleUpdate(
       return;
     }
     // Effetto di download: un messaggio con barra animata e fasi mentre il worker lavora, poi ✅/❌.
+    const deadline = Date.now() + 110_000;
     const {
       value: outcome,
       messageId: progressId,
@@ -471,22 +472,21 @@ async function handleUpdate(
       return;
     }
     if (outcome.status === 'failed') {
-      const message = videoFailureMessage(outcome);
-      await finishProgress(
-        chatId,
-        progressId,
-        outcome.youtubeLink ? `${message}\n\n${VIDEO_ATTACHMENT_HINT}` : message,
-        { parseMode: 'HTML' },
-      );
+      await finishProgress(chatId, progressId, videoFailureMessage(outcome), { parseMode: 'HTML' });
       return;
     }
     await finishProgress(chatId, progressId, doneFrame(elapsedMs));
     const { title, mediaUrl, ext, filesize } = outcome.result;
+    if (await saveBotVideoAsMp3(chatId, outcome.result, deadline)) {
+      await deleteWorkerFile(workerFileName(mediaUrl));
+      return;
+    }
     // Con il worker in modalità "serve" il file è ospitato dal worker e ha una dimensione nota: se è un
     // video piccolo (≤ ~20MB, il limite di Telegram per l'invio da URL) prova a mandarlo DENTRO la chat;
     // altrimenti (o se l'invio fallisce) manda il link. In modalità "extract" (filesize assente) → link.
     const videoExts = new Set(['mp4', 'mov', 'm4v', 'webm']);
     const smallVideo =
+      deadline - Date.now() >= 45_000 &&
       typeof filesize === 'number' &&
       filesize > 0 &&
       filesize <= 20 * 1024 * 1024 &&
@@ -505,9 +505,7 @@ async function handleUpdate(
         { parseMode: 'HTML', disableWebPagePreview: false, effectId: TELEGRAM_EFFECT_PARTY },
       );
     }
-    // Il tempo che resta dentro maxDuration (120 s), tolto quello già speso per il video.
-    await saveBotVideoAsMp3(chatId, outcome.result, 100_000 - elapsedMs);
-    // Il video è già dentro Telegram (o nell'MP3 sul sito): via SUBITO dal disco del worker. Se è
+    // Il video è già dentro Telegram: via SUBITO dal disco del worker. Se è
     // arrivato solo come LINK resta lì fino alla pulizia automatica, o il link smetterebbe di funzionare.
     if (sent) await deleteWorkerFile(workerFileName(mediaUrl));
     return;
@@ -980,14 +978,13 @@ function inBackground(task: () => Promise<void>): void {
 }
 
 /**
- * Dopo /video: converte il video in MP3 sul worker e lo salva fra i brani dell'account Solco collegato
- * a questa chat (privati, su /scarica). Senza account collegato lo dice e si ferma. Mai throw.
+ * Dopo /video: salva l'MP3 nell'account Solco collegato e prova a consegnarlo come audio in chat.
  */
 async function saveBotVideoAsMp3(
   chatId: string,
   result: { title: string; mediaUrl: string; durationSeconds: number | null },
-  budgetMs: number,
-): Promise<void> {
+  deadline: number,
+): Promise<boolean> {
   const link = await prisma.telegramAccountLink
     .findUnique({ where: { telegramChatId: chatId }, select: { userId: true } })
     .catch(() => null);
@@ -996,11 +993,16 @@ async function saveBotVideoAsMp3(
       chatId,
       '🎵 Per salvare l’MP3 su Solco collega il tuo account: Impostazioni → Telegram sul sito.',
     );
-    return;
+    return false;
   }
   const { value: saved, messageId } = await withLiveStatus(
     chatId,
-    () => importBotVideoAsMp3({ userId: link.userId, ...result, budgetMs }),
+    () =>
+      importBotVideoAsMp3({
+        userId: link.userId,
+        ...result,
+        budgetMs: deadline - Date.now() - 20_000,
+      }),
     {
       frame: (elapsedMs) =>
         `🎵 Converto in MP3 e lo metto su Solco… ${Math.floor(elapsedMs / 1000)} s`,
@@ -1017,7 +1019,7 @@ async function saveBotVideoAsMp3(
         parseMode: 'HTML',
       },
     );
-    return;
+    return false;
   }
   if (saved.status === 'failed') {
     await finishProgress(
@@ -1026,15 +1028,20 @@ async function saveBotVideoAsMp3(
       `❌ MP3 non salvato su Solco: ${escapeTelegramHtml(saved.detail)}.`,
       { parseMode: 'HTML' },
     );
-    return;
+    return false;
   }
+  const file = new File([saved.bytes], `${mp3Slug(saved.title)}.mp3`, { type: 'audio/mpeg' });
+  const timeoutMs = Math.min(45_000, deadline - Date.now());
+  const sent =
+    timeoutMs > 0 && (await sendTelegramAudio(chatId, file, { title: saved.title, timeoutMs }));
   const mb = (saved.byteLength / (1024 * 1024)).toFixed(1);
   await finishProgress(
     chatId,
     messageId,
-    `✅ <b>${escapeTelegramHtml(saved.title)}</b> è su Solco in MP3 (${mb} MB${saved.cover ? ', con copertina' : ''}).\nLo trovi fra i tuoi brani (privati): ${telegramMenuUrl()}/scarica`,
+    `✅ <b>${escapeTelegramHtml(saved.title)}</b> è su Solco in MP3 (${mb} MB${saved.cover ? ', con copertina' : ''}).\n${sent ? 'MP3 inviato in chat.' : 'Telegram non ha consegnato l’MP3.'}\nLo trovi fra i tuoi brani (privati): ${telegramMenuUrl()}/scarica`,
     { parseMode: 'HTML', disableWebPagePreview: true },
   );
+  return sent;
 }
 
 /** /evidenza: dal link (o descrizione) al brano in evidenza, con diritti.json e titoli.json. */

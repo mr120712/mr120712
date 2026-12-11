@@ -95,6 +95,7 @@ describe('importBotVideoAsMp3', () => {
       uploadId: 'up-1',
       title: 'Canzone Bella',
       byteLength: 4,
+      bytes: new Uint8Array([0x49, 0x44, 0x33, 0x04]).buffer,
       cover: false,
     });
 

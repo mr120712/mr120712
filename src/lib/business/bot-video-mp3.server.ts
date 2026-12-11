@@ -41,7 +41,14 @@ const AudioResponseSchema = z.object({
 export { workerFileName };
 
 export type BotMp3Outcome =
-  | { status: 'ok'; uploadId: string; title: string; byteLength: number; cover: boolean }
+  | {
+      status: 'ok';
+      uploadId: string;
+      title: string;
+      byteLength: number;
+      bytes: ArrayBuffer;
+      cover: boolean;
+    }
   | { status: 'skipped'; detail: string }
   | { status: 'failed'; detail: string };
 
@@ -208,6 +215,7 @@ export async function importBotVideoAsMp3(
       uploadId: row.id,
       title,
       byteLength: bytes.byteLength,
+      bytes,
       cover: mp3.cover,
     };
   } catch {
