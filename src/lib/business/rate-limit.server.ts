@@ -244,6 +244,12 @@ export const ACTION_RATE_LIMITS = {
     { requests: 20, windowMs: 60_000 },
     { requests: 100, windowMs: 3_600_000 },
   ],
+  // Studio contenuti: ogni bozza chiama soltanto il provider scelto, a consumo.
+  'admin.content-studio': [
+    { requests: 3, windowMs: 60_000 },
+    { requests: 30, windowMs: 86_400_000 },
+  ],
+  'admin.content-studio.global': [{ requests: 60, windowMs: 86_400_000 }],
   // Chat «DeepSeek» dell'admin e /deepseek del bot: ogni richiesta consuma quota dei provider IA.
   'admin.deepseek': [
     { requests: 10, windowMs: 60_000 },
@@ -696,6 +702,8 @@ const actionLabels: Record<RateLimitAction, string> = {
   'solco.support': 'le richieste al supporto',
   'solco.support.global': 'le richieste al supporto di oggi',
   'admin.assistant': 'le richieste all’assistente amministrativo',
+  'admin.content-studio': 'le bozze dello Studio contenuti',
+  'admin.content-studio.global': 'le bozze dello Studio contenuti di oggi',
   'admin.deepseek': 'le richieste a DeepSeek',
   'admin.instagram-finder': 'le ricerche di creator Instagram',
   'admin.artex': 'le richieste ad ARTEX',

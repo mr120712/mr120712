@@ -1,0 +1,641 @@
+/* @polsia:user-owned */
+.studio {
+  --studio-line: color-mix(in srgb, currentColor 13%, transparent);
+  display: grid;
+  gap: 28px;
+  min-width: 0;
+  max-width: 1320px;
+}
+.header {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 0 6px;
+  align-items: center;
+}
+.eyebrow {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.2em;
+  margin: 0 0 18px;
+  color: var(--muted-foreground);
+}
+.header h1 {
+  font-size: clamp(32px, 3.6vw, 52px);
+  font-weight: 580;
+  letter-spacing: -0.05em;
+  line-height: 1.08;
+  margin: 0 0 20px;
+}
+.header h1 > :where(span) {
+  color: var(--muted-foreground);
+}
+.intro {
+  max-width: 560px;
+  line-height: 1.75;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  margin: 0;
+}
+.headerMark {
+  flex-shrink: 0;
+  height: 110px;
+  width: 110px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--studio-line);
+  position: relative;
+}
+.headerMark div {
+  position: absolute;
+  inset: 9px;
+  border: 1px solid var(--studio-line);
+  border-radius: 50%;
+}
+.headerMark span {
+  font-size: 36px;
+  font-weight: 600;
+  letter-spacing: -0.08em;
+}
+.workflow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 34px;
+  border-top: 1px solid var(--studio-line);
+  border-bottom: 1px solid var(--studio-line);
+  padding: 18px 0;
+  font-size: 12px;
+}
+.workflow span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted-foreground);
+}
+.workflow b {
+  font-size: 10px;
+  color: var(--foreground);
+  font-weight: 500;
+  border: 1px solid var(--studio-line);
+  border-radius: 100%;
+  padding: 4px;
+  min-width: 24px;
+  text-align: center;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.92fr) minmax(0, 1.08fr);
+  gap: 26px;
+  align-items: start;
+}
+.editor {
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+}
+.editorFields {
+  display: contents;
+}
+.section {
+  display: grid;
+  gap: 13px;
+  padding: 22px;
+  border: 1px solid var(--studio-line);
+  border-radius: 16px;
+}
+.sectionHeading {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.sectionHeading h2 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+.section > label {
+  margin-top: 7px;
+  font-size: 12px;
+}
+.help {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted-foreground);
+  margin: 0;
+}
+.sources {
+  display: grid;
+  gap: 8px;
+}
+.source {
+  border: 1px solid var(--studio-line);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.source summary {
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+  gap: 8px;
+}
+.sourceLabel {
+  font-size: 12px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+}
+.sourceLabel input {
+  accent-color: var(--foreground);
+  width: 15px;
+  height: 15px;
+}
+.sourceTag {
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  color: var(--muted-foreground);
+}
+.source p {
+  border-top: 1px solid var(--studio-line);
+  font-size: 12px;
+  white-space: pre-line;
+  line-height: 1.75;
+  padding: 12px;
+  margin: 0;
+  color: var(--muted-foreground);
+}
+.materialEditor {
+  border: 1px dashed var(--studio-line);
+  border-radius: 9px;
+}
+.materialEditor > summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  padding: 13px;
+}
+.materialEditor > summary span {
+  color: var(--muted-foreground);
+  font-size: 10px;
+  margin-left: auto;
+}
+.materialFields {
+  display: grid;
+  gap: 10px;
+  padding: 0 13px 15px;
+}
+.materialFields label {
+  font-size: 12px;
+}
+.hidden {
+  display: none;
+}
+.materialChip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  padding: 9px 10px;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  border-radius: 7px;
+}
+.materialChip > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.materialChip > button {
+  padding: 5px;
+  cursor: pointer;
+}
+.controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 3px 0;
+}
+.controls > div {
+  display: grid;
+  gap: 7px;
+}
+.controls label {
+  font-size: 12px;
+}
+.controls select {
+  min-width: 0;
+  background: var(--background);
+  color: var(--foreground);
+  border: 1px solid var(--studio-line);
+  border-radius: 6px;
+  padding: 10px;
+  font-size: 12px;
+  height: 40px;
+}
+.configNotice {
+  border-left: 2px solid var(--muted-foreground);
+  margin: 0;
+  padding: 6px 0 6px 12px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted-foreground);
+}
+.error {
+  border: 1px solid var(--destructive);
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--destructive) 8%, transparent);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.65;
+  display: grid;
+  gap: 8px;
+}
+.generate {
+  width: 100%;
+  min-height: 46px;
+  gap: 8px;
+  white-space: normal;
+}
+.smallPrint {
+  text-align: center;
+  font-size: 10px;
+  color: var(--muted-foreground);
+  line-height: 1.65;
+  margin: 0;
+}
+.spinner {
+  animation: studio-spin 1s linear infinite;
+}
+.output {
+  border: 1px solid var(--studio-line);
+  border-radius: 16px;
+  overflow: hidden;
+  min-width: 0;
+}
+.outputTop {
+  padding: 17px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 10px;
+  color: var(--muted-foreground);
+  letter-spacing: 0.05em;
+}
+.statusBadge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--foreground);
+}
+.statusBadge > span {
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  border-radius: 100%;
+}
+.cover {
+  height: 280px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #080808;
+  color: #fafafa;
+  display: flex;
+  align-items: flex-end;
+  padding: 25px;
+}
+.cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #080808 0%, #08080866 66%, transparent);
+}
+.coverRecord {
+  position: absolute;
+  z-index: -2;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  right: -120px;
+  top: -50px;
+  background: repeating-radial-gradient(
+    circle at center,
+    #161616 0 2px,
+    #363636 3px,
+    #0d0d0d 4px 5px
+  );
+  box-shadow: inset 0 0 55px #000;
+  border: 1px solid #525252;
+  display: grid;
+  place-items: center;
+  transform: rotate(-25deg);
+}
+.coverRecord::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 25deg,
+    transparent,
+    #ffffff35 20deg,
+    transparent 80deg,
+    transparent 180deg,
+    #ffffff20 230deg,
+    transparent 280deg
+  );
+}
+.coverRecord > span {
+  display: grid;
+  place-items: center;
+  width: 100px;
+  height: 100px;
+  border-radius: 100%;
+  background: #d3d1c9;
+  color: #080808;
+  font-size: 20px;
+  font-weight: 650;
+}
+.coverText {
+  position: relative;
+  max-width: 88%;
+}
+.coverText > p {
+  font-size: 8px;
+  letter-spacing: 0.22em;
+  margin: 0 0 14px;
+  color: #c4c4c4;
+}
+.coverText > h2 {
+  font-size: clamp(26px, 2.8vw, 38px);
+  letter-spacing: -0.045em;
+  font-weight: 570;
+  line-height: 1.1;
+  max-width: 300px;
+  margin: 0 0 17px;
+}
+.coverText > span {
+  display: block;
+  font-size: 12px;
+  color: #c4c4c4;
+}
+.tabs {
+  display: flex;
+  gap: 16px;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--studio-line);
+}
+.tabs button {
+  padding: 17px 0 14px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.tabs button[aria-selected="true"] {
+  border-color: var(--foreground);
+  color: var(--foreground);
+}
+.panel {
+  padding: 24px;
+  min-height: 300px;
+}
+.concept {
+  display: grid;
+  gap: 22px;
+}
+.logline {
+  font-size: 14px;
+  line-height: 1.8;
+  margin: 0;
+}
+.copyBlock > span {
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--muted-foreground);
+}
+.copyBlock > p {
+  font-size: 13px;
+  line-height: 1.75;
+  margin: 7px 0 0;
+}
+.notes {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  line-height: 1.8;
+}
+.notes summary {
+  cursor: pointer;
+  color: var(--foreground);
+}
+.notes ul {
+  padding-left: 18px;
+  list-style: disc;
+  margin-top: 10px;
+}
+.notes li {
+  margin-bottom: 5px;
+}
+.notes p {
+  margin-top: 12px;
+}
+.storyboard {
+  display: grid;
+  gap: 23px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.storyboard > li {
+  border-bottom: 1px solid var(--studio-line);
+  padding-bottom: 20px;
+}
+.storyboard > li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.sceneMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--muted-foreground);
+  margin-bottom: 10px;
+}
+.sceneMeta > span {
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+.sceneMeta > b {
+  font-weight: 450;
+  padding: 4px 8px;
+  background: var(--secondary);
+  border-radius: 5px;
+}
+.sceneVisual {
+  font-size: 13px;
+  line-height: 1.8;
+  margin-bottom: 12px;
+}
+.storyboard blockquote {
+  border-left: 2px solid var(--foreground);
+  margin: 12px 0;
+  padding-left: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.7;
+}
+.storyboard p:not(.sceneVisual) {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  line-height: 1.7;
+  margin: 9px 0;
+}
+.storyboard b {
+  color: var(--foreground);
+  font-weight: 500;
+}
+.evidence {
+  display: grid;
+  gap: 24px;
+}
+.evidence article {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.evidence article > div {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.evidence h3 {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.6;
+  margin: 0;
+  flex: 1;
+}
+.evidence svg {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+.evidence blockquote {
+  padding: 12px;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.evidence article > p {
+  font-size: 11px;
+  font-weight: 550;
+  margin: 0;
+}
+.evidence small {
+  font-size: 10px;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+.outputFooter {
+  padding: 18px 22px;
+  border-top: 1px solid var(--studio-line);
+  display: grid;
+  gap: 12px;
+}
+.outputFooter > p {
+  margin: 0;
+  font-size: 10px;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.studio button:focus-visible,
+.studio summary:focus-visible,
+.studio select:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}
+@keyframes studio-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 1100px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+  .headerMark {
+    height: 85px;
+    width: 85px;
+  }
+  .cover {
+    height: 250px;
+  }
+  .coverRecord {
+    right: -45px;
+  }
+}
+@media (max-width: 480px) {
+  .studio {
+    gap: 22px;
+  }
+  .headerMark {
+    display: none;
+  }
+  .header h1 {
+    font-size: 36px;
+  }
+  .workflow {
+    gap: 11px 18px;
+  }
+  .workflow span {
+    font-size: 10px;
+    gap: 6px;
+  }
+  .section,
+  .panel {
+    padding: 18px;
+  }
+  .controls {
+    grid-template-columns: 1fr;
+  }
+  .cover {
+    padding: 22px;
+  }
+  .coverRecord {
+    right: -135px;
+  }
+  .outputTop {
+    padding: 16px;
+  }
+  .statusBadge {
+    font-size: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
