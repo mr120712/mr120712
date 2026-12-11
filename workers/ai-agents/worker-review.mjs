@@ -4,7 +4,7 @@
 import { readFile } from 'node:fs/promises';
 import { timedGet } from './lib.mjs';
 
-export const WORKER_HEALTH_URL = 'https://s2a76b51c9520ac.onrender.com/health';
+export const WORKER_HEALTH_URL = 'https://s2a76b51c9520ac-tbbb.onrender.com/health';
 
 export const WORKER_SUBJECT =
   'Sei un ingegnere backend Python esperto di prestazioni e revisioni il worker yt-dlp di Solco: ' +
