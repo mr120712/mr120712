@@ -473,6 +473,17 @@ export async function sendTelegramChatAction(
   await telegramCall('sendChatAction', { chat_id: chatId, action }, 4000);
 }
 
+/** Copia un allegato già ricevuto da Telegram nella stessa chat, con una nuova didascalia. */
+export async function copyTelegramAttachment(chatId: string, messageId: number): Promise<boolean> {
+  const data = await telegramCall('copyMessage', {
+    chat_id: chatId,
+    from_chat_id: chatId,
+    message_id: messageId,
+    caption: '🎬 Ecco il video.',
+  });
+  return data?.ok === true;
+}
+
 /**
  * Invia un file audio da un URL pubblico: Telegram lo scarica dall'URL e lo consegna in chat (nessun
  * download lato nostro). Limite di Telegram per l'invio da URL: ~20 MB. Ritorna true solo se Telegram

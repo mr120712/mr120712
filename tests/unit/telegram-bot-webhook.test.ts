@@ -43,6 +43,7 @@ const mocks = vi.hoisted(() => ({
   requestBotVideo: null as null | ((input: string) => Promise<unknown>),
   importMp3: vi.fn(),
   sendVideo: vi.fn(async (_chatId?: string, _url?: string, _opts?: unknown) => true),
+  copyAttachment: vi.fn(async (_chatId?: string, _messageId?: number) => true),
   deleteWorkerFile: vi.fn(async (_name: string | null) => true),
   publishFeatured: vi.fn(),
   checkManifests: vi.fn(async () => null as string | null),
@@ -92,6 +93,7 @@ vi.mock('@/lib/admin/featured-catalog-refresh.server', () => ({
 vi.mock('@/lib/business/telegram-bot.server', () => ({
   telegramMenuUrl: () => 'https://solco.test',
   sendTelegramVideo: mocks.sendVideo,
+  copyTelegramAttachment: mocks.copyAttachment,
   sendTelegramMessage: mocks.send,
   sendTelegramAudio: mocks.sendAudio,
   isTelegramBotConfigured: () => mocks.configured,
@@ -177,6 +179,7 @@ beforeEach(() => {
   mocks.configured = true;
   mocks.publicUploads = false;
   mocks.send.mockResolvedValue(true);
+  mocks.copyAttachment.mockResolvedValue(true);
   mocks.ensureCode.mockResolvedValue('ABC123');
   mocks.findUnique.mockResolvedValue(null);
   mocks.findUser.mockResolvedValue(null);
@@ -592,6 +595,41 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
     expect(mocks.send).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { caption: '/video', message_id: 42, video: { file_id: 'telegram-video' } },
+    {
+      text: '/video',
+      reply_to_message: {
+        message_id: 42,
+        document: { file_id: 'telegram-video', mime_type: 'video/mp4' },
+      },
+    },
+  ])('/video reinvia l’allegato nella chat privata dell’owner (%j)', async (attachment) => {
+    await post(req({ message: { ...msg('/video').message, text: undefined, ...attachment } }));
+    expect(mocks.copyAttachment).not.toHaveBeenCalled();
+    expect(mocks.send).not.toHaveBeenCalled();
+
+    linkedToAdmin();
+    await post(req({ message: { ...msg('/video').message, text: undefined, ...attachment } }));
+    expect(mocks.copyAttachment).toHaveBeenCalledExactlyOnceWith('123', 42);
+    expect(mocks.send).not.toHaveBeenCalled();
+    expect(mocks.importMp3).not.toHaveBeenCalled();
+  });
+
+  it('/video comunica il fallimento di Telegram per un allegato', async () => {
+    linkedToAdmin();
+    mocks.copyAttachment.mockResolvedValue(false);
+    await post(
+      req({
+        message: {
+          ...msg('/video').message,
+          reply_to_message: { message_id: 42, video: { file_id: 'telegram-video' } },
+        },
+      }),
+    );
+    expect(lastSend().text).toBe('Telegram non ha potuto inviare il file video.');
+  });
+
   describe('/video → MP3 sul sito', () => {
     const video = {
       status: 'ok',
@@ -625,9 +663,11 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
         },
       });
       await post(req(msg('/video https://youtu.be/AbCdEf12345')));
-      expect(texts()).toContain(
-        '❌ Non sono riuscito a prendere il video: YouTube richiede una verifica per riprodurre questo video.\n<a href="https://www.youtube.com/watch?v=AbCdEf12345">Apri su YouTube</a>',
+      const failure = texts().find((text) => text.includes('YouTube richiede una verifica'));
+      expect(failure).toContain(
+        '<a href="https://www.youtube.com/watch?v=AbCdEf12345">Apri su YouTube</a>',
       );
+      expect(failure).toContain('rispondi al video con /video');
       expect(mocks.sendVideo).not.toHaveBeenCalled();
       expect(mocks.importMp3).not.toHaveBeenCalled();
     });

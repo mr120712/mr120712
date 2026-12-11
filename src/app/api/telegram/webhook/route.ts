@@ -73,6 +73,7 @@ import { enforceRateLimit } from '@/lib/business/rate-limit.server';
 import { readJsonLimited } from '@/lib/business/request-body.server';
 import {
   answerTelegramCallback,
+  copyTelegramAttachment,
   editTelegramMessage,
   escapeTelegramHtml,
   isTelegramBotConfigured,
@@ -132,6 +133,28 @@ const HELP_TEXT =
 
 const MENU_TEXT = '<b>Menu Solco</b> 🎧\nMusica gratis, radio e podcast.';
 
+const VIDEO_ATTACHMENT_HINT =
+  'Se hai il file, allegalo con la didascalia /video oppure inoltralo qui e rispondi al video con /video.';
+
+type TelegramMediaMessage = {
+  message_id?: unknown;
+  video?: { file_id?: unknown };
+  document?: { file_id?: unknown; mime_type?: unknown };
+};
+
+function videoAttachmentId(message: TelegramMediaMessage | undefined): number | null {
+  const id = message?.message_id;
+  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) return null;
+  if (typeof message?.video?.file_id === 'string' && message.video.file_id) return id;
+  const document = message?.document;
+  return typeof document?.file_id === 'string' &&
+    document.file_id &&
+    typeof document.mime_type === 'string' &&
+    document.mime_type.startsWith('video/')
+    ? id
+    : null;
+}
+
 function videoFailureMessage(outcome: BotVideoFailure): string {
   const message = `❌ Non sono riuscito a prendere il video: ${escapeTelegramHtml(outcome.detail)}.`;
   const link = outcome.youtubeLink;
@@ -173,6 +196,7 @@ async function handleUpdate(
   username: string | null,
   chatType: string | null,
   replyToText: string | null = null,
+  attachedVideoId: number | null = null,
 ): Promise<void> {
   // /start <token> → collega l'account al deep-link.
   const start = /^\/start(?:@\w+)?\s+(\S+)/.exec(text);
@@ -399,8 +423,8 @@ async function handleUpdate(
     return;
   }
 
-  // /video <url|descrizione> → SPERIMENTALE, owner-only (chat admin, in privato): l'AI interpreta la
-  // richiesta e un worker yt-dlp ESTERNO risolve il media; il bot risponde col link. Gestito solo quando
+  // /video <url|descrizione> usa il worker esterno. /video su un allegato Telegram copia il file.
+  // Gestito solo quando
   // la funzione è accesa (BOT_VIDEO_EXPERIMENTAL) E la chat è dell'owner (gate di telegram-owner.server:
   // ID esplicito, oppure account amministratore collegato col codice monouso): altrimenti SILENZIO
   // totale (obscuration): nessuna risposta, come se il comando non esistesse.
@@ -412,12 +436,18 @@ async function handleUpdate(
     if (!botVideoExperimentalEnabled() || chatType !== 'private') return;
     if (!(await checkTelegramOwner(chatId, username)).owner) return;
     const input = (video[1] ?? '').trim().slice(0, 500);
-    if (!input) {
+    if (!input && attachedVideoId === null) {
       await sendTelegramMessage(
         chatId,
-        'Uso: <b>/video url o descrizione</b> (sperimentale)\nEs. <i>/video https://…</i>',
+        `Uso: <b>/video url o descrizione</b>\n${VIDEO_ATTACHMENT_HINT}`,
         { parseMode: 'HTML' },
       );
+      return;
+    }
+    if (!input && attachedVideoId !== null) {
+      if (!(await copyTelegramAttachment(chatId, attachedVideoId))) {
+        await sendTelegramMessage(chatId, 'Telegram non ha potuto inviare il file video.');
+      }
       return;
     }
     const limited = await enforceRateLimit('bot.video', `tg:${chatId}`);
@@ -441,7 +471,13 @@ async function handleUpdate(
       return;
     }
     if (outcome.status === 'failed') {
-      await finishProgress(chatId, progressId, videoFailureMessage(outcome), { parseMode: 'HTML' });
+      const message = videoFailureMessage(outcome);
+      await finishProgress(
+        chatId,
+        progressId,
+        outcome.youtubeLink ? `${message}\n\n${VIDEO_ATTACHMENT_HINT}` : message,
+        { parseMode: 'HTML' },
+      );
       return;
     }
     await finishProgress(chatId, progressId, doneFrame(elapsedMs));
@@ -835,11 +871,12 @@ export async function POST(request: Request) {
   if (!body.ok) return NextResponse.json({ ok: true });
 
   const update = body.value as {
-    message?: {
+    message?: TelegramMediaMessage & {
       text?: unknown;
+      caption?: unknown;
       chat?: { id?: unknown; type?: unknown };
       from?: { username?: unknown };
-      reply_to_message?: { text?: unknown };
+      reply_to_message?: TelegramMediaMessage & { text?: unknown };
     };
     callback_query?: {
       id?: unknown;
@@ -899,7 +936,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   }
   const chatId = String(rawChatId);
-  const text = typeof message?.text === 'string' ? message.text.trim() : '';
+  const ownVideoId = videoAttachmentId(message);
+  const caption = typeof message?.caption === 'string' ? message.caption.trim() : '';
+  const captionCommand = ownVideoId === null ? null : videoCommandRegex().exec(caption);
+  const text =
+    typeof message?.text === 'string'
+      ? message.text.trim()
+      : captionCommand && !captionCommand[1]?.trim()
+        ? caption
+        : '';
+  const attachedVideoId = ownVideoId ?? videoAttachmentId(message?.reply_to_message);
   const username = typeof message?.from?.username === 'string' ? message.from.username : null;
   const chatType = typeof message?.chat?.type === 'string' ? message.chat.type : null;
   // The text of a message the user quoted with Telegram's reply-to, if any. Used by /artex ask
@@ -911,7 +957,8 @@ export async function POST(request: Request) {
     // Anti-spam per chat: oltre la soglia si scarta in silenzio (200, nessun retry di Telegram,
     // niente scritture DB né invii). Fail-open su errore del limiter.
     const limited = await enforceRateLimit('telegram.webhook', `tg:${chatId}`);
-    if (!limited) await handleUpdate(chatId, text, username, chatType, replyToText);
+    if (!limited)
+      await handleUpdate(chatId, text, username, chatType, replyToText, attachedVideoId);
   });
   return NextResponse.json({ ok: true });
 }
