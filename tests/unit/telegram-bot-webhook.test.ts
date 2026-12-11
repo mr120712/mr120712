@@ -614,6 +614,24 @@ describe('POST /api/telegram/webhook — /id e comando riservato /video', () => 
       mocks.requestBotVideo = null;
     });
 
+    it('quando YouTube chiede una verifica offre il link ufficiale e termina il comando', async () => {
+      linkedToAdmin();
+      mocks.requestBotVideo = async () => ({
+        status: 'failed',
+        detail: 'YouTube richiede una verifica per riprodurre questo video',
+        youtubeLink: {
+          url: 'https://www.youtube.com/watch?v=AbCdEf12345',
+          label: 'Apri su YouTube',
+        },
+      });
+      await post(req(msg('/video https://youtu.be/AbCdEf12345')));
+      expect(texts()).toContain(
+        '❌ Non sono riuscito a prendere il video: YouTube richiede una verifica per riprodurre questo video.\n<a href="https://www.youtube.com/watch?v=AbCdEf12345">Apri su YouTube</a>',
+      );
+      expect(mocks.sendVideo).not.toHaveBeenCalled();
+      expect(mocks.importMp3).not.toHaveBeenCalled();
+    });
+
     it('dopo il video converte in MP3 e lo salva fra i brani dell’account collegato', async () => {
       linkedToAdmin();
       mocks.importMp3.mockResolvedValue({

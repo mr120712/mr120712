@@ -32,6 +32,7 @@ import {
   publishBotVideoAsFeatured,
 } from '@/lib/business/bot-featured.server';
 import {
+  type BotVideoFailure,
   botVideoExperimentalEnabled,
   deleteWorkerFile,
   requestBotVideo,
@@ -130,6 +131,14 @@ const HELP_TEXT =
   '<b>Solco Music</b> 🎧\n\nEcco cosa posso fare:\n• /menu — il menu con i pulsanti\n• /cerca parole — trova musica Creative Commons\n• /scarica — scarica i TUOI brani caricati su Solco\n• /assistenza domanda — l’assistenza AI di Solco (o scrivimi e basta)\n• /app — apri Solco (Mini App)\n\nTocca <b>Apri Solco</b> per aprire l’app qui dentro, come Mini App.';
 
 const MENU_TEXT = '<b>Menu Solco</b> 🎧\nMusica gratis, radio e podcast.';
+
+function videoFailureMessage(outcome: BotVideoFailure): string {
+  const message = `❌ Non sono riuscito a prendere il video: ${escapeTelegramHtml(outcome.detail)}.`;
+  const link = outcome.youtubeLink;
+  return link
+    ? `${message}\n<a href="${escapeTelegramHtml(link.url).replaceAll('"', '&quot;')}">${escapeTelegramHtml(link.label)}</a>`
+    : message;
+}
 
 /** Titolo/artista troncati: i campi Audius non hanno limite di lunghezza nello schema, e 5 righe
  *  intere potrebbero sforare il tetto di 4096 caratteri di sendMessage (→ 400, risposta persa). */
@@ -432,12 +441,7 @@ async function handleUpdate(
       return;
     }
     if (outcome.status === 'failed') {
-      await finishProgress(
-        chatId,
-        progressId,
-        `❌ Non sono riuscito a prendere il video: ${escapeTelegramHtml(outcome.detail)}.`,
-        { parseMode: 'HTML' },
-      );
+      await finishProgress(chatId, progressId, videoFailureMessage(outcome), { parseMode: 'HTML' });
       return;
     }
     await finishProgress(chatId, progressId, doneFrame(elapsedMs));
@@ -1037,12 +1041,7 @@ async function handleEvidenza(chatId: string, raw: string): Promise<void> {
     return;
   }
   if (outcome.status === 'failed') {
-    await finishProgress(
-      chatId,
-      progressId,
-      `❌ Non sono riuscito a prendere il video: ${escapeTelegramHtml(outcome.detail)}.`,
-      { parseMode: 'HTML' },
-    );
+    await finishProgress(chatId, progressId, videoFailureMessage(outcome), { parseMode: 'HTML' });
     return;
   }
   await finishProgress(chatId, progressId, doneFrame(elapsedMs));

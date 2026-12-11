@@ -188,34 +188,6 @@ describe('resolveVideoDownload', () => {
       return out.status === 'failed' ? out.detail : `unexpected:${out.status}`;
     };
 
-    const botCheck = await failure(502, { detail: 'youtube_bot_check' });
-    expect(botCheck).toContain('controllo anti-bot');
-    // La prima leva proposta è quella gratuita che non chiede nulla all'owner; poi proxy e cookie.
-    expect(botCheck).toContain('YTDLP_WARP=1');
-    expect(botCheck).toContain('YTDLP_COOKIES');
-    expect(botCheck).toContain('YTDLP_PROXY');
-    // WARP acceso: se è fermato anche lui, o se non era pronto, il messaggio non dice più «accendilo».
-    const viaWarp = await failure(502, { detail: 'youtube_bot_check+warp' });
-    expect(viaWarp).toContain('anche uscendo da Cloudflare WARP');
-    expect(viaWarp).toContain('YTDLP_COOKIES');
-    expect(viaWarp).not.toContain('YTDLP_WARP');
-    const warpAndCookies = await failure(502, { detail: 'youtube_bot_check+cookies+warp' });
-    expect(warpAndCookies).toContain('riesporta cookies.txt');
-    const warpDown = await failure(502, { detail: 'youtube_bot_check+warp_down' });
-    expect(warpDown).toContain('non era pronta');
-    expect(warpDown).toContain('riprova tra un minuto');
-    expect(warpDown).not.toContain('YTDLP_');
-    // Con una leva GIÀ attiva sul worker il consiglio cambia: non «impostala», ma cosa non va in quella.
-    const viaProxy = await failure(502, { detail: 'youtube_bot_check+proxy' });
-    expect(viaProxy).toContain('anche passando dal proxy');
-    expect(viaProxy).toContain('residenziale');
-    expect(viaProxy).not.toContain('YTDLP_PROXY');
-    const withCookies = await failure(502, { detail: 'youtube_bot_check+cookies' });
-    expect(withCookies).toContain('riesporta cookies.txt');
-    expect(withCookies).toContain('YTDLP_PROXY');
-    const withBoth = await failure(502, { detail: 'youtube_bot_check+cookies+proxy' });
-    expect(withBoth).toContain('anche con i cookie e il proxy');
-    expect(withBoth).not.toContain('imposta');
     // Proxy configurato male: il messaggio dice quale parte controllare.
     expect(await failure(502, { detail: 'proxy_unreachable' })).toContain('host e porta');
     expect(await failure(502, { detail: 'proxy_error' })).toContain('utente e password');
@@ -250,6 +222,49 @@ describe('resolveVideoDownload', () => {
     expect(await failure(422, { detail: [{ msg: 'field required' }] })).toBe(
       'il servizio ha risposto HTTP 422',
     );
+  });
+
+  it.each([
+    ['https://youtu.be/AbCdEf12345?t=22', 'https://www.youtube.com/watch?v=AbCdEf12345'],
+    ['https://www.youtube.com/shorts/AbCdEf12345', 'https://www.youtube.com/watch?v=AbCdEf12345'],
+    ['https://www.youtube.com.evil.test/watch?v=AbCdEf12345', undefined],
+    ['https://www.youtube.com/redirect?q=https://example.com', undefined],
+    ['https://user@youtube.com/watch?v=AbCdEf12345', undefined],
+  ])('su blocco YouTube il link ufficiale è costruito dall’intento (%s)', async (url, expected) => {
+    const fetchMock = vi.fn(async () =>
+      Response.json(
+        {
+          detail: 'youtube_bot_check+warp_down',
+          url: 'https://example.com',
+        },
+        { status: 502 },
+      ),
+    );
+    const out = await resolveVideoDownload({ ...intent, url }, env, fetchMock);
+    expect(out.status).toBe('failed');
+    if (out.status !== 'failed') throw new Error('Expected failure');
+    expect(out.detail).toContain('YouTube richiede una verifica');
+    expect(out.youtubeLink?.url).toBe(expected);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('su blocco di una ricerca offre soltanto la ricerca ufficiale', async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ detail: 'youtube_bot_check' }, { status: 502 }),
+    );
+    const out = await resolveVideoDownload(
+      { ...intent, url: null, query: 'jazz & soul' },
+      env,
+      fetchMock,
+    );
+    expect(out).toEqual({
+      status: 'failed',
+      detail: 'YouTube richiede una verifica per riprodurre questo video',
+      youtubeLink: {
+        url: 'https://www.youtube.com/results?search_query=jazz+%26+soul',
+        label: 'Cerca su YouTube',
+      },
+    });
   });
 
   it('rete che cade → failed', async () => {

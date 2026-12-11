@@ -13,6 +13,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { freellmapiJson } from '@/lib/business/ai-freellmapi.server';
+import { youtubeWatchUrl } from '@/lib/business/shared-song';
 import { ownerTelegramChatIds } from '@/lib/business/telegram-owner-chats';
 
 type Env = Record<string, string | undefined>;
@@ -178,10 +179,16 @@ export interface VideoResult {
   filesize: number | null;
 }
 
+export type BotVideoFailure = {
+  status: 'failed';
+  detail: string;
+  youtubeLink?: { url: string; label: string };
+};
+
 export type BotVideoOutcome =
   | { status: 'not_configured' }
   | { status: 'ok'; result: VideoResult }
-  | { status: 'failed'; detail: string };
+  | BotVideoFailure;
 
 export type FetchLike = typeof fetch;
 
@@ -225,44 +232,52 @@ const WORKER_FAILURE_HINTS = new Map<string, string>([
   ],
 ]);
 
-/**
- * Il controllo anti-bot di YouTube, detto in base alle leve GIÀ attive sul worker: il codice arriva
- * come `youtube_bot_check`, `youtube_bot_check+proxy`, `youtube_bot_check+cookies+proxy`,
- * `youtube_bot_check+warp` (fermata anche l'uscita da Cloudflare WARP) o `…+warp_down` (WARP acceso ma
- * non pronto). Così l'owner non si sente dire «accendi WARP» o «imposta il proxy» quando ci sono già.
- */
-function botCheckHint(levers: ReadonlySet<string>): string {
-  const blocked =
-    'YouTube ha fermato il worker con il controllo anti-bot («Sign in to confirm you’re not a bot»)';
-  const cookies = levers.has('cookies');
-  const proxy = levers.has('proxy');
-  if (levers.has('warp_down')) {
-    return `${blocked} e l’uscita da Cloudflare WARP non era pronta: riprova tra un minuto`;
+const YOUTUBE_VIDEO_HOSTS = new Set([
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'music.youtube.com',
+]);
+
+/** Link ufficiale costruito localmente. La risposta del worker non decide la destinazione. */
+function youtubeLinkFor(intent: VideoIntent): BotVideoFailure['youtubeLink'] {
+  if (!intent.url) {
+    if (!intent.query) return undefined;
+    const search = new URL('https://www.youtube.com/results');
+    search.searchParams.set('search_query', intent.query);
+    return { url: search.toString(), label: 'Cerca su YouTube' };
   }
-  if (levers.has('warp')) {
-    const next = cookies
-      ? 'riesporta cookies.txt sul worker o usa un proxy residenziale (YTDLP_PROXY)'
-      : 'servono i cookie (YTDLP_COOKIES) o un proxy residenziale (YTDLP_PROXY)';
-    return `${blocked} anche uscendo da Cloudflare WARP: di solito passa riprovando più tardi; se continua, ${next}`;
+
+  let source: URL;
+  try {
+    source = new URL(intent.url);
+  } catch {
+    return undefined;
   }
-  if (cookies && proxy) {
-    return `${blocked} anche con i cookie e il proxy: riesporta cookies.txt sul worker e usa un proxy residenziale o mobile (non datacenter)`;
+  if (
+    !['http:', 'https:'].includes(source.protocol) ||
+    source.username ||
+    source.password ||
+    source.port
+  ) {
+    return undefined;
   }
-  if (proxy) {
-    return `${blocked} anche passando dal proxy: il suo IP è bloccato come quello del worker; serve un proxy residenziale o mobile (non datacenter), oppure i cookie (YTDLP_COOKIES)`;
+
+  let id: string | null = null;
+  if (source.hostname === 'youtu.be') {
+    id = /^\/([^/]+)\/?$/.exec(source.pathname)?.[1] ?? null;
+  } else if (YOUTUBE_VIDEO_HOSTS.has(source.hostname)) {
+    id =
+      source.pathname === '/watch'
+        ? source.searchParams.get('v')
+        : (/^\/(?:shorts|live|embed)\/([^/]+)\/?$/.exec(source.pathname)?.[1] ?? null);
   }
-  if (cookies) {
-    return `${blocked} anche con i cookie: sono scaduti o l’account è stato segnalato; riesporta cookies.txt sul worker, oppure accendi l’uscita da Cloudflare WARP (YTDLP_WARP=1) o imposta YTDLP_PROXY`;
-  }
-  return `${blocked}: accendi sul worker l’uscita gratuita da Cloudflare WARP (YTDLP_WARP=1), oppure imposta YTDLP_PROXY o YTDLP_COOKIES`;
+  const url = youtubeWatchUrl(id);
+  return url ? { url, label: 'Apri su YouTube' } : undefined;
 }
 
-/** Dettaglio leggibile di una risposta non-2xx del worker: codice noto → rimedio, altrimenti lo stato. */
-async function workerFailureDetail(res: Response): Promise<string> {
-  const body = (await res.json().catch(() => null)) as { detail?: unknown } | null;
-  const code = typeof body?.detail === 'string' ? body.detail : '';
-  const [kind, ...levers] = code.split('+');
-  if (kind === 'youtube_bot_check') return botCheckHint(new Set(levers));
+/** Dettaglio leggibile di una risposta non-2xx del worker, senza riportare il corpo grezzo. */
+function workerFailureDetail(res: Response, body: unknown, code: string): string {
   const hint = WORKER_FAILURE_HINTS.get(code);
   if (hint) return hint;
   if (res.status === 401) {
@@ -312,7 +327,18 @@ export async function resolveVideoDownload(
     return { status: 'failed', detail: WORKER_TIMEOUT_DETAIL };
   }
 
-  if (!res.ok) return { status: 'failed', detail: await workerFailureDetail(res) };
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { detail?: unknown } | null;
+    const code = typeof body?.detail === 'string' ? body.detail : '';
+    if (code.split('+', 1)[0] === 'youtube_bot_check') {
+      return {
+        status: 'failed',
+        detail: 'YouTube richiede una verifica per riprodurre questo video',
+        youtubeLink: youtubeLinkFor(intent),
+      };
+    }
+    return { status: 'failed', detail: workerFailureDetail(res, body, code) };
+  }
 
   const data = (await res.json().catch(() => null)) as unknown;
   const parsed = BotVideoWorkerResponseSchema.safeParse(data);
