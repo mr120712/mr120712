@@ -164,7 +164,9 @@ describe('importBotVideoAsMp3', () => {
   it('MP3 non scaricabile: lo si cancella comunque dal worker', async () => {
     const t = setup();
     const fetchImpl = t.deps.fetchImpl as unknown as ReturnType<typeof vi.fn>;
-    const original = fetchImpl.getMockImplementation();
+    const original = fetchImpl.getMockImplementation() as
+      | ((url: string, init?: RequestInit) => unknown)
+      | undefined;
     fetchImpl.mockImplementation(async (url: string, init?: RequestInit) => {
       if (String(url).includes('.mp3?')) return new Response('no', { status: 500 });
       return original?.(url, init);
