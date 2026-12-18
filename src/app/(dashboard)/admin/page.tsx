@@ -6,6 +6,7 @@ import {
   BarChart3,
   Bot,
   Clapperboard,
+  Database,
   FileCheck2,
   HardDrive,
   Send,
@@ -93,6 +94,20 @@ export default function AdminPage() {
           <Button asChild variant="outline" className="mt-1 justify-between">
             <Link href="/admin/storage">
               Apri storage
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+          </Button>
+        </article>
+        <article className="grid content-start gap-3 rounded-xl border border-border bg-card p-6">
+          <Database aria-hidden="true" className="size-5 text-primary" />
+          <h2 className="font-semibold text-card-foreground">Firestore</h2>
+          <p className="text-sm leading-6 text-muted-foreground">
+            Database Firebase accanto a Postgres: variabili viste dal server e verifica del
+            collegamento senza chiavi a Google Cloud.
+          </p>
+          <Button asChild variant="outline" className="mt-1 justify-between">
+            <Link href="/admin/firestore">
+              Apri Firestore
               <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
           </Button>

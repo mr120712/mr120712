@@ -62,6 +62,16 @@ export const env = createEnv({
     GCP_WIF_POOL: z.string().min(4).max(32).optional(),
     GCP_WIF_PROVIDER: z.string().min(4).max(32).optional(),
     GCP_SERVICE_ACCOUNT: z.string().email().optional(),
+    // Firestore (Firebase) accanto a Postgres (src/lib/firestore/): stesso accesso senza chiavi delle
+    // GCP_* qui sopra. FIRESTORE_DATABASE assente = "(default)".
+    FIRESTORE_PROJECT_ID: z
+      .string()
+      .regex(/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/)
+      .optional(),
+    FIRESTORE_DATABASE: z
+      .string()
+      .regex(/^(\(default\)|[a-z][a-z0-9-]{2,61}[a-z0-9])$/)
+      .optional(),
     // Bot Telegram per i codici di invito (collega l'account e consegna il codice referral).
     // Opzionali: senza, il bot è disattivato (il pulsante "Ricevi su Telegram" non compare e il
     // webhook non risponde). TELEGRAM_BOT_TOKEN è il token di BotFather; TELEGRAM_WEBHOOK_SECRET è
@@ -139,6 +149,8 @@ export const env = createEnv({
     GCP_WIF_POOL: process.env.GCP_WIF_POOL,
     GCP_WIF_PROVIDER: process.env.GCP_WIF_PROVIDER,
     GCP_SERVICE_ACCOUNT: process.env.GCP_SERVICE_ACCOUNT,
+    FIRESTORE_PROJECT_ID: process.env.FIRESTORE_PROJECT_ID,
+    FIRESTORE_DATABASE: process.env.FIRESTORE_DATABASE,
     TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
     TELEGRAM_WEBHOOK_SECRET: process.env.TELEGRAM_WEBHOOK_SECRET,
     TELEGRAM_CHANNEL_CHAT_ID: process.env.TELEGRAM_CHANNEL_CHAT_ID,
